@@ -40,6 +40,18 @@ async function readError(response: Response): Promise<ApiError> {
     // Non-JSON error body: fall back to the status text.
   }
 
+  // A 404/HTML answer means the request never reached the Bun API (e.g. the SPA
+  // is being served by `vite preview` without its proxy, or by a static server).
+  // Say so instead of showing the generic failure, which sends people hunting
+  // for a data bug that does not exist.
+  if (response.status === 404 || !response.headers.get('content-type')?.includes('application/json')) {
+    return new ApiError(
+      `API /api/v2 tidak ditemukan. Jalankan/buka aplikasi lewat server Bun (default http://localhost:3333/tournament), bukan Vite preview atau static server.`,
+      response.status,
+      'api_unreachable',
+    )
+  }
+
   const message = body.error?.message ?? `Permintaan gagal (HTTP ${response.status}).`
   return new ApiError(message, response.status, body.error?.code, body.error?.details)
 }

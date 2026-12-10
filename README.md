@@ -166,6 +166,37 @@ Rules while migration is in progress:
 - `/app/*` and cut-over paths answer `503` with a build hint until `web/dist`
   exists. The SPA calls the API and `/css/app.css` on the same origin (no CORS).
 
+### Troubleshooting: `/api/v2/csrf` returns 404
+
+If the React page shows **"Gagal memuat token keamanan"** and the browser reports
+`GET /api/v2/csrf 404`, the page is being served by something that is not the
+current Bun app. The usual causes:
+
+1. **Vite preview / a static server** is serving `web/dist` without a proxy and
+   without the Bun app running. Run the Bun server (`bun run start`, default
+   `:3333`) and open `http://localhost:3333/tournament`; `bun run web:dev` and
+   `vite preview` proxy `/api`, `/css`, `/fonts` and `/img` to it
+   (`DIGISILAT_ORIGIN` overrides the target).
+2. **A stale `bun src/server.ts` process** started before the API/React code
+   landed is still holding the port. Stop every old process and restart. The
+   boot log must contain:
+
+   ```
+   [api] /api/v2 mounted (csrf + screens)
+   [web] SPA dist ready
+   [web] React pages: tournament
+   ```
+
+Verify the server itself with:
+
+```bash
+curl -s http://localhost:3333/api/v2/csrf
+# {"data":{"token":"..."}}
+```
+
+The page also renders the API error message under the failure text, so a wrong
+origin shows the explicit `/api/v2` hint instead of a generic data error.
+
 ---
 
 ## 3. Importing a legacy database
