@@ -15,6 +15,17 @@
  *
  * Plus `PRAGMA integrity_check` and `PRAGMA foreign_key_check`.
  *
+ * Expected cleanup (`--cleanup auto|on|off`, default auto):
+ * the P1 importer intentionally drops 9 documented legacy rows, neutralises one
+ * dangling reference (`kontingen#5.tournament_id`), and normalises a few enum
+ * columns. For an imported DB (detected by `legacy_ref`/`tanding_penilaian`/
+ * `__drizzle_migrations` or a sibling `migration_report.json`), those deltas are
+ * loaded from `src/db/import.ts` (`LEGACY_CLEANUP` / `expectedCleanCounts()`)
+ * and reported as `expected cleanup` skips instead of failures. Value maps and
+ * label-column pairs live in `db-mapping.json#expectedCleanup`. A discrepancy
+ * outside those documented deltas still fails. `--cleanup off` restores the
+ * raw pre-cleanup comparison (used by the legacy-oracle self-test).
+ *
  * The new schema is normalised (score blobs -> rows, bracket tables folded
  * into columns), so the comparison is configurable: `scripts/verify/db-mapping.json`
  * maps tables/columns and can mark legacy-only tables optional. It never
@@ -33,11 +44,12 @@
 import { Database } from 'bun:sqlite'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { UsageError, intOption, parseArgv } from './lib/cli'
 import { compareValues, toJsonSafe } from './lib/compare'
 import { defaultDbDir, readJsonFile, resolveFromRepo } from './lib/fixtures'
 import { buildReport, finish, setupError, useColor, type CheckResult } from './lib/report'
+import { loadCleanupContract, type LegacyCleanupContract } from './adapters/services'
 
 interface TableMapping {
   target?: string
@@ -51,7 +63,13 @@ interface TableMapping {
 interface DbMappingFile {
   defaults?: { required?: boolean; sampleRows?: number }
   tables?: Record<string, TableMapping>
+  expectedCleanup?: {
+    valueMaps?: Record<string, Record<string, string>>
+    labelColumns?: Record<string, string>
+  }
 }
+
+type CleanupMode = 'auto' | 'on' | 'off'
 
 interface SeedMeta {
   seed_sha256?: string
@@ -71,6 +89,7 @@ Options:
   --seed <path>          Golden seed rows (default fixtures/legacy/db/seed.json)
   --mapping <path|none>  Table/column mapping JSON (default scripts/verify/db-mapping.json)
   --fk-policy <policy>   auto (default) | strict | warn | skip
+  --cleanup <mode>       auto (default) | on | off — expected importer cleanup
   --sample-rows <n>      Deterministic first-ids sample per table (default 3)
   --json                 Machine-readable report on stdout
   --diff                 Print sampled-row differences with full values
@@ -93,6 +112,57 @@ function normaliseSqlValue(value: unknown): unknown {
   return value
 }
 
+interface CleanupContext {
+  enabled: boolean
+  droppedByTable: Map<string, Map<number, string>>
+  droppedRows: { table: string; id: unknown; reason: string }[]
+  neutralised: Map<string, unknown>
+  /** Legacy table -> expected row count after documented cleanup. */
+  expectedCounts: Record<string, number>
+  source: string
+  fallbackReason?: string
+}
+
+function emptyCleanup(): CleanupContext {
+  return {
+    enabled: false,
+    droppedByTable: new Map(),
+    droppedRows: [],
+    neutralised: new Map(),
+    expectedCounts: {},
+    source: '(disabled)',
+  }
+}
+
+function buildCleanupContext(
+  contract: LegacyCleanupContract,
+  expectedCleanCounts: (counts: Record<string, number>) => Record<string, number>,
+  seed: SeedRows,
+  source: string,
+  fallbackReason?: string,
+): CleanupContext {
+  const seedCounts = Object.fromEntries(Object.entries(seed).map(([table, rows]) => [table, rows.length]))
+  const droppedByTable = new Map<string, Map<number, string>>()
+  for (const row of contract.dropped) {
+    const byTable = droppedByTable.get(row.table) ?? new Map<number, string>()
+    byTable.set(Number(row.id), row.reason)
+    droppedByTable.set(row.table, byTable)
+  }
+  const neutralised = new Map<string, unknown>()
+  for (const row of contract.neutralised) {
+    neutralised.set(`${row.table}#${String(row.id)}#${row.column}`, row.to)
+  }
+  return {
+    enabled: true,
+    droppedByTable,
+    droppedRows: [...contract.dropped],
+    neutralised,
+    expectedCounts: expectedCleanCounts(seedCounts),
+    source,
+    fallbackReason,
+  }
+}
+
 async function main(): Promise<void> {
   const cli = parseArgv(process.argv.slice(2))
   if (cli.has('help')) {
@@ -110,6 +180,7 @@ async function main(): Promise<void> {
   let seedPath: string
   let mappingPath: string | null
   let fkPolicy: FkPolicy
+  let cleanupMode: CleanupMode
   let sampleRows: number
   try {
     dbPath = resolveFromRepo(cli.getOrEnv('db', 'DB_PATH') ?? 'data/digisilat.sqlite')
@@ -121,6 +192,11 @@ async function main(): Promise<void> {
       throw new UsageError(`--fk-policy must be one of ${FK_POLICIES.join('|')} (got ${policy})`)
     }
     fkPolicy = policy
+    const cleanup = (cli.get('cleanup') ?? 'auto') as CleanupMode
+    if (cleanup !== 'auto' && cleanup !== 'on' && cleanup !== 'off') {
+      throw new UsageError(`--cleanup must be auto|on|off (got ${cleanup})`)
+    }
+    cleanupMode = cleanup
     sampleRows = intOption(cli, 'sample-rows', 3, 0, 50)
   } catch (error) {
     if (error instanceof UsageError) setupError('db-parity', '', error.message, { json })
@@ -186,6 +262,38 @@ async function main(): Promise<void> {
     }[]).map((row) => row.name),
   )
 
+  // Expected-cleanup mode: only meaningful for a DB produced by the P1 importer.
+  const derivedTables = ['legacy_ref', 'tanding_penilaian', 'seni_penilaian', '__drizzle_migrations']
+  const importedDb =
+    derivedTables.some((table) => objectNames.has(table)) ||
+    existsSync(join(dirname(dbPath), 'migration_report.json'))
+  const cleanupWanted = cleanupMode === 'on' || (cleanupMode === 'auto' && importedDb)
+  let cleanup = emptyCleanup()
+  if (cleanupWanted) {
+    const contractHandle = await loadCleanupContract()
+    cleanup = buildCleanupContext(
+      contractHandle.contract,
+      contractHandle.expectedCleanCounts,
+      seed,
+      contractHandle.source,
+      contractHandle.fallbackReason,
+    )
+    notes.push(
+      `expected cleanup: ${cleanup.droppedRows.length} dropped row(s), ${cleanup.neutralised.size} neutralised value(s), ` +
+        `${Object.keys(mapping.expectedCleanup?.valueMaps ?? {}).length} value map(s); contract: ${cleanup.source}`,
+    )
+    if (cleanupMode === 'auto') {
+      notes.push('expected cleanup auto-detected (importer artefacts present)')
+    }
+    if (cleanup.fallbackReason) {
+      notes.push(
+        `cleanup contract fallback used because importing src/db/import.ts failed: ${cleanup.fallbackReason}`,
+      )
+    }
+  } else if (cleanupMode === 'off') {
+    notes.push('expected cleanup disabled (--cleanup off): raw pre-cleanup comparison')
+  }
+
   try {
     for (const table of Object.keys(seed).sort()) {
       const expectedRows = seed[table]!
@@ -203,6 +311,26 @@ async function main(): Promise<void> {
             : `optional table ${JSON.stringify(target)} not present${note ? ` — ${note}` : ''}`,
         })
         continue
+      }
+
+      if (cleanup.enabled && cleanup.expectedCounts[table] === undefined) {
+        checks.push({
+          name: `table:${table}`,
+          status: 'skip',
+          detail: 'expected cleanup — legacy-only table removed from the normalised schema',
+        })
+        continue
+      }
+
+      const droppedForTable = cleanup.droppedByTable.get(table)
+      if (cleanup.enabled && droppedForTable) {
+        for (const [id, reason] of droppedForTable) {
+          checks.push({
+            name: `expected-cleanup:${table}[${id}]`,
+            status: 'skip',
+            detail: `expected cleanup — dropped: ${reason}`,
+          })
+        }
       }
 
       const actualColumns = new Set(
@@ -234,6 +362,22 @@ async function main(): Promise<void> {
         if (!actualColumns.has(mapped)) missingColumns.push(`${legacyColumn}→${mapped}`)
         else comparedColumns.push({ legacy: legacyColumn, target: mapped })
       }
+
+      // Label columns (e.g. raw `alasan_kemenangan` preserved beside the enum).
+      // Only required in expected-cleanup mode; the legacy seed DB has no labels.
+      const labelSpecs: { legacy: string; column: string; target: string }[] = []
+      if (cleanup.enabled) {
+        for (const [key, labelColumn] of Object.entries(mapping.expectedCleanup?.labelColumns ?? {})) {
+          const dot = key.indexOf('.')
+          if (dot === -1 || key.slice(0, dot) !== table) continue
+          const legacyColumn = key.slice(dot + 1)
+          const mapped = targetColumn(labelColumn)
+          if (mapped === null) continue
+          if (!actualColumns.has(mapped)) missingColumns.push(`${labelColumn}→${mapped}`)
+          else labelSpecs.push({ legacy: legacyColumn, column: labelColumn, target: mapped })
+        }
+      }
+
       if (missingColumns.length > 0) {
         checks.push({
           name: `columns:${table}`,
@@ -252,7 +396,7 @@ async function main(): Promise<void> {
       const actualCount = Number(
         (db.query(`SELECT COUNT(*) AS c FROM ${quoteIdent(target)}`).get() as { c: number }).c,
       )
-      const expectedCount = expectedRows.length
+      const expectedCount = cleanup.enabled ? cleanup.expectedCounts[table]! : expectedRows.length
       checks.push({
         name: `row-count:${table}`,
         status: actualCount === expectedCount ? 'pass' : 'fail',
@@ -285,12 +429,20 @@ async function main(): Promise<void> {
       const expectedById = new Map(expectedRows.map((row) => [Number(row.id), row]))
       const ids = [...expectedById.keys()].sort((a, b) => a - b)
       const chosen: number[] = []
-      for (const id of ids.slice(0, defaultSampleRows)) chosen.push(id)
-      for (const id of spec.sampleIds ?? []) if (expectedById.has(id) && !chosen.includes(id)) chosen.push(id)
+      for (const id of ids.slice(0, defaultSampleRows)) {
+        if (!droppedForTable?.has(id)) chosen.push(id)
+      }
+      for (const id of spec.sampleIds ?? []) {
+        if (expectedById.has(id) && !chosen.includes(id) && !droppedForTable?.has(id)) chosen.push(id)
+      }
 
       for (const id of chosen) {
         const expectedRow = expectedById.get(id)!
-        const select = comparedColumns.map((column) => `${quoteIdent(column.target)}`).join(', ')
+        const selectNames = new Set([
+          ...comparedColumns.map((column) => column.target),
+          ...labelSpecs.map((label) => label.target),
+        ])
+        const select = [...selectNames].map((name) => quoteIdent(name)).join(', ')
         const actualRow = db
           .query(`SELECT ${select} FROM ${quoteIdent(target)} WHERE ${quoteIdent(idColumn)} = ?`)
           .get(id) as Record<string, unknown> | null
@@ -305,17 +457,40 @@ async function main(): Promise<void> {
 
         const rowProblems: string[] = []
         for (const column of comparedColumns) {
-          const expectedValue = expectedRow[column.legacy]
+          let expectedValue = expectedRow[column.legacy]
+          if (cleanup.enabled) {
+            const neutralKey = `${table}#${id}#${column.legacy}`
+            if (cleanup.neutralised.has(neutralKey)) expectedValue = cleanup.neutralised.get(neutralKey)
+            const valueMap = mapping.expectedCleanup?.valueMaps?.[`${table}.${column.legacy}`]
+            if (valueMap && expectedValue !== null && expectedValue !== undefined) {
+              const mappedValue = valueMap[String(expectedValue)]
+              if (mappedValue !== undefined) expectedValue = mappedValue
+            }
+          }
           const actualValue = normaliseSqlValue(actualRow[column.target])
           const diffs = compareValues(expectedValue, actualValue, { limit: 1 })
           if (diffs.length > 0) {
             rowProblems.push(`${column.legacy}: ${diffs[0]!.message}`)
           }
         }
+        if (cleanup.enabled) {
+          for (const label of labelSpecs) {
+            const raw = expectedRow[label.legacy]
+            const expectedLabel = raw === null || raw === undefined ? null : String(raw)
+            const actualLabel = normaliseSqlValue(actualRow[label.target])
+            const diffs = compareValues(expectedLabel, actualLabel, { limit: 1 })
+            if (diffs.length > 0) {
+              rowProblems.push(`${label.column} (raw legacy label): ${diffs[0]!.message}`)
+            }
+          }
+        }
         checks.push({
           name: `row:${table}[${id}]`,
           status: rowProblems.length === 0 ? 'pass' : 'fail',
-          detail: rowProblems.length === 0 ? `${comparedColumns.length} columns match` : rowProblems.join('; '),
+          detail:
+            rowProblems.length === 0
+              ? `${comparedColumns.length} columns${labelSpecs.length > 0 ? ` + ${labelSpecs.length} label(s)` : ''} match`
+              : rowProblems.join('; '),
           diff: diff && rowProblems.length > 0 ? rowProblems.join('\n') : undefined,
         })
       }

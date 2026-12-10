@@ -1,0 +1,317 @@
+/**
+ * Recap (`rekap`) — parity port of `legacy/app/Services/RekapService.js` and the
+ * `rekap-*` actions of `JadwalTandingController`.
+ *
+ * ## `rekap-juara`
+ *
+ * Delegates to the data layer's `getRekapJuara` (which reproduces legacy
+ * exactly: champion/runner-up from the final winner, bronze = both semifinal
+ * losers only when the semifinal round has an `eliminasi` child — so a 3–4
+ * person class awards no bronze, audit 03 §5.1). The wrapper fills the legacy
+ * "empty object" failure modes with the arrays the frozen view indexes so a
+ * broken/short bracket renders `-` rows instead of a 500 (plan §8.4.3):
+ * `juaraList: []`, `juara3: []`.
+ *
+ * Legacy `rekapJuara` then called
+ * `_.sortBy(juaraList, m => { m.kelas.nama })` — a block body returning
+ * `undefined`, i.e. **no sorting** (audit 03 §8.4.7). The rewrite keeps the
+ * insertion order (the distinct-kelas query order) instead of inventing a sort,
+ * so the rendered table is identical.
+ *
+ * ## `rekap-medali`
+ *
+ * Correct medal counting (1 gold + 1 silver + 2 bronzes per class, per-kontingen
+ * E/P/PG + total, per-class breakdown), ordered by kontingen name A→Z with no
+ * medal ranking — the legacy display order (audit 03 §5.2). The one legacy
+ * failure that is **kept** is the cross-tournament kontingen crash: the seeded
+ * DB awards a gold to a `kontingen_id` that belongs to the deleted tournament 3,
+ * so `rekapList[id]` is undefined and legacy threw
+ * `Cannot read property 'medali' of undefined`. We throw the typed
+ * `RekapMedaliError` with the same observable result (HTTP 500) because the
+ * captured fixture records exactly that status (audit 03 §8.4.4 / `_errors.json`).
+ * Data that attributes a medal to an unknown kontingen is invalid; the rewrite
+ * surfaces it instead of pretending a medal disappeared.
+ *
+ * ## `rekap-medali-seni`
+ *
+ * No legacy view exists (`resources/views/rekap/` has only juara + medali). The
+ * views are frozen, so the route answers the documented 501 from plan §6 #6 —
+ * see the handler.
+ */
+import { db as appDb, type Db } from '../db/client'
+import {
+  findKelas,
+  findKontingen,
+  findTournament,
+  getRekapJuara as repoGetRekapJuara,
+  listKontingen,
+  listPertandingan,
+  type JuaraEntry,
+  type RekapJuara,
+} from '../db/repos'
+import type { Kelas, Tournament } from '../db/schema'
+import type { PesilatSnapshot } from '../db/snapshots'
+
+/* ------------------------------------------------------------------------- */
+/* Types                                                                      */
+/* ------------------------------------------------------------------------- */
+
+/** `RekapService.getKelasList` — distinct kelas ids that own at least one match. */
+export type KelasIdList = number[]
+
+/** The `rekap-juara` view's `rekapJuara` object (legacy shape, never `{}`). */
+export interface RekapJuaraView extends Partial<RekapJuara> {
+  kelas: Kelas
+  tournament: Tournament
+  juaraList: JuaraEntry[]
+  juara1?: JuaraEntry
+  juara2?: JuaraEntry
+  juara3: JuaraEntry[]
+}
+
+export interface RekapMedaliKelasRow {
+  kelas_id: number
+  nama: string
+}
+
+export interface RekapMedaliKontingenRow {
+  id: number
+  nama: string
+}
+
+export interface MedalEntry {
+  jenisMedali: 'emas' | 'perak' | 'perunggu'
+  pesilat: { id: number; nama: string }
+  kelas: number
+}
+
+export interface MedalCount {
+  emas?: number
+  perak?: number
+  perunggu?: number
+}
+
+export interface RekapMedaliEntry {
+  kontingen: RekapMedaliKontingenRow
+  medali: MedalEntry[]
+  jumlah: { emas: number; perunggu: number; perak: number; total: number }
+  jumlahPerKelas: Record<string, MedalCount>
+}
+
+export interface RekapMedali {
+  tournament: Tournament | null
+  kelasList: RekapMedaliKelasRow[]
+  kontingenList: RekapMedaliKontingenRow[]
+  rekapList: Record<string, RekapMedaliEntry>
+}
+
+export type RekapErrorCode = 'TOURNAMENT_NOT_FOUND' | 'KONTINGEN_NOT_FOUND'
+
+/**
+ * Kept for parity with the captured known-error fixture; the message mirrors
+ * the legacy TypeError text so the server log is recognisable.
+ */
+export class RekapMedaliError extends Error {
+  readonly code: RekapErrorCode
+
+  constructor(code: RekapErrorCode, message: string) {
+    super(message)
+    this.name = 'RekapMedaliError'
+    this.code = code
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Helpers                                                                    */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * `RekapService.getKelasList`: `SELECT DISTINCT kelas_id FROM pertandingan
+ * WHERE tournament_id = ?`. Insertion order (first match id), like the legacy
+ * un-ordered DISTINCT.
+ */
+export function getKelasList(tournamentId: number, database: Db = appDb()): KelasIdList {
+  const rows = listPertandingan({ tournamentId }, database).sort((a, b) => a.id - b.id)
+  const seen = new Set<number>()
+  const kelasIds: number[] = []
+  for (const row of rows) {
+    if (seen.has(row.kelas_id)) continue
+    seen.add(row.kelas_id)
+    kelasIds.push(row.kelas_id)
+  }
+  return kelasIds
+}
+
+/**
+ * `RekapService.getRekapJuara` with the view-safe defaults (plan §8.4.3).
+ * Returns a normalised empty recap for a class whose bracket is missing,
+ * unfinished or too small instead of the legacy `{}` that crashed
+ * `rekap-juara.edge:47,58`.
+ */
+export function getRekapJuara(
+  kelasId: number,
+  tournamentId: number,
+  database: Db = appDb(),
+): RekapJuaraView {
+  const kelas = findKelas(kelasId, database)
+  const tournament = findTournament(tournamentId, database)
+  if (!kelas || !tournament) {
+    // Legacy findOrFail threw; the controller iteration only reaches real ids.
+    throw new RekapMedaliError('TOURNAMENT_NOT_FOUND', `kelas ${kelasId}/tournament ${tournamentId} not found`)
+  }
+
+  const rekap = repoGetRekapJuara(kelasId, tournamentId, database) as Partial<RekapJuara> | Record<string, never>
+  if ('juaraList' in rekap && Array.isArray(rekap.juaraList)) {
+    return {
+      ...rekap,
+      kelas,
+      tournament,
+      juaraList: rekap.juaraList,
+      juara3: rekap.juara3 ?? [],
+    }
+  }
+  return { kelas, tournament, juaraList: [], juara3: [] }
+}
+
+/* ------------------------------------------------------------------------- */
+/* rekap-medali                                                               */
+/* ------------------------------------------------------------------------- */
+
+/** Extract the athlete from a juara entry (`{isBye:true}` carries no medal). */
+function medalistOf(entry: JuaraEntry): PesilatSnapshot | null {
+  return 'isBye' in entry.pesilat ? null : entry.pesilat
+}
+
+interface KontingenRow {
+  id: number
+  nama: string
+}
+
+/** `SELECT id, nama FROM kontingen WHERE tournament_id = ? ORDER BY nama ASC`. */
+function listKontingenForTournament(tournamentId: number, database: Db): KontingenRow[] {
+  // Use the repos list then re-order exactly like the legacy ORDER BY (the
+  // shared repos helper sorts by id for other screens).
+  return listKontingen(tournamentId, database)
+    .map((row) => ({ id: row.id, nama: row.nama }))
+    .sort((a, b) => (a.nama === b.nama ? 0 : a.nama > b.nama ? 1 : -1))
+}
+
+function pushMedal(
+  rekapList: Record<string, RekapMedaliEntry>,
+  kontingenId: number,
+  medal: MedalEntry,
+  kelasId: number,
+  database: Db,
+): void {
+  const entry = rekapList[String(kontingenId)]
+  if (!entry) {
+    // Legacy: `rekapList[kontingen_id].medali.push(...)` -> TypeError -> 500.
+    // This happens in the seeded DB (gold medalist's kontingen belongs to the
+    // deleted tournament 3); the fixture records the 500, so keep failing loudly.
+    const kontingen = findKontingenForError(kontingenId, database)
+    throw new RekapMedaliError(
+      'KONTINGEN_NOT_FOUND',
+      `Cannot read property 'medali' of undefined (kontingen ${kontingenId}${kontingen ? ` "${kontingen}"` : ''} is not in the tournament's kontingen list; medal for kelas ${kelasId})`,
+    )
+  }
+  entry.medali.push(medal)
+}
+
+function findKontingenForError(kontingenId: number, database: Db): string | null {
+  return findKontingen(kontingenId, database)?.nama ?? null
+}
+
+/**
+ * `RekapService.getRekapMedali` — see the module header for the one preserved
+ * failure mode.
+ */
+export function getRekapMedali(tournamentId: number, database: Db = appDb()): RekapMedali {
+  const tournament = findTournament(tournamentId, database)
+  if (!tournament) {
+    throw new RekapMedaliError('TOURNAMENT_NOT_FOUND', `tournament ${tournamentId} not found`)
+  }
+
+  const kelasIds = getKelasList(tournamentId, database)
+  const kelasList: RekapMedaliKelasRow[] = kelasIds.map((kelasId) => {
+    const kelas = findKelas(kelasId, database)
+    return { kelas_id: kelasId, nama: kelas?.nama ?? String(kelasId) }
+  })
+  const kontingenList = listKontingenForTournament(tournament.id, database)
+
+  const rekapList: Record<string, RekapMedaliEntry> = {}
+  for (const kontingen of kontingenList) {
+    rekapList[String(kontingen.id)] = {
+      kontingen,
+      medali: [],
+      jumlah: { emas: 0, perunggu: 0, perak: 0, total: 0 },
+      jumlahPerKelas: {},
+    }
+  }
+
+  for (const kelas of kelasList) {
+    const rekapJuara = getRekapJuara(kelas.kelas_id, tournament.id, database)
+    const gold = rekapJuara.juara1 ? medalistOf(rekapJuara.juara1) : null
+    if (gold) {
+      pushMedal(
+        rekapList,
+        gold.kontingen_id ?? -1,
+        { jenisMedali: 'emas', pesilat: { id: gold.id, nama: gold.nama }, kelas: gold.kelas_id },
+        kelas.kelas_id,
+        database,
+      )
+    }
+    const silver = rekapJuara.juara2 ? medalistOf(rekapJuara.juara2) : null
+    if (silver) {
+      pushMedal(
+        rekapList,
+        silver.kontingen_id ?? -1,
+        { jenisMedali: 'perak', pesilat: { id: silver.id, nama: silver.nama }, kelas: silver.kelas_id },
+        kelas.kelas_id,
+        database,
+      )
+    }
+    for (const bronze of rekapJuara.juara3) {
+      const medalist = medalistOf(bronze)
+      if (!medalist) continue
+      pushMedal(
+        rekapList,
+        medalist.kontingen_id ?? -1,
+        {
+          jenisMedali: 'perunggu',
+          pesilat: { id: medalist.id, nama: medalist.nama },
+          kelas: medalist.kelas_id,
+        },
+        kelas.kelas_id,
+        database,
+      )
+    }
+  }
+
+  // Aggregate exactly like `RekapService.js:202-236`: `total` is the plain sum
+  // (no weighting), `jumlahPerKelas` always gets an entry per class (legacy
+  // `_.countBy([])` returns `{}`, which is truthy).
+  for (const kontingen of kontingenList) {
+    const entry = rekapList[String(kontingen.id)]!
+    const group: Record<string, number> = {}
+    for (const medal of entry.medali) {
+      group[medal.jenisMedali] = (group[medal.jenisMedali] ?? 0) + 1
+    }
+    entry.jumlah.emas = group.emas ?? 0
+    entry.jumlah.perak = group.perak ?? 0
+    entry.jumlah.perunggu = group.perunggu ?? 0
+    entry.jumlah.total = entry.jumlah.emas + entry.jumlah.perak + entry.jumlah.perunggu
+
+    const jumlahPerKelas: Record<string, MedalCount> = {}
+    for (const kelas of kelasList) {
+      const counts: MedalCount = {}
+      for (const medal of entry.medali) {
+        if (medal.kelas !== kelas.kelas_id) continue
+        counts[medal.jenisMedali] = (counts[medal.jenisMedali] ?? 0) + 1
+      }
+      jumlahPerKelas[String(kelas.kelas_id)] = counts
+    }
+    entry.jumlahPerKelas = jumlahPerKelas
+  }
+
+  return { tournament, kelasList, kontingenList, rekapList }
+}

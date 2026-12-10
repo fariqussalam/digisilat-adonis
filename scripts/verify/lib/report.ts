@@ -51,6 +51,8 @@ export interface SuiteReport {
   summary: SuiteSummary
   checks: CheckResult[]
   notes: string[]
+  /** Some fixtures are legitimately pending (phase not landed): exit 2, no failures. */
+  notReady: boolean
   ok: boolean
   exitCode: ExitCode
 }
@@ -115,13 +117,17 @@ export function buildReport(args: {
   notes?: string[]
   /** Force a setup-error exit code while still emitting a structured report. */
   setupError?: boolean
+  /** Some fixtures are legitimately NOT-READY (pending phase): exit 2 if no real failures. */
+  notReady?: boolean
 }): SuiteReport {
   const summary = summarise(args.checks)
   const exitCode: ExitCode = args.setupError
     ? EXIT.setup
     : summary.failed > 0
       ? EXIT.mismatch
-      : EXIT.ok
+      : args.notReady
+        ? EXIT.setup
+        : EXIT.ok
   return {
     suite: args.suite,
     target: args.target,
@@ -130,6 +136,7 @@ export function buildReport(args: {
     summary,
     checks: args.checks,
     notes: args.notes ?? [],
+    notReady: Boolean(args.notReady),
     ok: exitCode === EXIT.ok,
     exitCode,
   }
@@ -148,6 +155,13 @@ export function printHuman(report: SuiteReport, options: HumanPrintOptions): voi
   const color = makeColors(options.color)
   const statusColor =
     report.exitCode === EXIT.ok ? color.green : report.exitCode === EXIT.setup ? color.yellow : color.red
+  const outcomeLabel = report.ok
+    ? 'OK'
+    : report.exitCode === EXIT.setup
+      ? report.notReady
+        ? 'NOT READY'
+        : 'SETUP ERROR'
+      : 'FAILED'
 
   process.stdout.write(
     `\n${color.bold(report.suite)}${report.target ? color.dim(` → ${report.target}`) : ''}\n`,
@@ -179,7 +193,7 @@ export function printHuman(report: SuiteReport, options: HumanPrintOptions): voi
 
   const s = report.summary
   const parity = s.parityPercent === null ? 'n/a' : `${s.parityPercent.toFixed(2)}%`
-  const line = `  ${statusColor(report.ok ? 'OK' : report.exitCode === EXIT.setup ? 'SETUP ERROR' : 'FAILED')}` +
+  const line = `  ${statusColor(outcomeLabel)}` +
     ` — ${s.passed}/${s.passed + s.failed} matched (${parity})` +
     (s.skipped ? `, ${s.skipped} skipped` : '') +
     ` in ${(report.durationMs / 1000).toFixed(2)}s`
