@@ -1,0 +1,2357 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "b48e973e-f80f-4f68-8fab-0aa21442c068",
+  "prevId": "db881b36-e88e-407d-be26-e13941594d50",
+  "tables": {
+    "anggota_seni": {
+      "name": "anggota_seni",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pesilat_seni_id": {
+          "name": "pesilat_seni_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "urutan": {
+          "name": "urutan",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "ux_anggota_seni_pesilat_urutan": {
+          "name": "ux_anggota_seni_pesilat_urutan",
+          "columns": [
+            "pesilat_seni_id",
+            "urutan"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "anggota_seni_pesilat_seni_id_pesilat_seni_id_fk": {
+          "name": "anggota_seni_pesilat_seni_id_pesilat_seni_id_fk",
+          "tableFrom": "anggota_seni",
+          "tableTo": "pesilat_seni",
+          "columnsFrom": [
+            "pesilat_seni_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_anggota_seni_created_at": {
+          "name": "ck_anggota_seni_created_at",
+          "value": "\"anggota_seni\".\"created_at\" IS NULL OR \"anggota_seni\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_anggota_seni_updated_at": {
+          "name": "ck_anggota_seni_updated_at",
+          "value": "\"anggota_seni\".\"updated_at\" IS NULL OR \"anggota_seni\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "eliminasi": {
+      "name": "eliminasi",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pertandingan_id": {
+          "name": "pertandingan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pemenang_a_id": {
+          "name": "pemenang_a_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pemenang_b_id": {
+          "name": "pemenang_b_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_eliminasi_pertandingan": {
+          "name": "ux_eliminasi_pertandingan",
+          "columns": [
+            "pertandingan_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "eliminasi_pertandingan_id_pertandingan_id_fk": {
+          "name": "eliminasi_pertandingan_id_pertandingan_id_fk",
+          "tableFrom": "eliminasi",
+          "tableTo": "pertandingan",
+          "columnsFrom": [
+            "pertandingan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "eliminasi_pemenang_a_id_pertandingan_id_fk": {
+          "name": "eliminasi_pemenang_a_id_pertandingan_id_fk",
+          "tableFrom": "eliminasi",
+          "tableTo": "pertandingan",
+          "columnsFrom": [
+            "pemenang_a_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "eliminasi_pemenang_b_id_pertandingan_id_fk": {
+          "name": "eliminasi_pemenang_b_id_pertandingan_id_fk",
+          "tableFrom": "eliminasi",
+          "tableTo": "pertandingan",
+          "columnsFrom": [
+            "pemenang_b_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_eliminasi_created_at": {
+          "name": "ck_eliminasi_created_at",
+          "value": "\"eliminasi\".\"created_at\" IS NULL OR \"eliminasi\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_eliminasi_updated_at": {
+          "name": "ck_eliminasi_updated_at",
+          "value": "\"eliminasi\".\"updated_at\" IS NULL OR \"eliminasi\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "jabatan": {
+      "name": "jabatan",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_jabatan_tournament_nama": {
+          "name": "ux_jabatan_tournament_nama",
+          "columns": [
+            "tournament_id",
+            "nama"
+          ],
+          "isUnique": true
+        },
+        "ix_jabatan_tournament": {
+          "name": "ix_jabatan_tournament",
+          "columns": [
+            "tournament_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "jabatan_tournament_id_tournament_id_fk": {
+          "name": "jabatan_tournament_id_tournament_id_fk",
+          "tableFrom": "jabatan",
+          "tableTo": "tournament",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_jabatan_created_at": {
+          "name": "ck_jabatan_created_at",
+          "value": "\"jabatan\".\"created_at\" IS NULL OR \"jabatan\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_jabatan_updated_at": {
+          "name": "ck_jabatan_updated_at",
+          "value": "\"jabatan\".\"updated_at\" IS NULL OR \"jabatan\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "kategori_seni": {
+      "name": "kategori_seni",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "jenis": {
+          "name": "jenis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_kategori_seni_tournament_nama": {
+          "name": "ux_kategori_seni_tournament_nama",
+          "columns": [
+            "tournament_id",
+            "nama"
+          ],
+          "isUnique": true
+        },
+        "ix_kategori_seni_tournament": {
+          "name": "ix_kategori_seni_tournament",
+          "columns": [
+            "tournament_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "kategori_seni_tournament_id_tournament_id_fk": {
+          "name": "kategori_seni_tournament_id_tournament_id_fk",
+          "tableFrom": "kategori_seni",
+          "tableTo": "tournament",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_kategori_seni_jenis": {
+          "name": "ck_kategori_seni_jenis",
+          "value": "\"kategori_seni\".\"jenis\" IN ('TUNGGAL', 'GANDA', 'REGU')"
+        },
+        "ck_kategori_seni_created_at": {
+          "name": "ck_kategori_seni_created_at",
+          "value": "\"kategori_seni\".\"created_at\" IS NULL OR \"kategori_seni\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_kategori_seni_updated_at": {
+          "name": "ck_kategori_seni_updated_at",
+          "value": "\"kategori_seni\".\"updated_at\" IS NULL OR \"kategori_seni\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "kelas": {
+      "name": "kelas",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_kelas_tournament_nama": {
+          "name": "ux_kelas_tournament_nama",
+          "columns": [
+            "tournament_id",
+            "nama"
+          ],
+          "isUnique": true
+        },
+        "ix_kelas_tournament": {
+          "name": "ix_kelas_tournament",
+          "columns": [
+            "tournament_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "kelas_tournament_id_tournament_id_fk": {
+          "name": "kelas_tournament_id_tournament_id_fk",
+          "tableFrom": "kelas",
+          "tableTo": "tournament",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_kelas_created_at": {
+          "name": "ck_kelas_created_at",
+          "value": "\"kelas\".\"created_at\" IS NULL OR \"kelas\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_kelas_updated_at": {
+          "name": "ck_kelas_updated_at",
+          "value": "\"kelas\".\"updated_at\" IS NULL OR \"kelas\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "kontingen": {
+      "name": "kontingen",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_kontingen_tournament_nama": {
+          "name": "ux_kontingen_tournament_nama",
+          "columns": [
+            "tournament_id",
+            "nama"
+          ],
+          "isUnique": true
+        },
+        "ix_kontingen_tournament": {
+          "name": "ix_kontingen_tournament",
+          "columns": [
+            "tournament_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "kontingen_tournament_id_tournament_id_fk": {
+          "name": "kontingen_tournament_id_tournament_id_fk",
+          "tableFrom": "kontingen",
+          "tableTo": "tournament",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_kontingen_created_at": {
+          "name": "ck_kontingen_created_at",
+          "value": "\"kontingen\".\"created_at\" IS NULL OR \"kontingen\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_kontingen_updated_at": {
+          "name": "ck_kontingen_updated_at",
+          "value": "\"kontingen\".\"updated_at\" IS NULL OR \"kontingen\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "kualifikasi": {
+      "name": "kualifikasi",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "merah_id": {
+          "name": "merah_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "biru_id": {
+          "name": "biru_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pertandingan_id": {
+          "name": "pertandingan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_kualifikasi_pertandingan": {
+          "name": "ux_kualifikasi_pertandingan",
+          "columns": [
+            "pertandingan_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "kualifikasi_merah_id_pesilat_id_fk": {
+          "name": "kualifikasi_merah_id_pesilat_id_fk",
+          "tableFrom": "kualifikasi",
+          "tableTo": "pesilat",
+          "columnsFrom": [
+            "merah_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "kualifikasi_biru_id_pesilat_id_fk": {
+          "name": "kualifikasi_biru_id_pesilat_id_fk",
+          "tableFrom": "kualifikasi",
+          "tableTo": "pesilat",
+          "columnsFrom": [
+            "biru_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "kualifikasi_pertandingan_id_pertandingan_id_fk": {
+          "name": "kualifikasi_pertandingan_id_pertandingan_id_fk",
+          "tableFrom": "kualifikasi",
+          "tableTo": "pertandingan",
+          "columnsFrom": [
+            "pertandingan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_kualifikasi_created_at": {
+          "name": "ck_kualifikasi_created_at",
+          "value": "\"kualifikasi\".\"created_at\" IS NULL OR \"kualifikasi\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_kualifikasi_updated_at": {
+          "name": "ck_kualifikasi_updated_at",
+          "value": "\"kualifikasi\".\"updated_at\" IS NULL OR \"kualifikasi\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "legacy_ref": {
+      "name": "legacy_ref",
+      "columns": {
+        "entity": {
+          "name": "entity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "row_id": {
+          "name": "row_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field": {
+          "name": "field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "legacy_ref_entity_row_id_field_pk": {
+          "columns": [
+            "entity",
+            "row_id",
+            "field"
+          ],
+          "name": "legacy_ref_entity_row_id_field_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "officials": {
+      "name": "officials",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kontingen_id": {
+          "name": "kontingen_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "jabatan_id": {
+          "name": "jabatan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_officials_tournament": {
+          "name": "ix_officials_tournament",
+          "columns": [
+            "tournament_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "officials_kontingen_id_kontingen_id_fk": {
+          "name": "officials_kontingen_id_kontingen_id_fk",
+          "tableFrom": "officials",
+          "tableTo": "kontingen",
+          "columnsFrom": [
+            "kontingen_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "officials_jabatan_id_jabatan_id_fk": {
+          "name": "officials_jabatan_id_jabatan_id_fk",
+          "tableFrom": "officials",
+          "tableTo": "jabatan",
+          "columnsFrom": [
+            "jabatan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "officials_tournament_id_tournament_id_fk": {
+          "name": "officials_tournament_id_tournament_id_fk",
+          "tableFrom": "officials",
+          "tableTo": "tournament",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_officials_created_at": {
+          "name": "ck_officials_created_at",
+          "value": "\"officials\".\"created_at\" IS NULL OR \"officials\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_officials_updated_at": {
+          "name": "ck_officials_updated_at",
+          "value": "\"officials\".\"updated_at\" IS NULL OR \"officials\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "pertandingan": {
+      "name": "pertandingan",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tanggal_pertandingan": {
+          "name": "tanggal_pertandingan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "skor_merah": {
+          "name": "skor_merah",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "skor_biru": {
+          "name": "skor_biru",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pemenang": {
+          "name": "pemenang",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "alasan_kemenangan": {
+          "name": "alasan_kemenangan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "alasan_kemenangan_label": {
+          "name": "alasan_kemenangan_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'BELUM_DIMULAI'"
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kelas_id": {
+          "name": "kelas_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ronde": {
+          "name": "ronde",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "skor_ronde": {
+          "name": "skor_ronde",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "jenis": {
+          "name": "jenis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nomor_gelanggang": {
+          "name": "nomor_gelanggang",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nomor_partai": {
+          "name": "nomor_partai",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "undian_id": {
+          "name": "undian_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "slot": {
+          "name": "slot",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feeder_a_id": {
+          "name": "feeder_a_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feeder_b_id": {
+          "name": "feeder_b_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "peserta_merah_id": {
+          "name": "peserta_merah_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "peserta_biru_id": {
+          "name": "peserta_biru_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "hasil_seri": {
+          "name": "hasil_seri",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "data_pertandingan": {
+          "name": "data_pertandingan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_pertandingan_tournament_kelas_ronde": {
+          "name": "ix_pertandingan_tournament_kelas_ronde",
+          "columns": [
+            "tournament_id",
+            "kelas_id",
+            "ronde"
+          ],
+          "isUnique": false
+        },
+        "ix_pertandingan_tournament_gelanggang": {
+          "name": "ix_pertandingan_tournament_gelanggang",
+          "columns": [
+            "tournament_id",
+            "nomor_gelanggang",
+            "kelas_id",
+            "ronde"
+          ],
+          "isUnique": false
+        },
+        "ix_pertandingan_undian": {
+          "name": "ix_pertandingan_undian",
+          "columns": [
+            "undian_id"
+          ],
+          "isUnique": false
+        },
+        "ux_pertandingan_slot": {
+          "name": "ux_pertandingan_slot",
+          "columns": [
+            "tournament_id",
+            "kelas_id",
+            "ronde",
+            "nomor_partai"
+          ],
+          "isUnique": true,
+          "where": "\"pertandingan\".\"nomor_partai\" IS NOT NULL"
+        }
+      },
+      "foreignKeys": {
+        "pertandingan_tournament_id_tournament_id_fk": {
+          "name": "pertandingan_tournament_id_tournament_id_fk",
+          "tableFrom": "pertandingan",
+          "tableTo": "tournament",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "pertandingan_kelas_id_kelas_id_fk": {
+          "name": "pertandingan_kelas_id_kelas_id_fk",
+          "tableFrom": "pertandingan",
+          "tableTo": "kelas",
+          "columnsFrom": [
+            "kelas_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "pertandingan_undian_id_undian_id_fk": {
+          "name": "pertandingan_undian_id_undian_id_fk",
+          "tableFrom": "pertandingan",
+          "tableTo": "undian",
+          "columnsFrom": [
+            "undian_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        },
+        "pertandingan_feeder_a_id_pertandingan_id_fk": {
+          "name": "pertandingan_feeder_a_id_pertandingan_id_fk",
+          "tableFrom": "pertandingan",
+          "tableTo": "pertandingan",
+          "columnsFrom": [
+            "feeder_a_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        },
+        "pertandingan_feeder_b_id_pertandingan_id_fk": {
+          "name": "pertandingan_feeder_b_id_pertandingan_id_fk",
+          "tableFrom": "pertandingan",
+          "tableTo": "pertandingan",
+          "columnsFrom": [
+            "feeder_b_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        },
+        "pertandingan_peserta_merah_id_pesilat_id_fk": {
+          "name": "pertandingan_peserta_merah_id_pesilat_id_fk",
+          "tableFrom": "pertandingan",
+          "tableTo": "pesilat",
+          "columnsFrom": [
+            "peserta_merah_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        },
+        "pertandingan_peserta_biru_id_pesilat_id_fk": {
+          "name": "pertandingan_peserta_biru_id_pesilat_id_fk",
+          "tableFrom": "pertandingan",
+          "tableTo": "pesilat",
+          "columnsFrom": [
+            "peserta_biru_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_pertandingan_status": {
+          "name": "ck_pertandingan_status",
+          "value": "\"pertandingan\".\"status\" IN ('BELUM_DIMULAI', 'BERJALAN', 'SELESAI')"
+        },
+        "ck_pertandingan_jenis": {
+          "name": "ck_pertandingan_jenis",
+          "value": "\"pertandingan\".\"jenis\" IN ('KUALIFIKASI', 'ELIMINASI')"
+        },
+        "ck_pertandingan_pemenang": {
+          "name": "ck_pertandingan_pemenang",
+          "value": "\"pertandingan\".\"pemenang\" IN ('MERAH', 'BIRU', '-')"
+        },
+        "ck_pertandingan_alasan_kemenangan": {
+          "name": "ck_pertandingan_alasan_kemenangan",
+          "value": "\"pertandingan\".\"alasan_kemenangan\" IN ('MENANG_ANGKA', 'MENANG_TEKNIK', 'MENANG_MUTLAK', 'MENANG_WMP', 'MENANG_UNDUR_DIRI', 'MENANG_DISKUALIFIKASI', 'MENANG_BYE', 'LAINNYA')"
+        },
+        "ck_pertandingan_ronde": {
+          "name": "ck_pertandingan_ronde",
+          "value": "\"pertandingan\".\"ronde\" >= 1"
+        },
+        "ck_pertandingan_skor_ronde": {
+          "name": "ck_pertandingan_skor_ronde",
+          "value": "\"pertandingan\".\"skor_ronde\" BETWEEN 1 AND 3"
+        },
+        "ck_pertandingan_tanggal": {
+          "name": "ck_pertandingan_tanggal",
+          "value": "\"pertandingan\".\"tanggal_pertandingan\" IS NULL OR \"pertandingan\".\"tanggal_pertandingan\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_pertandingan_created_at": {
+          "name": "ck_pertandingan_created_at",
+          "value": "\"pertandingan\".\"created_at\" IS NULL OR \"pertandingan\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_pertandingan_updated_at": {
+          "name": "ck_pertandingan_updated_at",
+          "value": "\"pertandingan\".\"updated_at\" IS NULL OR \"pertandingan\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "pertandingan_seni": {
+      "name": "pertandingan_seni",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tanggal_pertandingan": {
+          "name": "tanggal_pertandingan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "skor_akhir": {
+          "name": "skor_akhir",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "skor_akhir_detail": {
+          "name": "skor_akhir_detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "diskualifikasi": {
+          "name": "diskualifikasi",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'BELUM_DIMULAI'"
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kategori_id": {
+          "name": "kategori_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nomor_pool": {
+          "name": "nomor_pool",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "peserta_undian_id": {
+          "name": "peserta_undian_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nomor_penampil": {
+          "name": "nomor_penampil",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pesilat_seni_id": {
+          "name": "pesilat_seni_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_initialised": {
+          "name": "is_initialised",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "data_pertandingan": {
+          "name": "data_pertandingan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_pertandingan_seni_slot": {
+          "name": "ux_pertandingan_seni_slot",
+          "columns": [
+            "tournament_id",
+            "kategori_id",
+            "pesilat_seni_id"
+          ],
+          "isUnique": true
+        },
+        "ix_pertandingan_seni_tournament_kategori_pool": {
+          "name": "ix_pertandingan_seni_tournament_kategori_pool",
+          "columns": [
+            "tournament_id",
+            "kategori_id",
+            "nomor_pool"
+          ],
+          "isUnique": false
+        },
+        "ix_pertandingan_seni_tournament_pool": {
+          "name": "ix_pertandingan_seni_tournament_pool",
+          "columns": [
+            "tournament_id",
+            "nomor_pool"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "pertandingan_seni_tournament_id_tournament_id_fk": {
+          "name": "pertandingan_seni_tournament_id_tournament_id_fk",
+          "tableFrom": "pertandingan_seni",
+          "tableTo": "tournament",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "pertandingan_seni_kategori_id_kategori_seni_id_fk": {
+          "name": "pertandingan_seni_kategori_id_kategori_seni_id_fk",
+          "tableFrom": "pertandingan_seni",
+          "tableTo": "kategori_seni",
+          "columnsFrom": [
+            "kategori_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "pertandingan_seni_peserta_undian_id_peserta_undian_id_fk": {
+          "name": "pertandingan_seni_peserta_undian_id_peserta_undian_id_fk",
+          "tableFrom": "pertandingan_seni",
+          "tableTo": "peserta_undian",
+          "columnsFrom": [
+            "peserta_undian_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        },
+        "pertandingan_seni_pesilat_seni_id_pesilat_seni_id_fk": {
+          "name": "pertandingan_seni_pesilat_seni_id_pesilat_seni_id_fk",
+          "tableFrom": "pertandingan_seni",
+          "tableTo": "pesilat_seni",
+          "columnsFrom": [
+            "pesilat_seni_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_pertandingan_seni_status": {
+          "name": "ck_pertandingan_seni_status",
+          "value": "\"pertandingan_seni\".\"status\" IN ('BELUM_DIMULAI', 'BERJALAN', 'SELESAI')"
+        },
+        "ck_pertandingan_seni_diskualifikasi": {
+          "name": "ck_pertandingan_seni_diskualifikasi",
+          "value": "\"pertandingan_seni\".\"diskualifikasi\" IN (0, 1)"
+        },
+        "ck_pertandingan_seni_initialised": {
+          "name": "ck_pertandingan_seni_initialised",
+          "value": "\"pertandingan_seni\".\"is_initialised\" IN (0, 1)"
+        },
+        "ck_pertandingan_seni_tanggal": {
+          "name": "ck_pertandingan_seni_tanggal",
+          "value": "\"pertandingan_seni\".\"tanggal_pertandingan\" IS NULL OR \"pertandingan_seni\".\"tanggal_pertandingan\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_pertandingan_seni_created_at": {
+          "name": "ck_pertandingan_seni_created_at",
+          "value": "\"pertandingan_seni\".\"created_at\" IS NULL OR \"pertandingan_seni\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_pertandingan_seni_updated_at": {
+          "name": "ck_pertandingan_seni_updated_at",
+          "value": "\"pertandingan_seni\".\"updated_at\" IS NULL OR \"pertandingan_seni\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "peserta_undian": {
+      "name": "peserta_undian",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "undian_id": {
+          "name": "undian_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pesilat_id": {
+          "name": "pesilat_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pesilat_seni_id": {
+          "name": "pesilat_seni_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nomor_undian": {
+          "name": "nomor_undian",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_peserta_undian_nomor": {
+          "name": "ux_peserta_undian_nomor",
+          "columns": [
+            "undian_id",
+            "nomor_undian"
+          ],
+          "isUnique": true
+        },
+        "ix_peserta_undian_undian": {
+          "name": "ix_peserta_undian_undian",
+          "columns": [
+            "undian_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "peserta_undian_undian_id_undian_id_fk": {
+          "name": "peserta_undian_undian_id_undian_id_fk",
+          "tableFrom": "peserta_undian",
+          "tableTo": "undian",
+          "columnsFrom": [
+            "undian_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "peserta_undian_pesilat_id_pesilat_id_fk": {
+          "name": "peserta_undian_pesilat_id_pesilat_id_fk",
+          "tableFrom": "peserta_undian",
+          "tableTo": "pesilat",
+          "columnsFrom": [
+            "pesilat_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "peserta_undian_pesilat_seni_id_pesilat_seni_id_fk": {
+          "name": "peserta_undian_pesilat_seni_id_pesilat_seni_id_fk",
+          "tableFrom": "peserta_undian",
+          "tableTo": "pesilat_seni",
+          "columnsFrom": [
+            "pesilat_seni_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_peserta_undian_exactly_one_peserta": {
+          "name": "ck_peserta_undian_exactly_one_peserta",
+          "value": "(\"peserta_undian\".\"pesilat_id\" IS NULL) <> (\"peserta_undian\".\"pesilat_seni_id\" IS NULL)"
+        },
+        "ck_peserta_undian_created_at": {
+          "name": "ck_peserta_undian_created_at",
+          "value": "\"peserta_undian\".\"created_at\" IS NULL OR \"peserta_undian\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_peserta_undian_updated_at": {
+          "name": "ck_peserta_undian_updated_at",
+          "value": "\"peserta_undian\".\"updated_at\" IS NULL OR \"peserta_undian\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "pesilat": {
+      "name": "pesilat",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kontingen_id": {
+          "name": "kontingen_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kelas_id": {
+          "name": "kelas_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_pesilat_tournament_kelas": {
+          "name": "ix_pesilat_tournament_kelas",
+          "columns": [
+            "tournament_id",
+            "kelas_id"
+          ],
+          "isUnique": false
+        },
+        "ix_pesilat_kontingen": {
+          "name": "ix_pesilat_kontingen",
+          "columns": [
+            "kontingen_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "pesilat_kontingen_id_kontingen_id_fk": {
+          "name": "pesilat_kontingen_id_kontingen_id_fk",
+          "tableFrom": "pesilat",
+          "tableTo": "kontingen",
+          "columnsFrom": [
+            "kontingen_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "pesilat_kelas_id_kelas_id_fk": {
+          "name": "pesilat_kelas_id_kelas_id_fk",
+          "tableFrom": "pesilat",
+          "tableTo": "kelas",
+          "columnsFrom": [
+            "kelas_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "pesilat_tournament_id_tournament_id_fk": {
+          "name": "pesilat_tournament_id_tournament_id_fk",
+          "tableFrom": "pesilat",
+          "tableTo": "tournament",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_pesilat_created_at": {
+          "name": "ck_pesilat_created_at",
+          "value": "\"pesilat\".\"created_at\" IS NULL OR \"pesilat\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_pesilat_updated_at": {
+          "name": "ck_pesilat_updated_at",
+          "value": "\"pesilat\".\"updated_at\" IS NULL OR \"pesilat\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "pesilat_seni": {
+      "name": "pesilat_seni",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "kategori_seni_id": {
+          "name": "kategori_seni_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kontingen_id": {
+          "name": "kontingen_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_pesilat_seni_tournament_kategori": {
+          "name": "ix_pesilat_seni_tournament_kategori",
+          "columns": [
+            "tournament_id",
+            "kategori_seni_id"
+          ],
+          "isUnique": false
+        },
+        "ix_pesilat_seni_kontingen": {
+          "name": "ix_pesilat_seni_kontingen",
+          "columns": [
+            "kontingen_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "pesilat_seni_kategori_seni_id_kategori_seni_id_fk": {
+          "name": "pesilat_seni_kategori_seni_id_kategori_seni_id_fk",
+          "tableFrom": "pesilat_seni",
+          "tableTo": "kategori_seni",
+          "columnsFrom": [
+            "kategori_seni_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "pesilat_seni_kontingen_id_kontingen_id_fk": {
+          "name": "pesilat_seni_kontingen_id_kontingen_id_fk",
+          "tableFrom": "pesilat_seni",
+          "tableTo": "kontingen",
+          "columnsFrom": [
+            "kontingen_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "pesilat_seni_tournament_id_tournament_id_fk": {
+          "name": "pesilat_seni_tournament_id_tournament_id_fk",
+          "tableFrom": "pesilat_seni",
+          "tableTo": "tournament",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_pesilat_seni_created_at": {
+          "name": "ck_pesilat_seni_created_at",
+          "value": "\"pesilat_seni\".\"created_at\" IS NULL OR \"pesilat_seni\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_pesilat_seni_updated_at": {
+          "name": "ck_pesilat_seni_updated_at",
+          "value": "\"pesilat_seni\".\"updated_at\" IS NULL OR \"pesilat_seni\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "seni_penilaian": {
+      "name": "seni_penilaian",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "pertandingan_seni_id": {
+          "name": "pertandingan_seni_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "juri_no": {
+          "name": "juri_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "component": {
+          "name": "component",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "posisi": {
+          "name": "posisi",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "ix_seni_penilaian_match_juri": {
+          "name": "ix_seni_penilaian_match_juri",
+          "columns": [
+            "pertandingan_seni_id",
+            "juri_no",
+            "kind",
+            "posisi"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "seni_penilaian_pertandingan_seni_id_pertandingan_seni_id_fk": {
+          "name": "seni_penilaian_pertandingan_seni_id_pertandingan_seni_id_fk",
+          "tableFrom": "seni_penilaian",
+          "tableTo": "pertandingan_seni",
+          "columnsFrom": [
+            "pertandingan_seni_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_seni_penilaian_kind": {
+          "name": "ck_seni_penilaian_kind",
+          "value": "\"seni_penilaian\".\"kind\" IN ('daftar_nilai', 'pengurangan', 'hukuman', 'kemantapan', 'ganda_hukuman', 'ganda_nilai', 'diskualifikasi')"
+        },
+        "ck_seni_penilaian_juri": {
+          "name": "ck_seni_penilaian_juri",
+          "value": "\"seni_penilaian\".\"juri_no\" BETWEEN 1 AND 5"
+        }
+      }
+    },
+    "settings": {
+      "name": "settings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "setting_type": {
+          "name": "setting_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "setting_value": {
+          "name": "setting_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_settings_setting_type": {
+          "name": "ux_settings_setting_type",
+          "columns": [
+            "setting_type"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_settings_created_at": {
+          "name": "ck_settings_created_at",
+          "value": "\"settings\".\"created_at\" IS NULL OR \"settings\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_settings_updated_at": {
+          "name": "ck_settings_updated_at",
+          "value": "\"settings\".\"updated_at\" IS NULL OR \"settings\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "tanding_penilaian": {
+      "name": "tanding_penilaian",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "pertandingan_id": {
+          "name": "pertandingan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "juri_no": {
+          "name": "juri_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sudut": {
+          "name": "sudut",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ronde": {
+          "name": "ronde",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "indikator": {
+          "name": "indikator",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nilai": {
+          "name": "nilai",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nilai_string": {
+          "name": "nilai_string",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "posisi": {
+          "name": "posisi",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_tanding_penilaian_match_juri": {
+          "name": "ix_tanding_penilaian_match_juri",
+          "columns": [
+            "pertandingan_id",
+            "juri_no",
+            "posisi"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "tanding_penilaian_pertandingan_id_pertandingan_id_fk": {
+          "name": "tanding_penilaian_pertandingan_id_pertandingan_id_fk",
+          "tableFrom": "tanding_penilaian",
+          "tableTo": "pertandingan",
+          "columnsFrom": [
+            "pertandingan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_tanding_penilaian_sudut": {
+          "name": "ck_tanding_penilaian_sudut",
+          "value": "\"tanding_penilaian\".\"sudut\" IN ('merah', 'biru')"
+        },
+        "ck_tanding_penilaian_indikator": {
+          "name": "ck_tanding_penilaian_indikator",
+          "value": "\"tanding_penilaian\".\"indikator\" IS NULL OR \"tanding_penilaian\".\"indikator\" IN ('+', '-')"
+        },
+        "ck_tanding_penilaian_juri": {
+          "name": "ck_tanding_penilaian_juri",
+          "value": "\"tanding_penilaian\".\"juri_no\" BETWEEN 1 AND 5"
+        },
+        "ck_tanding_penilaian_ronde": {
+          "name": "ck_tanding_penilaian_ronde",
+          "value": "\"tanding_penilaian\".\"ronde\" BETWEEN 1 AND 3"
+        }
+      }
+    },
+    "tournament": {
+      "name": "tournament",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nama": {
+          "name": "nama",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tempat": {
+          "name": "tempat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "waktu": {
+          "name": "waktu",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "logo_1": {
+          "name": "logo_1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "logo_2": {
+          "name": "logo_2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "jadwal_generated": {
+          "name": "jadwal_generated",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "jumlah_gelanggang": {
+          "name": "jumlah_gelanggang",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "jadwal_seni_generated": {
+          "name": "jadwal_seni_generated",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "jumlah_pool": {
+          "name": "jumlah_pool",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ux_tournament_active": {
+          "name": "ux_tournament_active",
+          "columns": [
+            "is_active"
+          ],
+          "isUnique": true,
+          "where": "\"tournament\".\"is_active\" = 1"
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_tournament_is_active": {
+          "name": "ck_tournament_is_active",
+          "value": "\"tournament\".\"is_active\" IN (0, 1)"
+        },
+        "ck_tournament_jadwal_generated": {
+          "name": "ck_tournament_jadwal_generated",
+          "value": "\"tournament\".\"jadwal_generated\" IN (0, 1)"
+        },
+        "ck_tournament_jadwal_seni_generated": {
+          "name": "ck_tournament_jadwal_seni_generated",
+          "value": "\"tournament\".\"jadwal_seni_generated\" IN (0, 1)"
+        },
+        "ck_tournament_created_at": {
+          "name": "ck_tournament_created_at",
+          "value": "\"tournament\".\"created_at\" IS NULL OR \"tournament\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_tournament_updated_at": {
+          "name": "ck_tournament_updated_at",
+          "value": "\"tournament\".\"updated_at\" IS NULL OR \"tournament\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    },
+    "undian": {
+      "name": "undian",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kelas_id": {
+          "name": "kelas_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "kategori_seni_id": {
+          "name": "kategori_seni_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "draw_count": {
+          "name": "draw_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "is_locked": {
+          "name": "is_locked",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "ux_undian_tanding": {
+          "name": "ux_undian_tanding",
+          "columns": [
+            "tournament_id",
+            "kelas_id"
+          ],
+          "isUnique": true,
+          "where": "\"undian\".\"type\" = 'tanding'"
+        },
+        "ux_undian_seni": {
+          "name": "ux_undian_seni",
+          "columns": [
+            "tournament_id",
+            "kategori_seni_id"
+          ],
+          "isUnique": true,
+          "where": "\"undian\".\"type\" = 'seni'"
+        },
+        "ix_undian_tournament": {
+          "name": "ix_undian_tournament",
+          "columns": [
+            "tournament_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "undian_tournament_id_tournament_id_fk": {
+          "name": "undian_tournament_id_tournament_id_fk",
+          "tableFrom": "undian",
+          "tableTo": "tournament",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "undian_kelas_id_kelas_id_fk": {
+          "name": "undian_kelas_id_kelas_id_fk",
+          "tableFrom": "undian",
+          "tableTo": "kelas",
+          "columnsFrom": [
+            "kelas_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        },
+        "undian_kategori_seni_id_kategori_seni_id_fk": {
+          "name": "undian_kategori_seni_id_kategori_seni_id_fk",
+          "tableFrom": "undian",
+          "tableTo": "kategori_seni",
+          "columnsFrom": [
+            "kategori_seni_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_undian_is_locked": {
+          "name": "ck_undian_is_locked",
+          "value": "\"undian\".\"is_locked\" IN (0, 1)"
+        },
+        "ck_undian_type": {
+          "name": "ck_undian_type",
+          "value": "\"undian\".\"type\" IN ('tanding', 'seni')"
+        },
+        "ck_undian_exactly_one_kategori": {
+          "name": "ck_undian_exactly_one_kategori",
+          "value": "(\"undian\".\"type\" = 'tanding' AND \"undian\".\"kelas_id\" IS NOT NULL AND \"undian\".\"kategori_seni_id\" IS NULL)\n        OR (\"undian\".\"type\" = 'seni' AND \"undian\".\"kategori_seni_id\" IS NOT NULL AND \"undian\".\"kelas_id\" IS NULL)"
+        },
+        "ck_undian_created_at": {
+          "name": "ck_undian_created_at",
+          "value": "\"undian\".\"created_at\" IS NULL OR \"undian\".\"created_at\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_undian_updated_at": {
+          "name": "ck_undian_updated_at",
+          "value": "\"undian\".\"updated_at\" IS NULL OR \"undian\".\"updated_at\" GLOB '????-??-?? ??:??:??'"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

@@ -33,6 +33,7 @@ import {
 import { extractCsrfToken, readCsrfState, verifyCsrfToken } from './http/csrf'
 import { parseCookies } from './http/cookies'
 import { isHttpError } from './http/errors'
+import { basicAuthAllows, basicAuthChallenge } from './http/basic-auth'
 import { isSameOriginGuardedRoute, isSameOriginRequest } from './http/guards'
 import {
   getHandler,
@@ -229,6 +230,11 @@ function collectHandlerFiles(directory: string): string[] {
  */
 export async function handle(request: Request): Promise<Response> {
   await loadHandlers()
+
+  // Optional gate (off unless APP_BASIC_AUTH is set): the legacy app had no
+  // authentication and adding a login page would change the frozen UI, so this
+  // is the documented way to protect an exposed deployment (see docs/SECURITY.md).
+  if (!basicAuthAllows(request)) return basicAuthChallenge()
 
   let response: Response
   try {

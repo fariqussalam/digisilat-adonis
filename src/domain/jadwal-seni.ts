@@ -35,11 +35,15 @@
  *   jadwal page prints them, so uniqueness would change observable UI (audit 04
  *   B33).
  */
+import {
+  loadKategoriSeniMap,
+  loadKontingenMap,
+  loadPesilatSeniMap,
+} from '../db/batch'
 import { db as appDb, type Db } from '../db/client'
 import {
   createPertandinganSeni,
   findKategoriSeni,
-  findKontingen,
   findPertandinganSeni,
   findPesilatSeni,
   findTournament,
@@ -129,12 +133,39 @@ function matchesPool(row: { nomor_pool: number | null }, filter: PoolFilter): bo
   return row.nomor_pool === filter.pool
 }
 
-/** `PertandinganService.prosesPertandinganSeni`: attach status/category/pesilat/kontingen. */
-function processRow(row: PertandinganSeni, database: Db): SeniScheduleRow {
-  const kategori = findKategoriSeni(row.kategori_id, database) ?? null
-  const pesilat = findPesilatSeni(row.pesilat_seni_id, database) ?? null
-  const kontingen = pesilat?.kontingen_id != null ? findKontingen(pesilat.kontingen_id, database) ?? null : null
-  return { ...row, status: pertandinganStatus(row.status), kategori, pesilat, kontingen }
+/**
+ * `PertandinganService.prosesPertandinganSeni`: attach
+ * status/category/pesilat/kontingen.
+ *
+ * Batched (audit 03 §11 / audit 04): the legacy version issued 3 queries per
+ * schedule row (`kategori_seni`, `pesilat_seni`, `kontingen`). The map loaders
+ * below fetch each relation in one `IN (...)` query for the whole page; rows,
+ * ordering and every attached value are identical.
+ */
+function processRows(rows: readonly PertandinganSeni[], database: Db): SeniScheduleRow[] {
+  if (rows.length === 0) return []
+  const kategoriMap = loadKategoriSeniMap(
+    rows.map((row) => row.kategori_id),
+    database,
+  )
+  const pesilatMap = loadPesilatSeniMap(
+    rows.map((row) => row.pesilat_seni_id),
+    database,
+  )
+  const kontingenIds = [...pesilatMap.values()]
+    .map((row) => row?.kontingen_id)
+    .filter((id): id is number => id !== undefined && id !== null)
+  const kontingenMap = loadKontingenMap(kontingenIds, database)
+
+  return rows.map((row) => {
+    const kategori = kategoriMap.get(row.kategori_id) ?? null
+    const pesilat = pesilatMap.get(row.pesilat_seni_id) ?? null
+    const kontingen =
+      pesilat !== null && pesilat.kontingen_id !== null
+        ? (kontingenMap.get(pesilat.kontingen_id) ?? null)
+        : null
+    return { ...row, status: pertandinganStatus(row.status), kategori, pesilat, kontingen }
+  })
 }
 
 /**
@@ -149,16 +180,28 @@ export function getSeniScheduleRows(
   const kategori = kategoriFilter(filter.kategori)
   if (kategori === 'invalid') return []
 
-  const rows = listPertandinganSeni(
-    { tournamentId, ...(kategori === null ? {} : { kategoriId: kategori }) },
+  const pool = poolFilter(filter.nomorPool)
+  // Push an exact pool filter into SQL (served by
+  // `ix_pertandingan_seni_tournament_pool`): the rows are re-sorted by id below,
+  // so filtering before or after the relation batch produces the same list with
+  // less work. Non-integer pools and the `not_null` sentinel stay in JS to keep
+  // the legacy comparison semantics exactly.
+  const pushDownPool = pool.mode === 'eq' && Number.isInteger(pool.pool)
+  const rows = processRows(
+    listPertandinganSeni(
+      {
+        tournamentId,
+        ...(kategori === null ? {} : { kategoriId: kategori }),
+        ...(pushDownPool ? { nomorPool: pool.pool } : {}),
+      },
+      database,
+    ),
     database,
   )
-    .map((row) => processRow(row, database))
     // Legacy `fetch()` returned rowid order; the repo intentionally orders by
     // pool/performer for other callers, so restore the legacy order here.
     .sort((a, b) => a.id - b.id)
 
-  const pool = poolFilter(filter.nomorPool)
   return pool.mode === 'all' ? rows : rows.filter((row) => matchesPool(row, pool))
 }
 

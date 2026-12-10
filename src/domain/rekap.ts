@@ -40,14 +40,14 @@
  */
 import { db as appDb, type Db } from '../db/client'
 import {
-  findKelas,
   findKontingen,
   findTournament,
-  getRekapJuara as repoGetRekapJuara,
+  getRekapJuaraBatch as repoGetRekapJuaraBatch,
   listKontingen,
   listPertandingan,
   type JuaraEntry,
   type RekapJuara,
+  type RekapJuaraResult,
 } from '../db/repos'
 import type { Kelas, Tournament } from '../db/schema'
 import type { PesilatSnapshot } from '../db/snapshots'
@@ -143,25 +143,16 @@ export function getKelasList(tournamentId: number, database: Db = appDb()): Kela
 }
 
 /**
- * `RekapService.getRekapJuara` with the view-safe defaults (plan §8.4.3).
- * Returns a normalised empty recap for a class whose bracket is missing,
- * unfinished or too small instead of the legacy `{}` that crashed
- * `rekap-juara.edge:47,58`.
+ * `RekapService.getRekapJuara` with the view-safe defaults (plan §8.4.3):
+ * fill the legacy "empty object" failure modes with the arrays the view indexes,
+ * instead of the `{}` that crashed `rekap-juara.edge:47,58`.
  */
-export function getRekapJuara(
-  kelasId: number,
-  tournamentId: number,
-  database: Db = appDb(),
+function normaliseRekapJuara(
+  rekap: RekapJuaraResult | undefined,
+  kelas: Kelas,
+  tournament: Tournament,
 ): RekapJuaraView {
-  const kelas = findKelas(kelasId, database)
-  const tournament = findTournament(tournamentId, database)
-  if (!kelas || !tournament) {
-    // Legacy findOrFail threw; the controller iteration only reaches real ids.
-    throw new RekapMedaliError('TOURNAMENT_NOT_FOUND', `kelas ${kelasId}/tournament ${tournamentId} not found`)
-  }
-
-  const rekap = repoGetRekapJuara(kelasId, tournamentId, database) as Partial<RekapJuara> | Record<string, never>
-  if ('juaraList' in rekap && Array.isArray(rekap.juaraList)) {
+  if (rekap && 'juaraList' in rekap && Array.isArray(rekap.juaraList)) {
     return {
       ...rekap,
       kelas,
@@ -171,6 +162,29 @@ export function getRekapJuara(
     }
   }
   return { kelas, tournament, juaraList: [], juara3: [] }
+}
+
+/**
+ * `getRekapJuara` for one class.
+ *
+ * Uses the batched loader (`src/db/repos.ts` `getRekapJuaraBatch`) so the
+ * kelas/tournament rows come from the same query batch instead of two extra
+ * per-class lookups. The `rekap-juara` page iterates every class, which is why
+ * the legacy per-class bracket walk was the hottest N+1 (audit 03 §11).
+ */
+export function getRekapJuara(
+  kelasId: number,
+  tournamentId: number,
+  database: Db = appDb(),
+): RekapJuaraView {
+  const batch = repoGetRekapJuaraBatch([kelasId], tournamentId, database)
+  const kelas = batch.kelases.get(kelasId)
+  const tournament = batch.tournament
+  if (!kelas || !tournament) {
+    // Legacy findOrFail threw; the controller iteration only reaches real ids.
+    throw new RekapMedaliError('TOURNAMENT_NOT_FOUND', `kelas ${kelasId}/tournament ${tournamentId} not found`)
+  }
+  return normaliseRekapJuara(batch.results.get(kelasId), kelas, tournament)
 }
 
 /* ------------------------------------------------------------------------- */
@@ -232,8 +246,10 @@ export function getRekapMedali(tournamentId: number, database: Db = appDb()): Re
   }
 
   const kelasIds = getKelasList(tournamentId, database)
+  // One bracket graph for every class (was: a full per-class bracket walk).
+  const batch = repoGetRekapJuaraBatch(kelasIds, tournamentId, database)
   const kelasList: RekapMedaliKelasRow[] = kelasIds.map((kelasId) => {
-    const kelas = findKelas(kelasId, database)
+    const kelas = batch.kelases.get(kelasId)
     return { kelas_id: kelasId, nama: kelas?.nama ?? String(kelasId) }
   })
   const kontingenList = listKontingenForTournament(tournament.id, database)
@@ -249,7 +265,14 @@ export function getRekapMedali(tournamentId: number, database: Db = appDb()): Re
   }
 
   for (const kelas of kelasList) {
-    const rekapJuara = getRekapJuara(kelas.kelas_id, tournament.id, database)
+    const kelasRow = batch.kelases.get(kelas.kelas_id)
+    if (!kelasRow) {
+      throw new RekapMedaliError(
+        'TOURNAMENT_NOT_FOUND',
+        `kelas ${kelas.kelas_id}/tournament ${tournamentId} not found`,
+      )
+    }
+    const rekapJuara = normaliseRekapJuara(batch.results.get(kelas.kelas_id), kelasRow, tournament)
     const gold = rekapJuara.juara1 ? medalistOf(rekapJuara.juara1) : null
     if (gold) {
       pushMedal(
