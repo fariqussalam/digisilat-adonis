@@ -1,16 +1,21 @@
 /**
- * React SPA hosting (Phase 1 pilot).
+ * React SPA hosting (Phase 1 pilot + Phase 2 page cutover).
  *
  * The Vite app lives in `web/`, builds to `web/dist/` with `base: '/app/'`, and
- * is served by the same Bun process under `/app/*`. Legacy URLs are untouched:
- * this handler only answers the `/app` prefix, so the frozen route table keeps
- * owning every existing path.
+ * is served by the same Bun process. The `/app/*` prefix always belongs to the
+ * SPA (Phase 1). Phase 2 additionally lets the SPA take over *exact legacy
+ * paths* listed in `REACT_PAGES` (`src/http/react-manifest.ts`), one area at a
+ * time; every other legacy URL is untouched, so the frozen route table keeps
+ * owning `/tournament/create`, `/tournament/save`, etc.
  *
  * Behaviour:
  * - `GET /app` and `GET /app/<anything>` -> `dist/index.html` (client-side
  *   routing; TanStack Router owns the sub-paths),
  * - `GET /app/assets/...` (and any real file under `dist/`) -> the file with
  *   its mime type; hashed assets are immutable, `index.html` is no-cache,
+ * - `GET <react-owned exact path>` (e.g. `/tournament` when
+ *   `REACT_PAGES=tournament`) -> `dist/index.html`; those paths never map to a
+ *   file, they are always the SPA shell,
  * - traversal/dotfiles/absolute paths are rejected (falls through to the legacy
  *   404),
  * - a missing build answers `503` with a build hint instead of a 404, so a
@@ -22,6 +27,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { config } from './config'
+import { isReactOwnedPath, reactOwnedPaths } from './http/react-manifest'
 import { contentTypeFor } from './static/index'
 
 /** `web/dist` next to the app sources (works from any cwd). */
@@ -61,21 +67,51 @@ function requestPathname(request: Request): string | null {
   }
 }
 
+export interface ServeWebAppOptions {
+  /**
+   * React area keys whose exact paths this handler owns. Omitted -> read
+   * `process.env.REACT_PAGES` (the production call site); an explicit empty
+   * array disables the Phase 2 cutover regardless of the environment.
+   */
+  readonly pages?: readonly string[]
+}
+
+/** Does this path belong to an enabled React area? */
+function ownsLegacyPath(pathname: string, pages: readonly string[] | undefined): boolean {
+  if (pages === undefined) return isReactOwnedPath(pathname)
+  // `pages` is the parsed area-key list (`parseReactPages` output); an
+  // already-expanded exact path is accepted too, so callers that precomputed
+  // `reactOwnedPaths` can pass their set through without re-parsing.
+  if (reactOwnedPaths(pages).has(pathname)) return true
+  return pages.some((page) => page.trim() === pathname)
+}
+
 /**
  * Is this request for the React app? Returns `null` for everything else so the
  * caller can continue with the legacy pipeline.
  */
-export async function serveWebApp(request: Request): Promise<Response | null> {
+export async function serveWebApp(
+  request: Request,
+  options: ServeWebAppOptions = {},
+): Promise<Response | null> {
   if (request.method !== 'GET') return null
 
   const pathname = requestPathname(request)
   if (pathname === null) return null
-  if (pathname !== APP_PREFIX && !pathname.startsWith(`${APP_PREFIX}/`)) return null
 
-  const relative = pathname === APP_PREFIX ? '' : pathname.slice(APP_PREFIX.length + 1)
+  const isAppPath = pathname === APP_PREFIX || pathname.startsWith(`${APP_PREFIX}/`)
+  if (!isAppPath && !ownsLegacyPath(pathname, options.pages)) return null
+
+  // `/app/*` can resolve to a real built file; a React-owned legacy path never
+  // does (it is a page URL, not an asset URL) and always gets the SPA shell.
+  const relative = isAppPath
+    ? pathname === APP_PREFIX
+      ? ''
+      : pathname.slice(APP_PREFIX.length + 1)
+    : null
 
   // A real file under dist/ wins (assets/...), then the SPA shell.
-  if (relative !== '' && relative !== 'index.html' && !relative.split('/').includes('..')) {
+  if (relative !== null && relative !== '' && relative !== 'index.html' && !relative.split('/').includes('..')) {
     const candidate = resolve(WEB_DIST, relative)
     if (candidate.startsWith(WEB_DIST + sep) && existsSync(candidate) && statSync(candidate).isFile()) {
       const immutable = relative.startsWith('assets/')

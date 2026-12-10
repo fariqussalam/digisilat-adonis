@@ -1,7 +1,13 @@
 import type { z } from 'zod'
 
-/** Screen endpoint that backs the tournament-list pilot screen. */
+/** Screen endpoint that backs the tournament-list screen. */
 export const TOURNAMENTS_ENDPOINT = '/api/v2/screens/tournaments'
+
+/**
+ * CSRF bootstrap endpoint. Returns the raw token (`{ data: { token } }`) and,
+ * on a first visit, sets the signed `csrf-secret` cookie the token belongs to.
+ */
+export const CSRF_ENDPOINT = '/api/v2/csrf'
 
 /** Shape of the API error envelope returned by `/api/v2`. */
 export interface ApiErrorBody {

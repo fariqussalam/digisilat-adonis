@@ -21,6 +21,9 @@ export const tournamentRowSchema = z.strictObject({
   waktu: z.string().nullable(),
   // `is_active` is INTEGER 0/1 in SQLite (CHECKed by the schema), not boolean.
   is_active: z.number().int().min(0).max(1),
+  // Scheduling flags drive the legacy sidebar conditional links (Jadwal/Rekap).
+  jadwal_generated: z.number().int().min(0).max(1),
+  jadwal_seni_generated: z.number().int().min(0).max(1),
 })
 
 export type TournamentRow = z.infer<typeof tournamentRowSchema>

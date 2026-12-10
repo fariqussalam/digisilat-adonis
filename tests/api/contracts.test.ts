@@ -25,10 +25,12 @@ const VALID_ROW = {
   tempat: 'Jakarta ',
   waktu: '21 - 28 Januari 2021',
   is_active: 1,
+  jadwal_generated: 1,
+  jadwal_seni_generated: 1,
 } as const
 
 describe('shared/tournament — DTO contract', () => {
-  it('accepts a tournament row with exactly the five exposed fields', () => {
+  it('accepts a tournament row with exactly the seven exposed fields', () => {
     expect(tournamentRowSchema.parse(VALID_ROW)).toEqual(VALID_ROW)
   })
 
