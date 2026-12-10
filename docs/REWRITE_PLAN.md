@@ -330,8 +330,8 @@ Rules: each agent works only inside its scope; shared tasks carry the scope; int
 1. `bun run start` serves the entire legacy URL surface from a freshly imported DB. — **DONE**
 2. HTTP/service/socket/visual parity suites are green (or every accepted deviation is listed and reviewed). — **DONE**: 19/19 fixtures, 44/44 live sweep, 10/10 service, 6/6 socket, 18/18 screenshots (0 pixel diff), 82/82 DB; deviations in `docs/DEVIATIONS.md`.
 3. All 73 routes exercised; fixtures, service scenarios, socket scenarios, DB parity and export parity pass. — **DONE**
-4. `bun test` covers bracket generation, scheduling, tanding/seni scoring, recaps, payload composers. — **DONE** (478 tests at integration; grows with P6).
-5. `docker build` produces a runnable image; README documents setup, import, verify, and the deviation list. — **P6 in flight**.
+4. `bun test` covers bracket generation, scheduling, tanding/seni scoring, recaps, payload composers. — **DONE** (489 tests).
+5. `docker build` produces a runnable image; README documents setup, import, verify, and the deviation list. — **DONE**: `docker build` + `scripts/docker-smoke.sh` 12/12; README, `docs/SECURITY.md`, `docs/OPERATIONS.md`, `docs/DEVIATIONS.md`, `docs/PERFORMANCE.md`.
 6. Legacy app lives only under `legacy/` (oracle); the root app is Bun + TypeScript + SQLite only. — **DONE**
 
 ---
