@@ -93,3 +93,25 @@ landed, the exact gate command(s) and the result. Unverified claims do not go he
 P2 admin CRUD (task-6) · P3 draws/schedule (task-7) · P5 seni (task-9) ·
 verifier follow-ups (summary bug, expected-cleanup mode, service normalisation,
 full-sweep mode). P4 tanding-live is queued behind P3's match-list composer.
+
+## 2026-12-10 — P2–P5 landed + full gate green
+
+Suites (app on :3000, oracle on :13333, freshly seeded DB, `scripts/verify.sh --sweep`):
+
+| suite | result |
+|---|---|
+| http-parity (19 fixtures) | **19/19 (100 %)** |
+| http-parity-all (44-route live sweep vs oracle) | **44/44 (100 %)**, 11 documented skips |
+| service-parity (10 captures) | **10/10 (100 %)** incl. known-error probe |
+| db-parity (imported DB vs golden seed) | **82/82 (100 %)** + 11 expected-cleanup skips |
+| socket-parity (6 scenarios) | **6/6 (100 %)** |
+| screenshots (18 routes × 2 viewports, oracle vs new) | **18/18 (100 %)**, 0 differing pixels |
+
+- `bun test` 478 pass / 0 fail; `bun run typecheck` clean.
+- Notable parity facts: `/tournament`, `/kategori`, `/peserta/*`, `/undian/*` (incl.
+  query variants), `/pertandingan/jadwal/{tanding,seni}`, `/pertandingan/rekap-juara`,
+  `/tanding/gelanggang/1/{dewan,display,juri,timer}`, `/seni/pool/1`,
+  `/pertandingan/bracket-info` (JSON-identical) all byte-identical to the oracle.
+- Test-only fixes landed during integration: view `url` global is pathname-only,
+  service adapter now calls the P3 `getPertandinganList`, db-parity runs before
+  the mutating socket suite.
