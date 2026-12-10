@@ -194,6 +194,8 @@ const CANDIDATE_MODULES = [
   'src/domain/pertandingan.ts',
   'src/domain/rekap.ts',
   'src/domain/tournament.ts',
+  // P3 match-list composer (legacy PertandinganService.getPertandinganList).
+  'src/domain/jadwal-tanding.ts',
 ]
 
 type AnyFn = (...args: unknown[]) => unknown
@@ -259,7 +261,10 @@ function adaptArgs(slot: keyof ServicesAdapter, fn: AnyFn, args: unknown[], tour
     case 'listKontingen':
       return fn.length >= 1 ? [tournamentId] : []
     case 'listPertandingan':
-      if (fn.length >= 2) return [{ kelas: null, nomor_gelanggang: null }, tournamentId]
+      // The captured fixture used legacy `getPertandinganList({kelas:null,
+      // nomor_gelanggang:null}, tournamentId, true)` — `without_data` strips the
+      // JSON blob, exactly as capture-services.js did.
+      if (fn.length >= 2) return [{ kelas: null, nomor_gelanggang: null }, tournamentId, true]
       if (fn.length === 1) return [{ tournamentId }]
       return []
     case 'getTandingMatchData':
