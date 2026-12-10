@@ -8,8 +8,8 @@
  * `GET /file/download?filename=…`), but the download route is hardened to the
  * two allowed roots (plan §6 deviation 1).
  */
-import type { HandlerContext } from '../context'
 import { registerHandler } from '../registry'
+import { activeTournamentId, scalar } from '../handler-helpers'
 import {
   downloadBasename,
   drawUndian,
@@ -22,37 +22,23 @@ import {
 } from '../../domain/undian'
 import { getSetting } from '../../db/repos'
 import { BracketExportError } from '../../exports/xlsx'
-import type { FormValue } from '../body'
-
-/** Collapse `string | string[] | null` form values to the first scalar. */
-function scalar(value: FormValue | undefined): string | null {
-  if (Array.isArray(value)) return value[0] ?? null
-  return value ?? null
-}
-
-function tournamentId(ctx: HandlerContext): number | null {
-  const row = ctx.activeTournament
-  if (!row) return null
-  const id = Number(row.id)
-  return Number.isFinite(id) ? id : null
-}
 
 registerHandler('UndianController.tanding', async (ctx) => {
-  const activeId = tournamentId(ctx)
+  const activeId = activeTournamentId(ctx)
   if (activeId === null) return ctx.redirect('/tournament')
   const locals = getUndianTandingPage(activeId, scalar(ctx.query.kelas))
   return ctx.render('undian.tanding', locals as unknown as Record<string, unknown>)
 })
 
 registerHandler('UndianController.seni', async (ctx) => {
-  const activeId = tournamentId(ctx)
+  const activeId = activeTournamentId(ctx)
   if (activeId === null) return ctx.redirect('/tournament')
   const locals = getUndianSeniPage(activeId, scalar(ctx.query.kategori))
   return ctx.render('undian.seni', locals as unknown as Record<string, unknown>)
 })
 
 registerHandler('UndianController.undi', async (ctx) => {
-  const activeId = tournamentId(ctx)
+  const activeId = activeTournamentId(ctx)
   if (activeId === null) return ctx.redirect('/tournament')
   const params = ctx.only(['kategori', 'type'])
   const kategori = scalar(params.kategori)

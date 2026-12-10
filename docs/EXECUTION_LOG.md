@@ -156,3 +156,30 @@ Fresh seed + app on :3000 + legacy oracle on :13333:
 Frozen trees `resources/views/`, `public/`, `templates/`, `exported/` are
 byte-identical to `master` (`git diff master -- …` empty). The root app has no
 runtime dependency on `legacy/` (proven by the Docker image, which excludes it).
+
+## 2026-12-10 — Evolution Phase 1 increment (React pilot + `/api/v2`)
+
+First increment of `docs/EVOLUTION_PLAN.md` Phase 1. Auth, the hardening pass
+(H1–H5) and CI remain deferred by the 2026-12-10 decisions; nothing in the
+legacy pipeline changed behaviour.
+
+- `shared/` contract package (zod 4): API success/error envelopes and the
+  tournament DTO, imported by both the Bun server and the React client.
+- `src/api/`: additive `/api/v2` seam (router, error envelope, JSON 404/405/500)
+  with `GET /api/v2/screens/tournaments`. Wired into `src/app.ts` after the
+  optional Basic Auth gate; non-`/api/` paths fall through untouched.
+- `web/`: React 19 + Vite + TypeScript + TanStack Router/Query pilot, served at
+  `/app/*` by `src/web-serve.ts` (503 with a build hint when `web/dist` is
+  missing). Legacy URLs are untouched.
+- Handler hygiene: `src/http/handler-helpers.ts` (semantics-preserving, including
+  the finite-vs-integer active-tournament split), five handlers refactored
+  (29 insertions / 102 deletions), generated `RouteHandlerName` union
+  (`bun run generate:handlers`) and a manifest→registry test (73 routes /
+  68 handlers).
+- `db:generate` now chains `src/db/strictify.ts`; STRICT test added.
+- Verification: `bun test` **538 pass / 0 fail** (41 files), `bun run typecheck`
+  clean, `bun run web:build` green (421.95 kB JS / 132.25 kB gzip). Smoke on
+  :3999 with the seeded DB: `/api/v2/screens/tournaments` 200 JSON, unknown
+  `/api/*` 404 JSON, `/app/` 200 HTML, `/app/assets/*.js` 200, legacy `/` 200.
+
+Deferred and tracked: auth, H1–H5, CI/lint, `noUncheckedIndexedAccess`.

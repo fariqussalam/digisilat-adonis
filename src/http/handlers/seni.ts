@@ -20,6 +20,7 @@
  * change to `src/app.ts` or `src/realtime/**` is needed.
  */
 import { registerHandler } from '../registry'
+import { activeTournamentIdInteger } from '../handler-helpers'
 import type { HandlerContext } from '../context'
 import type { FormValue } from '../body'
 import {
@@ -44,13 +45,6 @@ import { jadwalSeniAllPoolFilename, jadwalSeniPoolFilename } from '../../exports
 // Attach the live scoring/publish services to the realtime seam (P5).
 registerSeniRealtime()
 
-/** Active tournament id or null; handlers redirect rather than dereference null. */
-function activeTournamentId(ctx: HandlerContext): number | null {
-  const raw = ctx.activeTournament?.['id']
-  const id = typeof raw === 'number' ? raw : Number(raw)
-  return Number.isInteger(id) ? id : null
-}
-
 /** The jadwal/seni GET page is the redirect target of every seni mutation. */
 function backToJadwalSeni(ctx: HandlerContext): Response {
   return ctx.route('JadwalSeniController.jadwalSeni')
@@ -65,7 +59,7 @@ function onlyValue(ctx: HandlerContext, name: string): FormValue | undefined {
 /* ------------------------------------------------------------------------- */
 
 registerHandler('JadwalSeniController.generateJadwalSeni', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
 
   const result = generateJadwalSeni(tournamentId)
@@ -78,21 +72,21 @@ registerHandler('JadwalSeniController.generateJadwalSeni', async (ctx) => {
 })
 
 registerHandler('JadwalSeniController.jadwalSeni', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
   const locals = buildJadwalSeniLocals(tournamentId, ctx.get('kategori'))
   return ctx.render('jadwal.seni', locals as unknown as Record<string, unknown>)
 })
 
 registerHandler('JadwalSeniController.updatePool', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
   updatePool(tournamentId, ctx.body.jumlah_pool)
   return backToJadwalSeni(ctx)
 })
 
 registerHandler('JadwalSeniController.updatePartaiSeni', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
   updatePartaiSeni({
     id: onlyValue(ctx, 'id'),
@@ -103,21 +97,21 @@ registerHandler('JadwalSeniController.updatePartaiSeni', async (ctx) => {
 })
 
 registerHandler('JadwalSeniController.resetPool', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
   resetPool(tournamentId)
   return backToJadwalSeni(ctx)
 })
 
 registerHandler('JadwalSeniController.resetNomorPenampil', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
   resetNomorPenampil(tournamentId)
   return backToJadwalSeni(ctx)
 })
 
 registerHandler('JadwalSeniController.cetakJadwal', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
 
   const nomorPool = ctx.params.nomor_pool ?? ''
@@ -136,7 +130,7 @@ registerHandler('JadwalSeniController.cetakJadwal', async (ctx) => {
 })
 
 registerHandler('JadwalSeniController.lihatJadwal', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
 
   const nomorPool = ctx.params.nomor_pool ?? ''
@@ -145,7 +139,7 @@ registerHandler('JadwalSeniController.lihatJadwal', async (ctx) => {
 })
 
 registerHandler('JadwalSeniController.cetakSemuaJadwal', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
 
   const rows = buildSeniPrintList(tournamentId, {
@@ -165,7 +159,7 @@ registerHandler('JadwalSeniController.cetakSemuaJadwal', async (ctx) => {
 /* ------------------------------------------------------------------------- */
 
 registerHandler('SeniController.pool', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
 
   const nomorPool = ctx.params.nomor_pool ?? ''
@@ -179,7 +173,7 @@ registerHandler('SeniController.pool', async (ctx) => {
 })
 
 registerHandler('SeniController.halaman', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
 
   const halaman = (ctx.params.halaman ?? '').toLowerCase()
@@ -202,7 +196,7 @@ registerHandler('SeniController.halaman', async (ctx) => {
 })
 
 registerHandler('SeniController.mulaiPertandingan', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
 
   const id = Number(onlyValue(ctx, 'id'))
