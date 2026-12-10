@@ -120,3 +120,6 @@ scripts/verify/.artifacts/
 /exported/*.xlsx
 /exported/*.docx
 /exported/*.pdf
+
+# React SPA build output (web/)
+web/dist/

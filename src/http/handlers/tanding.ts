@@ -41,8 +41,8 @@
  * `src/realtime/**`.
  */
 import { registerHandler } from '../registry'
-import type { HandlerContext } from '../context'
 import type { FormValue } from '../body'
+import { activeTournamentIdInteger, mergedScalar, scalar } from '../handler-helpers'
 import {
   TANDING_HALAMAN_NAMES,
   getTandingGelanggangPage,
@@ -60,22 +60,6 @@ registerTandingRealtime()
 /* ------------------------------------------------------------------------- */
 /* Helpers                                                                    */
 /* ------------------------------------------------------------------------- */
-
-function scalar(value: FormValue | undefined): string | null {
-  if (Array.isArray(value)) return value[0] ?? null
-  return value ?? null
-}
-
-/** Active tournament id, or `null` (handlers must never dereference it). */
-function activeTournamentId(ctx: HandlerContext): number | null {
-  const raw = ctx.activeTournament?.['id']
-  const id = typeof raw === 'number' ? raw : Number(raw)
-  return Number.isInteger(id) ? id : null
-}
-
-function mergedScalar(ctx: HandlerContext, name: string): FormValue | undefined {
-  return ctx.all()[name]
-}
 
 /**
  * Resolve `printed_url` to an absolute http(s) URL **on this app only**
@@ -124,7 +108,7 @@ export function resolvePrintedUrl(raw: FormValue | undefined, requestOrigin: str
 
 /** `TandingController.gelanggang` (`:48-63`) — `/tanding/gelanggang/:n`. */
 registerHandler('TandingController.gelanggang', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
 
   const nomorGelanggang = ctx.params.nomor_gelanggang ?? ''
@@ -146,7 +130,7 @@ registerHandler('TandingController.gelanggang', async (ctx) => {
  * (plan §6 #7).
  */
 registerHandler('TandingController.halaman', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
+  const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
 
   const halaman = (ctx.params.halaman ?? '').trim().toLowerCase()

@@ -34,6 +34,9 @@ import { extractCsrfToken, readCsrfState, verifyCsrfToken } from './http/csrf'
 import { parseCookies } from './http/cookies'
 import { isHttpError } from './http/errors'
 import { basicAuthAllows, basicAuthChallenge } from './http/basic-auth'
+import { config } from './config'
+import { handleApi } from './api'
+import { serveWebApp } from './web-serve'
 import { isSameOriginGuardedRoute, isSameOriginRequest } from './http/guards'
 import {
   getHandler,
@@ -194,7 +197,16 @@ async function discoverHandlers(): Promise<string[]> {
       await import(pathToFileURL(file).href)
       loaded.push(relative(HANDLERS_DIRECTORY, file))
     } catch (error) {
-      console.error(`[handlers] failed to load ${relative(HANDLERS_DIRECTORY, file)}:`, error)
+      const label = relative(HANDLERS_DIRECTORY, file)
+      // Production must not silently degrade a controller to the 501 fallback:
+      // a broken module is a deployment bug, not an in-flight phase. Development
+      // keeps the lenient behaviour so parallel work can boot.
+      if (config.env === 'production') {
+        throw new Error(`[handlers] failed to load ${label}: ${error instanceof Error ? error.message : String(error)}`, {
+          cause: error,
+        })
+      }
+      console.error(`[handlers] failed to load ${label}:`, error)
     }
   }
 
@@ -235,6 +247,17 @@ export async function handle(request: Request): Promise<Response> {
   // authentication and adding a login page would change the frozen UI, so this
   // is the documented way to protect an exposed deployment (see docs/SECURITY.md).
   if (!basicAuthAllows(request)) return basicAuthChallenge()
+
+  // Additive JSON API (Phase 1). `handleApi` returns null for non-`/api/` paths,
+  // so the frozen pipeline below keeps owning every legacy URL. It sits after
+  // the Basic Auth gate so an exposed deployment protects the API too.
+  const apiResponse = await handleApi(request)
+  if (apiResponse) return finalizeResponse(apiResponse)
+
+  // React SPA pilot (Phase 1): only the `/app` prefix, so legacy URLs are
+  // untouched. Returns null outside that prefix (or for non-GET requests).
+  const webResponse = await serveWebApp(request)
+  if (webResponse) return finalizeResponse(webResponse)
 
   let response: Response
   try {

@@ -17,9 +17,8 @@
  * - `rekap-medali-seni` answers the documented 501 (plan §6 #6): the views are
  *   frozen and legacy had no seni medal recap view at all.
  */
-import type { HandlerContext } from '../context'
 import { registerHandler } from '../registry'
-import type { FormValue } from '../body'
+import { activeTournamentId, scalar } from '../handler-helpers'
 import {
   buildCetakJadwalGelanggang,
   buildCetakSemuaJadwal,
@@ -34,21 +33,9 @@ import {
 import { collectBracketUndians, generateJadwalForTournament } from '../../domain/bracket'
 import { getKelasList, getRekapJuara, getRekapMedali } from '../../domain/rekap'
 
-function scalar(value: FormValue | undefined): string | null {
-  if (Array.isArray(value)) return value[0] ?? null
-  return value ?? null
-}
-
-function tournamentId(ctx: HandlerContext): number | null {
-  const row = ctx.activeTournament
-  if (!row) return null
-  const id = Number(row.id)
-  return Number.isFinite(id) ? id : null
-}
-
 registerHandler('JadwalTandingController.generateJadwal', async (ctx) => {
   const active = ctx.activeTournament
-  const activeId = tournamentId(ctx)
+  const activeId = activeTournamentId(ctx)
   if (!active || activeId === null) return ctx.redirect('/tournament')
 
   // Legacy redirects `response.route('/')` here (a path where a route *name* was
@@ -76,7 +63,7 @@ registerHandler('JadwalTandingController.jadwalTanding', async (ctx) => {
 })
 
 registerHandler('JadwalTandingController.updateGelanggang', async (ctx) => {
-  const activeId = tournamentId(ctx)
+  const activeId = activeTournamentId(ctx)
   if (activeId === null) return ctx.redirect('/tournament')
   updateGelanggang(activeId, scalar(ctx.only(['jumlah_gelanggang']).jumlah_gelanggang))
   return ctx.route('JadwalTandingController.jadwalTanding')
@@ -95,7 +82,7 @@ registerHandler('JadwalTandingController.updatePartai', async (ctx) => {
 })
 
 registerHandler('JadwalTandingController.resetGelanggang', async (ctx) => {
-  const activeId = tournamentId(ctx)
+  const activeId = activeTournamentId(ctx)
   if (activeId === null) return ctx.redirect('/tournament')
   resetGelanggang(activeId)
   return ctx.route('JadwalTandingController.jadwalTanding')
@@ -117,7 +104,7 @@ registerHandler('JadwalTandingController.bracketInfo', async (ctx) => {
 
 registerHandler('JadwalTandingController.rekapJuara', async (ctx) => {
   const active = ctx.activeTournament
-  const activeId = tournamentId(ctx)
+  const activeId = activeTournamentId(ctx)
   if (!active || activeId === null) return ctx.redirect('/tournament')
 
   const kelasList = getKelasList(activeId)
@@ -138,7 +125,7 @@ registerHandler('JadwalTandingController.rekapJuara', async (ctx) => {
 
 registerHandler('JadwalTandingController.rekapMedali', async (ctx) => {
   const active = ctx.activeTournament
-  const activeId = tournamentId(ctx)
+  const activeId = activeTournamentId(ctx)
   if (!active || activeId === null) return ctx.redirect('/tournament')
 
   // Kept throwing for the seeded cross-tournament kontingen: the captured
@@ -169,7 +156,7 @@ registerHandler('JadwalTandingController.getNilai', async (ctx) => {
 })
 
 registerHandler('JadwalTandingController.cetakSemuaJadwal', async (ctx) => {
-  const activeId = tournamentId(ctx)
+  const activeId = activeTournamentId(ctx)
   if (activeId === null) return ctx.redirect('/tournament')
   const result = await buildCetakSemuaJadwal(
     { kelas: scalar(ctx.query.kelas) },
@@ -182,7 +169,7 @@ registerHandler('JadwalTandingController.cetakSemuaJadwal', async (ctx) => {
 })
 
 registerHandler('JadwalTandingController.cetakJadwal', async (ctx) => {
-  const activeId = tournamentId(ctx)
+  const activeId = activeTournamentId(ctx)
   if (activeId === null) return ctx.redirect('/tournament')
   const result = await buildCetakJadwalGelanggang(
     {
