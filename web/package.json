@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "DigiSilat React SPA (Phase 1 pilot) — served by the Bun/Elysia server under /app/.",
+  "description": "DigiSilat React admin SPA (Phase 2) — legacy admin shell + tournament list, served by the Bun/Elysia server.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -12,6 +12,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
+    "feather-icons": "^4.29.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"

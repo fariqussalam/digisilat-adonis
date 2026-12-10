@@ -902,8 +902,8 @@ stays as the reference for when it is picked up).
   `src/domain/rekap.ts`).
 - `shared/` contracts: zod schemas, API DTOs, realtime v2 event contracts
   (types only, no server yet). No role/auth schemas yet.
-- SPA shell served on a pilot route (`/app/*`, `REACT_AREAS` flag), TanStack
-  Router/Query, one read-only screen (tournament list) end-to-end.
+- SPA shell served on a pilot route (`/app/*`), TanStack Router/Query, one
+  read-only screen (tournament list) end-to-end. *(Implemented 2026-12-10.)*
 - Handler shared helpers; generated handler-name union; "all handlers registered"
   test; fail-fast handler loading in production (H9–H12).
 - `db:generate` → strictify chain + STRICT test (no schema change in this phase,
@@ -914,6 +914,13 @@ E2E; `bun test` + typecheck green; legacy pages unchanged (parity gate still
 green for every unmigrated route).
 
 ### Phase 2 — React admin (6–8 weeks)
+
+**Status 2026-12-10 — in progress.** `/tournament` (list) is cut over behind
+`REACT_PAGES=tournament`: route ownership (`src/http/react-manifest.ts`), CSRF
+bootstrap (`/api/v2/csrf`), React admin layout and the list page. Legacy remains
+the default. Next: tournament create/edit, then Kategori → Peserta → Undian →
+Jadwal → Rekap. Deferred on the list page: DataTables search/sort/paging, `vex`
+confirmation styling.
 
 - Tournament → Kategori → Peserta → Undian (bracket UI) → Jadwal → Rekap.
 - Each area: API endpoint(s), React screen, E2E, screenshot comparison, legacy

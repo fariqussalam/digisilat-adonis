@@ -22,6 +22,8 @@ export function loadTournamentsScreen(database?: Db): TournamentList {
     tempat: row.tempat,
     waktu: row.waktu,
     is_active: row.is_active,
+    jadwal_generated: row.jadwal_generated,
+    jadwal_seni_generated: row.jadwal_seni_generated,
   }))
   return tournamentListSchema.parse({ tournaments })
 }

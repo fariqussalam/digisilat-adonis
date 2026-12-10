@@ -3,7 +3,10 @@
  *
  * This module owns routing, the success/error envelope and the try/catch that
  * turns every failure into JSON. Route modules (`src/api/screens/*`) are pure
- * `deps → data` functions; they never touch `Request`/`Response`.
+ * `deps → data` functions; they never touch `Request`/`Response`. A handler
+ * that genuinely needs the request (cookies, headers — e.g. the CSRF
+ * bootstrap) receives it via `deps.request` and may return a `Response`
+ * itself; such responses are passed through without re-wrapping.
  *
  * Contract with the legacy pipeline (`src/app.ts`):
  *
@@ -20,8 +23,11 @@
  */
 import { apiErrorResponse, apiSuccessResponse } from '../../shared/http'
 import type { Db } from '../db/client'
+import { loadCsrfBootstrap, CSRF_PATH } from './csrf'
 import { ApiError, apiErrorFromUnknown, toApiErrorBody } from './errors'
 import { TOURNAMENTS_SCREEN_PATH, loadTournamentsScreen } from './screens/tournaments'
+
+export { CSRF_PATH } from './csrf'
 
 /** Methods the seam can route. Anything else on a known path is a 405. */
 export type ApiMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS'
@@ -30,6 +36,8 @@ export type ApiMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | '
 export interface ApiDeps {
   /** Defaults to the process-wide `appDb()` inside the domain function. */
   readonly database?: Db
+  /** The request being handled (available to handlers that need headers/cookies). */
+  readonly request?: Request
 }
 
 export type ApiHandler = (deps: ApiDeps) => unknown | Promise<unknown>
@@ -49,6 +57,12 @@ const METHOD_ORDER: readonly ApiMethod[] = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH
  * is wrapped in `{ data: ... }` by `handleApi`.
  */
 const ROUTES: readonly ApiRoute[] = [
+  {
+    path: CSRF_PATH,
+    methods: {
+      GET: (deps) => loadCsrfBootstrap(deps.request),
+    },
+  },
   {
     path: TOURNAMENTS_SCREEN_PATH,
     methods: {
@@ -111,7 +125,12 @@ export async function handleApi(request: Request, deps: ApiDeps = {}): Promise<R
       })
     }
 
-    return apiSuccessResponse(await handler(deps))
+    const result = await handler({ ...deps, request })
+    // A handler that writes its own headers (e.g. `set-cookie` for the CSRF
+    // bootstrap) returns the final Response; everything else is a data payload
+    // and gets the standard `{ data }` envelope.
+    if (result instanceof Response) return result
+    return apiSuccessResponse(result)
   } catch (error) {
     const apiError = apiErrorFromUnknown(error)
     return apiErrorResponse(toApiErrorBody(apiError), apiError.status)

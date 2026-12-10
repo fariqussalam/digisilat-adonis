@@ -123,30 +123,48 @@ then redirect to `/tournament`.
 | `TZ` | system | Timestamps are stored/rendered as `YYYY-MM-DD HH:mm:ss` in **Asia/Jakarta**; set `TZ=Asia/Jakarta` (already the default in Docker). |
 | `CHROMIUM_PATH` | auto | Chromium/Chrome binary for PDF export (falls back to Playwright's cache, then `chromium`/`google-chrome` on `PATH`). |
 | `APP_BASIC_AUTH` | *(empty)* | Optional HTTP Basic Auth gate as `user:pass`. When set, every request must authenticate (the browser's native dialog; no UI change) and mismatches get `401` with `WWW-Authenticate`. Leave empty to keep legacy no-auth behaviour; put an authenticating reverse proxy in front for real RBAC (see `docs/SECURITY.md`). |
+| `REACT_PAGES` | *(empty)* | Comma-separated React area keys to cut legacy pages over to the SPA (e.g. `tournament`). Empty keeps the legacy UI everywhere; see §2b. |
 
 ---
 
-## 2b. React pilot (Phase 1, `/app`)
+## 2b. React migration (Phases 1–2, `/app` + page cutover)
 
-The first Phase 1 increment adds an additive JSON API and a React SPA without
-touching any legacy URL or template.
+The rewrite's UI is being migrated to React page by page, behind a per-area
+kill switch. The additive JSON API lives at `/api/v2`; the SPA shell is always
+available at `/app/`, and individual legacy URLs are handed over with
+`REACT_PAGES`.
 
 ```bash
 # once: install the SPA workspace
 bun run web:install
 
-# build the SPA (required before /app serves anything)
+# build the SPA (required before /app or a cut-over page works)
 bun run web:build
 
-# normal server; the pilot is served next to the legacy app
+# normal server: legacy UI everywhere
 PORT=3333 bun run start
-#   http://localhost:3333/app/                              React tournament list
-#   http://localhost:3333/api/v2/screens/tournaments        JSON endpoint
+
+# cutover mode: GET /tournament is now the React page
+REACT_PAGES=tournament PORT=3333 bun run start
+#   http://localhost:3333/tournament                        React tournament list
+#   http://localhost:3333/app/                              SPA entry (redirects)
+#   http://localhost:3333/api/v2/screens/tournaments        JSON screen payload
+#   http://localhost:3333/api/v2/csrf                       CSRF token bootstrap
 ```
 
-`/app/*` answers `503` with a build hint until `web/dist` exists. The SPA calls
-the API and `/css/app.css` on the same origin (no CORS, no separate dev server
-required in production). The legacy pages and the parity gate are unchanged.
+Rules while migration is in progress:
+
+- `REACT_PAGES` is a comma-separated list of area keys (`tournament` today);
+  unset/empty keeps every legacy page byte-identical. Exact paths only:
+  `/tournament/create`, `/tournament/edit/:id` and the POST routes stay legacy
+  until their own cutover.
+- Cut-over React pages reuse the legacy `/css/app.css` and markup classes;
+  DataTables search/sort/paging and the legacy `vex` confirmation dialogs are
+  deferred (native `confirm` for now) — see `web/README.md`.
+- Turn `REACT_PAGES` off when running the legacy parity sweep; a cut-over page
+  intentionally no longer matches the oracle byte-for-byte.
+- `/app/*` and cut-over paths answer `503` with a build hint until `web/dist`
+  exists. The SPA calls the API and `/css/app.css` on the same origin (no CORS).
 
 ---
 
