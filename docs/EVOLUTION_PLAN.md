@@ -807,7 +807,13 @@ every `CREATE TABLE` in `drizzle/*.sql` ends with `STRICT`.
 
 ---
 
-## 8. Security and auth (cross-cutting, required by A and B)
+## 8. Security and auth (design reference — deferred by decision 2026-12-10)
+
+> Status: **not scheduled.** Auth was removed from Phase 1 on 2026-12-10; the
+> core security fixes H1–H5 are deferred with it. This section is kept as the
+> reference design for the phase that picks it up (before any deployment beyond
+> the tournament LAN). The Phase 1 `/api/v2` endpoint is additive and
+> unauthenticated, exactly like the current app.
 
 The new API and realtime layer need an identity model; the legacy app has none
 (`users` is empty, no sessions).
