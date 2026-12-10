@@ -7,6 +7,16 @@ import { fileURLToPath } from 'node:url'
 // the same origin it will use in production.
 const LEGACY_ORIGIN = process.env.DIGISILAT_ORIGIN ?? 'http://localhost:3333'
 
+// The Bun app owns `/api` and the legacy assets. Forward them in both dev and
+// `vite preview`, otherwise the SPA's relative fetches hit Vite itself and get a
+// 404 (the exact failure mode this config used to have for preview).
+const proxy = {
+  '/api': { target: LEGACY_ORIGIN, changeOrigin: false },
+  '/css': { target: LEGACY_ORIGIN, changeOrigin: false },
+  '/fonts': { target: LEGACY_ORIGIN, changeOrigin: false },
+  '/img': { target: LEGACY_ORIGIN, changeOrigin: false },
+}
+
 export default defineConfig(({ command }) => ({
   // Build: emit absolute asset URLs under `/app/` (the Bun app serves them
   // there), while the SPA shell itself is served from legacy URLs such as
@@ -24,12 +34,13 @@ export default defineConfig(({ command }) => ({
     fs: {
       allow: [fileURLToPath(new URL('..', import.meta.url))],
     },
-    proxy: {
-      '/api': { target: LEGACY_ORIGIN, changeOrigin: false },
-      '/css': { target: LEGACY_ORIGIN, changeOrigin: false },
-      '/fonts': { target: LEGACY_ORIGIN, changeOrigin: false },
-      '/img': { target: LEGACY_ORIGIN, changeOrigin: false },
-    },
+    proxy,
+  },
+  // `vite preview` does not inherit `server.proxy`; mirror it so a preview
+  // build talks to the Bun server (still required to be running).
+  preview: {
+    port: 4173,
+    proxy,
   },
   build: {
     outDir: 'dist',

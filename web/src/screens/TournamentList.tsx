@@ -48,6 +48,9 @@ export function TournamentList() {
                     >
                       {csrf.isFetching ? 'Memuat…' : 'Coba lagi'}
                     </button>
+                    {csrf.error instanceof Error ? (
+                      <div className="small mt-1">{csrf.error.message}</div>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -56,6 +59,7 @@ export function TournamentList() {
                 isPending={tournaments.isPending}
                 isError={tournaments.isError}
                 isFetching={tournaments.isFetching}
+                errorMessage={tournaments.error instanceof Error ? tournaments.error.message : undefined}
                 onRetry={() => void tournaments.refetch()}
                 csrfToken={csrfToken}
               />
@@ -72,6 +76,7 @@ interface TournamentListBodyProps {
   isPending: boolean
   isError: boolean
   isFetching: boolean
+  errorMessage: string | undefined
   onRetry: () => void
   /** `undefined` until `GET /api/v2/csrf` answers; forms stay disabled then. */
   csrfToken: string | undefined
@@ -82,6 +87,7 @@ function TournamentListBody({
   isPending,
   isError,
   isFetching,
+  errorMessage,
   onRetry,
   csrfToken,
 }: TournamentListBodyProps) {
@@ -102,6 +108,7 @@ function TournamentListBody({
           >
             {isFetching ? 'Memuat…' : 'Coba lagi'}
           </button>
+          {errorMessage ? <div className="small mt-1">{errorMessage}</div> : null}
         </div>
       </div>
     )
