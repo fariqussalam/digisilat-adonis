@@ -41,13 +41,17 @@
 import { isAbsolute, join, normalize, sep } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { config } from '../config'
+import {
+  loadKategoriSeniMap,
+  loadKelasMap,
+  loadKontingenMap,
+  loadPesilatRelations,
+  loadPesilatSeniRelations,
+} from '../db/batch'
 import { db as appDb, type Db } from '../db/client'
 import {
   findKategoriSeni,
   findKelas,
-  findKontingen,
-  findPesilatSeniWithRelations,
-  findPesilatWithRelations,
   findTournament,
   findUndian,
   findUndianTanding,
@@ -320,14 +324,21 @@ export function getUndianTandingPage(
   }
 
   const kelasId = asId(kelasQuery)
-  const pesilatList: DrawPesilatRow[] =
-    kelasId === null
-      ? []
-      : listPesilat({ tournamentId, kelasId }, database).map((pesilat) => ({
-          ...pesilat,
-          kelas: findKelas(pesilat.kelas_id, database) ?? null,
-          kontingen: findKontingenRow(pesilat.kontingen_id, database),
-        }))
+  const pesilatRows = kelasId === null ? [] : listPesilat({ tournamentId, kelasId }, database)
+  // Batched relations (the legacy `getPesilatTandingList` issued 2 queries per
+  // athlete: kelas + kontingen).
+  const kelasMap = loadKelasMap(pesilatRows.map((pesilat) => pesilat.kelas_id), database)
+  const kontingenMap = loadKontingenMap(
+    pesilatRows
+      .map((pesilat) => pesilat.kontingen_id)
+      .filter((id): id is number => id !== null),
+    database,
+  )
+  const pesilatList: DrawPesilatRow[] = pesilatRows.map((pesilat) => ({
+    ...pesilat,
+    kelas: kelasMap.get(pesilat.kelas_id) ?? null,
+    kontingen: pesilat.kontingen_id === null ? null : kontingenMap.get(pesilat.kontingen_id) ?? null,
+  }))
 
   const undian = kelasId === null ? undefined : findUndianTanding(tournamentId, kelasId, database)
   const pesilatNamaList = pesilatList.map((pesilat) => pesilat.nama)
@@ -366,14 +377,20 @@ export function getUndianSeniPage(
   }
 
   const kategoriId = asId(kategoriQuery)
-  const pesilatList: PesilatSeniRow[] =
-    kategoriId === null
-      ? []
-      : listPesilatSeni({ tournamentId, kategoriSeniId: kategoriId }, database).map((pesilat) => ({
-          ...pesilat,
-          kategoriSeni: findKategoriSeni(pesilat.kategori_seni_id, database) ?? null,
-          kontingen: findKontingenRow(pesilat.kontingen_id, database),
-        }))
+  const pesilatRows = kategoriId === null ? [] : listPesilatSeni({ tournamentId, kategoriSeniId: kategoriId }, database)
+  const kategoriMap = loadKategoriSeniMap(
+    pesilatRows.map((pesilat) => pesilat.kategori_seni_id),
+    database,
+  )
+  const kontingenMap = loadKontingenMap(
+    pesilatRows.map((pesilat) => pesilat.kontingen_id),
+    database,
+  )
+  const pesilatList: PesilatSeniRow[] = pesilatRows.map((pesilat) => ({
+    ...pesilat,
+    kategoriSeni: kategoriMap.get(pesilat.kategori_seni_id) ?? null,
+    kontingen: kontingenMap.get(pesilat.kontingen_id) ?? null,
+  }))
 
   const undian =
     kategoriId === null ? undefined : findUndianSeni(tournamentId, kategoriId, database)
@@ -401,11 +418,6 @@ export function getUndianSeniPage(
   }
   page.templateBagan = getSetting(TEMPLATE_BAGAN_SETTING, database)
   return page
-}
-
-function findKontingenRow(kontingenId: number | null, database: Db) {
-  if (kontingenId === null) return null
-  return findKontingen(kontingenId, database) ?? null
 }
 
 /* ------------------------------------------------------------------------- */
@@ -442,34 +454,44 @@ export function collectPesertaUndian(
     .from(pesertaUndianTable)
     .where(eq(pesertaUndianTable.undian_id, undian.id))
     .all()
-  for (const peserta of pesertaRows) {
-    if (undian.type === 'tanding') {
+
+  // Batched participant relations (was 4 statements per draw entry: pesilat +
+  // kelas + kontingen + a second kontingen lookup for the name).
+  if (undian.type === 'tanding') {
+    const { rows } = loadPesilatRelations(
+      pesertaRows.map((peserta) => peserta.pesilat_id).filter((id): id is number => id !== null),
+      database,
+    )
+    for (const peserta of pesertaRows) {
       if (peserta.pesilat_id === null) continue
-      const pesilat = findPesilatWithRelations(peserta.pesilat_id, database)
+      const pesilat = rows.get(peserta.pesilat_id)
       if (!pesilat) continue
       collected.push({
         pesilat_id: pesilat.id,
         nomor_undian: peserta.nomor_undian,
         nama: pesilat.nama,
-        kontingen: findKontingenName(pesilat.kontingen_id, database),
-      })
-    } else {
-      if (peserta.pesilat_seni_id === null) continue
-      const pesilat = findPesilatSeniWithRelations(peserta.pesilat_seni_id, database)
-      if (!pesilat) continue
-      collected.push({
-        pesilat_id: pesilat.id,
-        nomor_undian: peserta.nomor_undian,
-        nama: pesilat.nama ?? '',
-        kontingen: findKontingenName(pesilat.kontingen_id, database),
+        kontingen: pesilat.kontingen?.nama ?? null,
       })
     }
+    return collected
+  }
+
+  const seniRows = loadPesilatSeniRelations(
+    pesertaRows.map((peserta) => peserta.pesilat_seni_id).filter((id): id is number => id !== null),
+    database,
+  )
+  for (const peserta of pesertaRows) {
+    if (peserta.pesilat_seni_id === null) continue
+    const pesilat = seniRows.get(peserta.pesilat_seni_id)
+    if (!pesilat) continue
+    collected.push({
+      pesilat_id: pesilat.pesilat.id,
+      nomor_undian: peserta.nomor_undian,
+      nama: pesilat.pesilat.nama ?? '',
+      kontingen: pesilat.kontingen?.nama ?? null,
+    })
   }
   return collected
-}
-
-function findKontingenName(kontingenId: number | null, database: Db): string | null {
-  return findKontingenRow(kontingenId, database)?.nama ?? null
 }
 
 /* ------------------------------------------------------------------------- */

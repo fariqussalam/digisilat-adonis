@@ -1,0 +1,47 @@
+# DigiSilat — Docker build context.
+#
+# The image ships the application, the frozen UI assets, the export templates,
+# the Drizzle migrations and exactly one fixture: the golden seed DB that the
+# entrypoint imports on first boot. Everything else is excluded.
+
+# Version control / editor / OS noise
+.git
+.gitignore
+.idea
+.vscode
+*.log
+*.tsbuildinfo
+
+# Dependencies + runtime state (installed inside the image / on a volume)
+node_modules
+data
+exported
+*.sqlite-wal
+*.sqlite-shm
+
+# Secrets and local env (pass APP_KEY at runtime)
+.env
+.env.*
+!.env.example
+
+# Legacy AdonisJS app (oracle/reference only) and its harness
+legacy
+.legacy-harness
+
+# Verification / test / docs trees are not needed at runtime
+tests
+scripts
+docs
+fixtures/*
+!fixtures/legacy/
+fixtures/legacy/*
+!fixtures/legacy/db/
+fixtures/legacy/db/*
+!fixtures/legacy/db/digisilat.seed.sqlite
+
+# Repo metadata not used by the app
+LICENSE
+README.md
+docker-compose.yml
+.bun
+coverage

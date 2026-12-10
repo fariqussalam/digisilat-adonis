@@ -453,7 +453,19 @@ export const pertandingan = sqliteTable(
   },
   (t) => [
     index('ix_pertandingan_tournament_kelas_ronde').on(t.tournament_id, t.kelas_id, t.ronde),
-    index('ix_pertandingan_tournament_gelanggang').on(t.tournament_id, t.nomor_gelanggang),
+    /**
+     * Venue list (`WHERE tournament_id = ? AND nomor_gelanggang = ?
+     * ORDER BY kelas_id, ronde, id`) — `/tanding/gelanggang/:n` and the live
+     * screens. The trailing `kelas_id, ronde` columns let SQLite satisfy the
+     * list's ORDER BY from the index instead of a temp B-tree (the old
+     * `(tournament_id, nomor_gelanggang)` index could not).
+     */
+    index('ix_pertandingan_tournament_gelanggang').on(
+      t.tournament_id,
+      t.nomor_gelanggang,
+      t.kelas_id,
+      t.ronde,
+    ),
     index('ix_pertandingan_undian').on(t.undian_id),
     enumCheck('ck_pertandingan_status', t.status, ['BELUM_DIMULAI', 'BERJALAN', 'SELESAI']),
     enumCheck('ck_pertandingan_jenis', t.jenis, ['KUALIFIKASI', 'ELIMINASI']),
@@ -579,6 +591,13 @@ export const pertandinganSeni = sqliteTable(
       t.kategori_id,
       t.nomor_pool,
     ),
+    /**
+     * Pool-wide lookups that do not filter a category: `GET /seni/pool/:n`
+     * (`WHERE tournament_id = ? AND nomor_pool = ?`) and
+     * `findPertandinganSeniAktif` (adds `status = 'BERJALAN'`). The
+     * category-first index above cannot serve a `nomor_pool` predicate.
+     */
+    index('ix_pertandingan_seni_tournament_pool').on(t.tournament_id, t.nomor_pool),
     enumCheck('ck_pertandingan_seni_status', t.status, ['BELUM_DIMULAI', 'BERJALAN', 'SELESAI']),
     boolCheck('ck_pertandingan_seni_diskualifikasi', t.diskualifikasi),
     boolCheck('ck_pertandingan_seni_initialised', t.is_initialised),
