@@ -115,3 +115,8 @@ data/
 bun.lockb
 coverage/
 scripts/verify/.artifacts/
+
+# runtime export artifacts (historic files stay tracked)
+/exported/*.xlsx
+/exported/*.docx
+/exported/*.pdf
