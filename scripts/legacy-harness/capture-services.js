@@ -10,7 +10,7 @@
  * against a private copy of the seeded SQLite database.
  *
  * Run inside the harness container:
- *   docker exec -w /work <container> node /harness/capture-services.js /out
+ *   docker exec -w /work/legacy <container> node /harness/capture-services.js /out
  *
  * The copy is created at /work/database/digisilat-services.sqlite and selected
  * through DB_DATABASE (config/database.js reads DB_DATABASE, NOT the
@@ -23,7 +23,7 @@ const path = require('path')
 const crypto = require('crypto')
 
 const OUT_ROOT = process.argv[2] || '/out'
-const APP_ROOT = process.env.LEGACY_APP_ROOT || '/work'
+const APP_ROOT = process.env.LEGACY_APP_ROOT || '/work/legacy'
 const DB_COPY_NAME = 'digisilat-services'
 
 function maskVolatile (value) {
