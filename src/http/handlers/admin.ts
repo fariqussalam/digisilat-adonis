@@ -17,10 +17,9 @@
  * missing active tournament answers the plan §6 deviation 7 behaviour —
  * redirect to `/tournament` — instead of the legacy 500.
  */
-import type { HandlerContext } from '../context'
 import { registerHandler } from '../registry'
 import type { FormValue } from '../body'
-import type { TournamentRow } from '../tournament'
+import { activeTournamentId, requireTournament, scalar } from '../handler-helpers'
 import {
   activateTournament,
   createTournament,
@@ -63,29 +62,6 @@ import { uploadImage } from '../../domain/uploads'
 /* ------------------------------------------------------------------------- */
 /* shared helpers                                                             */
 /* ------------------------------------------------------------------------- */
-
-/** `request.activeTournament.id`; `null` triggers the graceful redirect. */
-function activeTournamentId(ctx: HandlerContext): number | null {
-  const tournament = ctx.activeTournament as TournamentRow | null
-  if (!tournament) return null
-  const id = Number(tournament.id)
-  return Number.isFinite(id) ? id : null
-}
-
-/**
- * Legacy controllers dereferenced `request.activeTournament.id` (a 500 when no
- * tournament was active). Plan §6 deviation 7 asks for a redirect instead; the
- * UI never reaches these pages without an active tournament.
- */
-function requireTournament(ctx: HandlerContext, id: number | null): Response | null {
-  return id === null ? ctx.redirect('/tournament') : null
-}
-
-/** Form/query value as a scalar (arrays are not used by these controllers). */
-function scalar(value: FormValue | undefined): string | null {
-  if (value === undefined || value === null) return null
-  return Array.isArray(value) ? value[0] ?? null : value
-}
 
 function inputRecord(params: Partial<Record<string, FormValue>>) {
   return {

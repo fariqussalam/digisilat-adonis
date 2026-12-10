@@ -67,6 +67,9 @@ Key components:
 | `src/domain/` | tournament, kategori, peserta, official, undian, bracket, jadwal-tanding, jadwal-seni, tanding-live, seni-live, rekap, uploads |
 | `src/domain/payloads/` | rebuilds the exact legacy `data-pertandingan` JSON from normalised rows (never from the stale blob) |
 | `src/realtime/` | Socket.IO server, 16 client→server event handlers, rooms `${type}-${pertandinganId}` |
+| `src/api/` | additive `/api/v2` JSON seam (Phase 1); legacy routes untouched |
+| `shared/` | zod contracts shared by the server and the React SPA |
+| `web/` | React 19 + Vite pilot SPA, served under `/app/` (Phase 1) |
 | `src/db/` | Drizzle schema, client (WAL, FK on, busy_timeout), migrator, importer, seed, query helpers |
 | `src/exports/` | XLSX bracket (exceljs), DOCX (easy-template-x), PDF (puppeteer-core + Chromium) |
 | `resources/views/` | **frozen**: 46 Edge templates |
@@ -120,6 +123,30 @@ then redirect to `/tournament`.
 | `TZ` | system | Timestamps are stored/rendered as `YYYY-MM-DD HH:mm:ss` in **Asia/Jakarta**; set `TZ=Asia/Jakarta` (already the default in Docker). |
 | `CHROMIUM_PATH` | auto | Chromium/Chrome binary for PDF export (falls back to Playwright's cache, then `chromium`/`google-chrome` on `PATH`). |
 | `APP_BASIC_AUTH` | *(empty)* | Optional HTTP Basic Auth gate as `user:pass`. When set, every request must authenticate (the browser's native dialog; no UI change) and mismatches get `401` with `WWW-Authenticate`. Leave empty to keep legacy no-auth behaviour; put an authenticating reverse proxy in front for real RBAC (see `docs/SECURITY.md`). |
+
+---
+
+## 2b. React pilot (Phase 1, `/app`)
+
+The first Phase 1 increment adds an additive JSON API and a React SPA without
+touching any legacy URL or template.
+
+```bash
+# once: install the SPA workspace
+bun run web:install
+
+# build the SPA (required before /app serves anything)
+bun run web:build
+
+# normal server; the pilot is served next to the legacy app
+PORT=3333 bun run start
+#   http://localhost:3333/app/                              React tournament list
+#   http://localhost:3333/api/v2/screens/tournaments        JSON endpoint
+```
+
+`/app/*` answers `503` with a build hint until `web/dist` exists. The SPA calls
+the API and `/css/app.css` on the same origin (no CORS, no separate dev server
+required in production). The legacy pages and the parity gate are unchanged.
 
 ---
 
@@ -417,4 +444,6 @@ note in the parity reports; see `docs/REWRITE_PLAN.md` §6 and
 | [`docs/audit/`](docs/audit/) | 8 subsystem audits with `path:line` references |
 | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | backup/restore, import, upgrades, logs, Chromium |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | threat model, hardening, backlog |
+| [`docs/EVOLUTION_PLAN.md`](docs/EVOLUTION_PLAN.md) | next phase: React UI, realtime v2, draw engine v2, query layer v2 |
+| [`docs/BYE_TEMPLATES.md`](docs/BYE_TEMPLATES.md) | codified bye layouts for n=2–19, maxima, v2 rule |
 | [`scripts/verify/README.md`](scripts/verify/README.md) | parity harness and fixture rules |
