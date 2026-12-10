@@ -28,11 +28,22 @@
  * allowed through `--normalisations <file>` (documented in lib/normalise.ts).
  */
 
+import { join } from 'node:path'
 import { UsageError, EXIT, intOption, parseArgv } from './lib/cli'
 import { compareValues, formatDiffs } from './lib/compare'
-import { buildSweepPlan, type SweepTarget, type ManifestRouteLike } from './lib/sweep'
-import { loadRouteManifest } from './adapters/routes'
 import {
+  ACCEPTED_DEVIATIONS,
+  STATUS_DEVIATIONS,
+  buildSweepPlan,
+  deriveSweepIds,
+  type ManifestRouteLike,
+  type SweepSeedIds,
+  type SweepTarget,
+} from './lib/sweep'
+import { loadRouteManifest } from './adapters/routes'
+import { loadCleanupContract } from './adapters/services'
+import {
+  defaultDbDir,
   loadHttpFixtures,
   loadHttpIndex,
   defaultHttpFixturesDir,
@@ -120,7 +131,14 @@ async function sweepOne(
     normaliser: Normaliser
     diff: boolean
   },
-): Promise<{ check: CheckResult; legacyNetworkError: boolean; candidateNetworkError: boolean; statusOnly: boolean; nonHtml: boolean }> {
+): Promise<{
+  check: CheckResult
+  legacyNetworkError: boolean
+  candidateNetworkError: boolean
+  statusOnly: boolean
+  nonHtml: boolean
+  acceptedDeviations: string[]
+}> {
   const { baseUrl, legacyUrl, timeoutMs, normaliser, diff } = options
   const fetchRoute = async (url: string): Promise<Response> =>
     fetch(url, {
@@ -146,6 +164,7 @@ async function sweepOne(
       candidateNetworkError: false,
       statusOnly: false,
       nonHtml: false,
+      acceptedDeviations: [],
     }
   }
 
@@ -164,11 +183,32 @@ async function sweepOne(
       candidateNetworkError: true,
       statusOnly: legacy.status !== 200,
       nonHtml: false,
+      acceptedDeviations: [],
     }
   }
 
   // Known legacy 500s (or any non-200): status-only comparison.
   if (legacy.status !== 200) {
+    const deviation = STATUS_DEVIATIONS[target.manifestPath]
+    if (
+      deviation &&
+      legacy.status === deviation.legacyStatus &&
+      candidate.status === deviation.candidateStatus
+    ) {
+      return {
+        check: {
+          name,
+          path: target.url,
+          status: 'pass',
+          detail: `legacy HTTP ${legacy.status} vs candidate HTTP ${candidate.status} — ${deviation.reason}`,
+        },
+        legacyNetworkError: false,
+        candidateNetworkError: false,
+        statusOnly: true,
+        nonHtml: false,
+        acceptedDeviations: [],
+      }
+    }
     const ok = candidate.status === legacy.status
     return {
       check: {
@@ -183,6 +223,7 @@ async function sweepOne(
       candidateNetworkError: false,
       statusOnly: true,
       nonHtml: false,
+      acceptedDeviations: [],
     }
   }
 
@@ -198,6 +239,7 @@ async function sweepOne(
       candidateNetworkError: false,
       statusOnly: false,
       nonHtml: false,
+      acceptedDeviations: [],
     }
   }
 
@@ -207,9 +249,17 @@ async function sweepOne(
   let kind = 'html'
   let nonHtml = false
 
+  const acceptedDeviations: string[] = []
   if (contentType.includes('text/html')) {
-    const expected = normaliser.normalise(await legacy.text(), target.manifestPath)
-    const actual = normaliser.normalise(await candidate.text(), target.manifestPath)
+    let expected = normaliser.normalise(await legacy.text(), target.manifestPath)
+    let actual = normaliser.normalise(await candidate.text(), target.manifestPath)
+    for (const deviation of ACCEPTED_DEVIATIONS) {
+      const concretePath = target.url.split('?')[0] ?? target.url
+      if (!deviation.pathPattern.test(concretePath)) continue
+      expected = deviation.mask(expected)
+      actual = deviation.mask(actual)
+      acceptedDeviations.push(deviation.id)
+    }
     if (expected !== actual) {
       problems.push('normalised HTML body differs')
       diffText = firstLineDiff(expected, actual, diff ? 3 : 1)
@@ -245,18 +295,21 @@ async function sweepOne(
   }
 
   const ok = problems.length === 0
+  const acceptedSuffix =
+    acceptedDeviations.length > 0 ? `; accepted-deviation: ${acceptedDeviations.join(', ')}` : ''
   return {
     check: {
       name,
       path: target.url,
       status: ok ? 'pass' : 'fail',
-      detail: ok ? `${legacy.status}, ${kind}` : problems.join('; '),
+      detail: ok ? `${legacy.status}, ${kind}${acceptedSuffix}` : `${problems.join('; ')}${acceptedSuffix}`,
       diff: diffText,
     },
     legacyNetworkError: false,
     candidateNetworkError: false,
     statusOnly: false,
     nonHtml,
+    acceptedDeviations,
   }
 }
 
@@ -277,7 +330,25 @@ async function runSweep(options: {
   } catch (error) {
     setupError('http-parity', options.baseUrl, (error as Error).message, { json: options.json })
   }
+  let ids: SweepSeedIds
+  let cleanupSource = 'none'
+  try {
+    const seed = await readJsonFile<Record<string, Record<string, unknown>[]>>(
+      join(defaultDbDir(), 'seed.json'),
+    )
+    const cleanup = await loadCleanupContract()
+    cleanupSource = cleanup.source
+    const dropped = new Set(
+      cleanup.contract.dropped.map((row) => `${row.table}#${String(row.id)}`),
+    )
+    ids = deriveSweepIds(seed, dropped)
+  } catch (error) {
+    setupError('http-parity --all', options.baseUrl, `cannot derive sweep ids from the seed: ${(error as Error).message}`, {
+      json: options.json,
+    })
+  }
   const plan = buildSweepPlan(manifest, {
+    ids,
     includeMutating: options.includeMutating,
     filters: options.filters,
   })
@@ -302,8 +373,14 @@ async function runSweep(options: {
     })
   }
 
-  const results: { check: CheckResult; legacyNetworkError: boolean; candidateNetworkError: boolean; statusOnly: boolean; nonHtml: boolean }[] =
-    new Array(plan.targets.length)
+  const results: {
+    check: CheckResult
+    legacyNetworkError: boolean
+    candidateNetworkError: boolean
+    statusOnly: boolean
+    nonHtml: boolean
+    acceptedDeviations: string[]
+  }[] = new Array(plan.targets.length)
   let cursor = 0
   const worker = async (): Promise<void> => {
     while (true) {
@@ -327,17 +404,34 @@ async function runSweep(options: {
   let candidateNetworkErrors = 0
   const statusOnly: string[] = []
   const nonHtml: string[] = []
+  const acceptedByRoute = new Map<string, string[]>()
   for (const result of results) {
     checks.push(result.check)
     if (result.legacyNetworkError) legacyNetworkErrors++
     if (result.candidateNetworkError) candidateNetworkErrors++
     if (result.statusOnly) statusOnly.push(result.check.path ?? '')
     if (result.nonHtml) nonHtml.push(result.check.path ?? '')
+    if (result.acceptedDeviations.length > 0) {
+      acceptedByRoute.set(result.check.name, result.acceptedDeviations)
+    }
   }
+  notes.push(
+    `sweep ids derived from fixtures/legacy/db/seed.json + LEGACY_CLEANUP (${cleanupSource}): ` +
+      `tournament=${ids.tournamentId} kelas=${ids.kelasId} kategori_seni=${ids.kategoriSeniId} ` +
+      `pesilat=${ids.pesilatId} pesilat_seni=${ids.pesilatSeniId} officials=${ids.officialsId} ` +
+      `pertandingan=${ids.pertandinganId} undian=${ids.undianId} ` +
+      `nomor_gelanggang=${ids.nomorGelanggang} nomor_pool=${ids.nomorPool}`,
+  )
   notes.push(
     `sweep: ${plan.targets.length} GET request(s), ${plan.skipped.length} skipped ` +
       `(read-only; GET-side-effect routes and documented deviations excluded)`,
   )
+  if (acceptedByRoute.size > 0) {
+    const summary = [...acceptedByRoute.entries()]
+      .map(([route, deviations]) => `${route} [${deviations.join(', ')}]`)
+      .join(', ')
+    notes.push(`accepted-deviations applied (masked, not failures): ${summary}`)
+  }
   if (statusOnly.length > 0) {
     notes.push(`status-only comparison (legacy non-200): ${statusOnly.join(', ')}`)
   }
@@ -355,6 +449,18 @@ async function runSweep(options: {
   }
 
   return { checks, notes, legacyNetworkErrors, candidateNetworkErrors, total: plan.targets.length }
+}
+
+/**
+ * Fixture statuses where a documented plan deviation allows an alternative
+ * candidate status (kept narrow and documented in the README).
+ */
+const FIXTURE_STATUS_DEVIATIONS: Record<string, { allowed: number[]; reason: string }> = {
+  'rekap-medali-seni': {
+    allowed: [501],
+    reason:
+      'documented deviation REWRITE_PLAN §6.6: legacy 500 (missing view); the rewrite may return 501 until the additive seni recap lands',
+  },
 }
 
 function notFoundRoute(route: string, index: readonly HttpFixtureEntry[]): boolean {
@@ -516,7 +622,11 @@ async function main(): Promise<void> {
     let diffText: string | undefined
     let bodyOk = true
 
-    if (response.status !== meta.status) {
+    const statusDeviation = FIXTURE_STATUS_DEVIATIONS[entry.slug]
+    const allowedStatus =
+      response.status === meta.status ||
+      (statusDeviation?.allowed.includes(response.status) ?? false)
+    if (!allowedStatus) {
       problems.push(`status ${response.status} != expected ${meta.status}`)
     }
 

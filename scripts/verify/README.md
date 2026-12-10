@@ -62,7 +62,7 @@ Measured on the committed fixtures (oracle freshly restarted):
 | `db-parity` (seed DB) | **98/98 (100.00 %)** in ~0.1 s |
 | `http-parity --all` (oracle vs oracle; 44 GET checks) | **44/44 (100.00 %)**, 11 documented skips |
 | `screenshots` (oracle vs oracle, all 16 HTML routes + 2 arena) | **18/18**, 0 differing pixels |
-| `service-parity` | **8/8 compared (100 %)**, exit 2 NOT-READY while the P3 `getPertandinganList` composer is pending |
+| `service-parity` | **9/9 (100 %) incl. known-error probe, 1 skip**, exit 2 NOT-READY while the P3 `getPertandinganList` composer is pending |
 
 > **Socket state warning.** `kontrol-ronde` and `input-skor` mutate the DB, and
 > the fixtures were captured in a fixed order: `input-skor` expects `ronde=2`
@@ -140,21 +140,35 @@ bun scripts/verify/http-parity.ts --all \
 Requests **every read-only GET route** in `src/routes/manifest.ts` (44 concrete
 checks from 44 GET registrations) from both servers:
 
-* Parametrised routes use the documented seed-aware table in `lib/sweep.ts`:
-  `id=5`, `type=tanding|seni|official`, `nomor_gelanggang=1`, `nomor_pool=1`,
-  `halaman=dewan|display|juri|timer`, plus `/undian/tanding?kelas=3`,
-  `/undian/seni?kategori=5`, `/pertandingan/bracket-info?kelas=3`,
-  `/pertandingan/get-nilai?pertandingan_id=13`,
-  `/pertandingan/cetak-jadwal/pool/1?kategori=5`,
-  `/pertandingan/cetak-jadwal/all-pool?kategori=5`,
-  `/pertandingan/cetak-jadwal-gelanggang?kelas=all&nomor_gelanggang=1`.
+* **Parametrised routes derive every ID from the golden seed at runtime** —
+  never hardcoded. `deriveSweepIds()` reads `fixtures/legacy/db/seed.json`,
+  removes the rows `LEGACY_CLEANUP` documents as dropped (e.g. officials#1,
+  which is a dangling tournament-3 row the importer removes), and picks the
+  lowest surviving id for the active tournament. The report records the exact
+  derivation, e.g.:
+  ```
+  sweep ids ... tournament=5 kelas=3 kategori_seni=5 pesilat=5 pesilat_seni=2
+  officials=3 pertandingan=12 undian=1 nomor_gelanggang=1 nomor_pool=1
+  ```
+  (`nomor_pool`/`nomor_gelanggang` are the smallest positive values in the
+  seed; `kategori_seni` is the lowest surviving category with a match in that
+  pool.) A table with no surviving row is a setup error naming the table.
 * **HTML**: byte-equal after the same CSRF masking, plus the recorded security /
   content-type header subset.
 * **JSON**: parsed and deep-compared (key order irrelevant, extra keys fail).
 * **Non-HTML** (DOCX exports): status + content-type only (unstable zip bytes).
 * **Legacy non-200** (e.g. `/pertandingan/rekap-medali*` → 500): **status-only**
   comparison; the Adonis debug page is not a UI contract. The candidate must
-  still return the same status.
+  still return the same status. One documented status deviation is accepted:
+  `/pertandingan/rekap-medali-seni` legacy 500 may be candidate **501**
+  (REWRITE_PLAN §6.6, until the additive seni recap lands). The same exception
+  exists in fixture mode for the `rekap-medali-seni` slug.
+* **Accepted deviations are masked, not failed.** `/seni/pool/:pool/dewan` and
+  `/seni/pool/:pool/display` compare with the hidden `printed_url` value masked
+  and are reported as `accepted-deviation: seni-current-url`: legacy never
+  passed `current_url` (audit 01 §14.7) so it rendered `?for_printed=1` and the
+  PDF export was broken; the rewrite passes the full path+query. The report
+  lists every route where a mask was applied in notes and in the check detail.
 * **Excluded, reported as SKIP**: the 10 GET-side-effect routes from audit 01
   §13.5 (`generate-jadwal`, `undian/lock`, reset-*, delete-*, seed, manual-update)
   because fetching them would mutate both databases; and `/file/download`, a
@@ -508,6 +522,8 @@ Every runner supports `--json`, whose schema is:
 | `kategori-list` is the legacy **aggregated** `typeList` shape, not a flat row list | adapter contract documents `listKategori()` accordingly. |
 | `kategori-seni-list` is a **raw Lucid model dump** (`$attributes`, `$relations`, `__setters__`, …) | fixture-side `normaliseLucidDump()` hoists attributes, merges relations, drops internals; documented in `lib/compare.ts` and the service section. |
 | `tanding-pertandingan-data-13` was captured **after two mutating socket events** | `service-parity` snapshots the DB privately and replays `kontrol-ronde` + the 5th `input-skor` via adapter mutation hooks (default; `--no-replay-mutations` to disable). |
+| `rekap-medali-seni` is a broken legacy route (missing view → 500); the plan allows a documented 501 instead of implementing it immediately | fixture mode and `--all` accept candidate 501 when legacy is 500 (REWRITE_PLAN §6.6); any other status is a failure. |
+| Legacy seni `dewan`/`display` rendered `printed_url="?for_printed=1"` because `SeniController.halaman` never passed `current_url` (audit 01 §14.7); the rewrite passes the full path+query | `--all` masks that one input value on both sides and reports `accepted-deviation: seni-current-url`; it is not counted as a failure. |
 | P1 importer intentionally drops 9 legacy rows and normalises `alasan_kemenangan` | `db-parity --cleanup auto` applies `LEGACY_CLEANUP`/`expectedCleanCounts()` + `db-mapping.json#expectedCleanup`, reports the deltas as `expected cleanup` skips, and still verifies the raw label column. |
 | Full GET sweep cannot safely fetch the 10 GET-side-effect routes | reported as documented SKIPs; `--include-mutating` opts in on throwaway DBs only. `/file/download` is a documented §6 deviation SKIP. |
 | `undian` fixtures require the `is_locked` column from the last migration | the seed DB fixture is captured *after* `migration:run` (`fixtures/legacy/db/meta.json`); use `digisilat.seed.sqlite`, not the committed repo DB. |
