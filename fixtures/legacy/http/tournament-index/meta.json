@@ -1,0 +1,14 @@
+{
+  "path": "/tournament",
+  "status": 200,
+  "kind": "html",
+  "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-frame-options": "DENY",
+    "x-xss-protection": "1; mode=block",
+    "x-content-type-options": "nosniff"
+  },
+  "body_captured": true,
+  "bytes": 10508,
+  "sha256": "ce06c8d047cd1f5c5353b5ab1d602e9e06e67db4fe1d764744ca11380ec43686"
+}

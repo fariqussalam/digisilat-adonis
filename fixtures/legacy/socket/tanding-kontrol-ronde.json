@@ -1,0 +1,17 @@
+{
+  "query": {
+    "type": "tanding",
+    "pertandinganId": "13"
+  },
+  "emit": {
+    "event": "kontrol-ronde",
+    "payload": {
+      "pertandinganId": 13,
+      "ronde": 2
+    }
+  },
+  "receive": {
+    "event": "kontrol-ronde",
+    "payload": 2
+  }
+}

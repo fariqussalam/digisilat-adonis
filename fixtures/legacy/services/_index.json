@@ -1,0 +1,47 @@
+[
+  {
+    "name": "kategori-list",
+    "bytes": 8477,
+    "sha256": "3e097067c5afbda5f992f0aa8c7b658784241014ffea84f8a34b44c0e11d8c03"
+  },
+  {
+    "name": "kategori-seni-list",
+    "bytes": 4451,
+    "sha256": "987fedfb170ea3f4898eab8ca8c89a6630e59ca0e3786ef411d41704f83b3e08"
+  },
+  {
+    "name": "kelas-list",
+    "bytes": 2607,
+    "sha256": "de2b06d4f0946407499cb3dd419198ba34bd9a263e98544e31c0fa262fe07ab6"
+  },
+  {
+    "name": "kontingen-list",
+    "bytes": 4157,
+    "sha256": "8b97b4c554b3bcfd2a82407fb7ca60d298e6abafb2b63afa77694bbf50106fa6"
+  },
+  {
+    "name": "pertandingan-list",
+    "bytes": 19732,
+    "sha256": "6a74df3d807d63dfdeb45c7a3dfda8c9aadeb40064d95a1a38a58fa4a5bad158"
+  },
+  {
+    "name": "rekap-juara-kelas-3",
+    "bytes": 3122,
+    "sha256": "ecd38b70a36be01ac3116252f1ac031b2a05786736c2d491c423071af640f525"
+  },
+  {
+    "name": "seni-pertandingan-data-5",
+    "bytes": 823,
+    "sha256": "b3118f773d0f07ee39f216178062506f1a13a07387fe7b44ad24665d2ad78dda"
+  },
+  {
+    "name": "tanding-pertandingan-data-13",
+    "bytes": 2367,
+    "sha256": "1a7622630385fc64ab653c02d1723d589e2b34581a1d3e138b313ca2563a172d"
+  },
+  {
+    "name": "tournament-list",
+    "bytes": 1218,
+    "sha256": "9a5cf6e51637e0122bb9082d926bf1afbb88ca55af1dbe34709e454ea068130b"
+  }
+]

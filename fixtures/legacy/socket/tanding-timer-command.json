@@ -1,0 +1,24 @@
+{
+  "query": {
+    "type": "tanding",
+    "pertandinganId": "13"
+  },
+  "emit": {
+    "event": "timer-command",
+    "payload": {
+      "pertandinganId": 13,
+      "command": "START",
+      "ronde": 1,
+      "durasi": 180
+    }
+  },
+  "receive": {
+    "event": "timer-command",
+    "payload": {
+      "pertandinganId": 13,
+      "command": "START",
+      "ronde": 1,
+      "durasi": 180
+    }
+  }
+}

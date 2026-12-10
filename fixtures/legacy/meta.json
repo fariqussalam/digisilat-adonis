@@ -1,0 +1,44 @@
+{
+  "generated_by": "scripts/legacy-harness/capture.sh",
+  "git": {
+    "branch": "rewrite",
+    "sha": "5ab40492d5ef7c9551fb181b688b2f6f6cd3187e",
+    "dirty": true
+  },
+  "runtime": {
+    "node": "v14.21.3",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "container": {
+    "image": "digisilat-legacy:node14",
+    "app_root": "/app"
+  },
+  "app": {
+    "name": "adonis-fullstack-app",
+    "version": "4.1.0",
+    "adonis_version": "4.1.0"
+  },
+  "dependencies": {
+    "@adonisjs/framework": "5.0.13",
+    "@adonisjs/lucid": "6.2.1",
+    "@adonisjs/ignitor": "2.0.8",
+    "@adonisjs/shield": "1.0.8",
+    "@adonisjs/session": "1.0.29",
+    "sqlite3": "5.0.2",
+    "socket.io": "4.1.2",
+    "puppeteer": "10.0.0"
+  },
+  "harness": {
+    "socket_io_client": "4.1.3",
+    "routes_manifest_sha256": "1bb8e4f86a1bc5b2bea2734b3f622c2a913d8b98c1615b742c98b678e5fd145c"
+  },
+  "database": {
+    "configured_file": "database/digisilat.sqlite",
+    "committed_sha256": "9d9ddf5d805e20c0f101ad54c7c010707550136d3c77d19aaa35a1a224ea5bff",
+    "committed_bytes": 147456,
+    "seed_sha256": "86c4e86bcca226ffef0aef77dd8dce11012afc83397c8c881c86a8febbd55337",
+    "seed_bytes": 126976,
+    "note": "app runs against a throwaway /work DB: committed DB + pending migrations, then mutated by socket scenarios; db/digisilat.seed.sqlite is the pristine migrated snapshot"
+  }
+}

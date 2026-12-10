@@ -1,0 +1,14 @@
+{
+  "path": "/pertandingan/jadwal/seni",
+  "status": 200,
+  "kind": "html",
+  "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-frame-options": "DENY",
+    "x-xss-protection": "1; mode=block",
+    "x-content-type-options": "nosniff"
+  },
+  "body_captured": true,
+  "bytes": 14836,
+  "sha256": "73e32c7a44c6b9ed957bfc17f2d95f32fea17206e841d62e5bd02d36df76dfb5"
+}

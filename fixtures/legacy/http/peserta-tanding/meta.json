@@ -1,0 +1,14 @@
+{
+  "path": "/peserta/tanding",
+  "status": 200,
+  "kind": "html",
+  "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-frame-options": "DENY",
+    "x-xss-protection": "1; mode=block",
+    "x-content-type-options": "nosniff"
+  },
+  "body_captured": true,
+  "bytes": 14207,
+  "sha256": "a68b669276ba929a7706ce3aa863a2f152164bd6b21c85d75ea76b0b51242c55"
+}
