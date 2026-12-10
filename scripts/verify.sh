@@ -236,6 +236,17 @@ if suite_selected service; then
   fi
 fi
 
+# --------------------------------------------------------------------- db --
+# Read-only and state-sensitive: run BEFORE the mutating socket suite, which
+# writes scores into the seeded DB (rule: `bun run db:seed --force` first).
+if suite_selected db; then
+  if [ -n "$EFFECTIVE_DB" ]; then
+    run_suite db-parity "$DB_LABEL" bun "$SELF/db-parity.ts" --db "$EFFECTIVE_DB"
+  else
+    add_skip db-parity "-" "no DB_PATH and data/digisilat.sqlite is absent"
+  fi
+fi
+
 # ----------------------------------------------------------------- socket --
 if suite_selected socket; then
   if [ -n "$SOCKET_TARGET" ]; then
@@ -244,15 +255,6 @@ if suite_selected socket; then
     run_suite socket-parity "$label" bun "$SELF/socket-parity.ts" --base-url "$SOCKET_TARGET"
   else
     add_skip socket-parity "-" "no BASE_URL/LEGACY_URL configured"
-  fi
-fi
-
-# --------------------------------------------------------------------- db --
-if suite_selected db; then
-  if [ -n "$EFFECTIVE_DB" ]; then
-    run_suite db-parity "$DB_LABEL" bun "$SELF/db-parity.ts" --db "$EFFECTIVE_DB"
-  else
-    add_skip db-parity "-" "no DB_PATH and data/digisilat.sqlite is absent"
   fi
 fi
 
