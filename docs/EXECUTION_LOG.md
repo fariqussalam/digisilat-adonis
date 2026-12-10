@@ -183,3 +183,31 @@ legacy pipeline changed behaviour.
   `/api/*` 404 JSON, `/app/` 200 HTML, `/app/assets/*.js` 200, legacy `/` 200.
 
 Deferred and tracked: auth, H1–H5, CI/lint, `noUncheckedIndexedAccess`.
+
+## 2026-12-10 — Evolution Phase 2 increment (first page cutover: `/tournament`)
+
+First real page moved to React behind a per-area kill switch. Legacy remains the
+default; nothing changes unless `REACT_PAGES=tournament` is set.
+
+- Route ownership: `src/http/react-manifest.ts` (`REACT_PAGES`, exact legacy
+  paths, unknown keys ignored) + `serveWebApp(request, { pages })`; `/app/*`
+  behaviour unchanged.
+- CSRF bootstrap: `GET /api/v2/csrf` returns the legacy double-submit secret and
+  sets the signed `csrf-secret` cookie (`cache-control: no-store`); React forms
+  POST to the existing legacy mutations with hidden `id` + `_csrf`.
+- React: ported the legacy admin layout (`web/src/layout/AdminLayout.tsx`:
+  sidebar/topbar/content/footer, feather icons, Peserta collapse, conditional
+  Jadwal/Rekap links, active tournament badge) and the tournament list page
+  (`#datatables-turnamen`, activate/delete POST forms, edit links, Font Awesome
+  action icons). Router now serves `/tournament`; `/` and `/app` redirect.
+- Shared DTO: `jadwal_generated` / `jadwal_seni_generated` added (sidebar
+  conditionals), API projection and contract tests updated.
+- Verification: `bun test` **567 pass / 0 fail** (43 files), typecheck clean,
+  `bun run web:build` green (516.58 kB JS / 156.10 kB gzip). Smoke on a temp
+  imported DB with `REACT_PAGES=tournament`: `/tournament` serves the shell while
+  `/tournament/create`, `/kategori`, `/` stay legacy; `GET /api/v2/csrf` sets the
+  cookie; `POST /tournament/activate` with token → 302 and the active row changes;
+  a bad token → 403; without the flag `/tournament` is the legacy page.
+- Deferred in this page: DataTables search/sort/paging, `vex` confirmation
+  styling (native `confirm`), create/edit pages (still legacy full-page
+  navigation), sidebar "Buat Jadwal" CTAs.

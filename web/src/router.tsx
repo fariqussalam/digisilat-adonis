@@ -1,45 +1,55 @@
-import { Outlet, createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
+import { Outlet, createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router'
+import { AdminLayout } from './layout/AdminLayout'
 import { TournamentList } from './screens/TournamentList'
 
+/**
+ * Shell for every route: the legacy admin layout wraps the page content.
+ * Redirect routes throw in `beforeLoad`, so the layout never mounts for them.
+ */
 function RootLayout() {
-  return <Outlet />
+  return (
+    <AdminLayout>
+      <Outlet />
+    </AdminLayout>
+  )
 }
 
 const rootRoute = createRootRoute({
   component: RootLayout,
 })
 
-const indexRoute = createRoute({
+const tournamentRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/',
+  path: '/tournament',
   component: TournamentList,
 })
 
-const routeTree = rootRoute.addChildren([indexRoute])
-
 /**
- * The Bun server answers both `/app` and `/app/` with the SPA shell. TanStack
- * Router strips the `basepath` from a *trailing-slash* path, so the bare `/app`
- * URL would render nothing. Canonicalise it to `/app/` before the router reads
- * `window.location` (createRouter builds the browser history eagerly).
+ * `/` and the Phase 1 `/app` entry point both land on the tournament list.
+ * There is deliberately **no** `basepath`: the server serves this SPA from the
+ * legacy URL (`GET /tournament` with `REACT_PAGES=tournament`), while Vite's
+ * build still emits assets under `/app/assets` (see `vite.config.ts`).
  */
-function canonicaliseBasePath(): void {
-  if (typeof window === 'undefined') return
-  const { pathname, search, hash } = window.location
-  if (pathname === '/app') {
-    window.history.replaceState(null, '', `/app/${search}${hash}`)
-  }
-}
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  beforeLoad: () => {
+    throw redirect({ to: '/tournament' })
+  },
+})
 
-canonicaliseBasePath()
+const appRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/app',
+  beforeLoad: () => {
+    throw redirect({ to: '/tournament' })
+  },
+})
 
-/**
- * Code-based route tree (no file-based generation).
- *
- * `basepath` mirrors Vite's `base: '/app/'`: the Bun server serves this SPA at
- * `/app/`, so the browser URL is `/app/` while the route itself is `/`.
- */
-export const router = createRouter({ routeTree, basepath: '/app' })
+const routeTree = rootRoute.addChildren([tournamentRoute, indexRoute, appRoute])
+
+/** Code-based route tree (no file-based generation). */
+export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {
   interface Register {

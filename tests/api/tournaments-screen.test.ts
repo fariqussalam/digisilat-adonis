@@ -20,6 +20,8 @@ const EXPECTED: TournamentRow[] = [
     tempat: 'Jakarta ',
     waktu: '21 - 28 Januari 2021',
     is_active: 1,
+    jadwal_generated: 1,
+    jadwal_seni_generated: 1,
   },
   {
     id: 6,
@@ -27,6 +29,8 @@ const EXPECTED: TournamentRow[] = [
     tempat: 'Makassar, Sulawesi Selatan',
     waktu: '29 Maret - 4 April 2021',
     is_active: 0,
+    jadwal_generated: 0,
+    jadwal_seni_generated: 0,
   },
   {
     id: 10,
@@ -34,6 +38,8 @@ const EXPECTED: TournamentRow[] = [
     tempat: 'Makassar, Sulawesi Selatan',
     waktu: '27 - 30 Maret 2020',
     is_active: 0,
+    jadwal_generated: 0,
+    jadwal_seni_generated: 0,
   },
 ]
 
@@ -66,10 +72,18 @@ describe('GET /api/v2/screens/tournaments', () => {
     expect(body.data.tournaments).toEqual(EXPECTED)
   })
 
-  it('projects exactly the five DTO fields per tournament', async () => {
+  it('projects exactly the seven DTO fields per tournament', async () => {
     const body = tournamentListResponseSchema.parse(await (await loadScreen()).json())
     for (const tournament of body.data.tournaments) {
-      expect(Object.keys(tournament).sort()).toEqual(['id', 'is_active', 'nama', 'tempat', 'waktu'])
+      expect(Object.keys(tournament).sort()).toEqual([
+        'id',
+        'is_active',
+        'jadwal_generated',
+        'jadwal_seni_generated',
+        'nama',
+        'tempat',
+        'waktu',
+      ])
       expect(tournamentRowSchema.parse(tournament)).toEqual(tournament)
     }
   })
