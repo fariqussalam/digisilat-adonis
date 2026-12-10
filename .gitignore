@@ -106,3 +106,12 @@ dist
 # Legacy DigiSilat oracle harness (throwaway build/install artifacts, never committed)
 .legacy-harness/
 fixtures/legacy/.capture.json
+
+# --- Bun rewrite (root app) ---
+node_modules/
+.env
+data/
+.bun/
+bun.lockb
+coverage/
+scripts/verify/.artifacts/

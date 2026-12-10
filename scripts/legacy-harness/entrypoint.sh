@@ -8,7 +8,7 @@
 #    behind: undian.is_locked from 1624810777842_kunci_undian_schema is absent)
 # 3. boots the real legacy HTTP server on port 3333
 #
-# The committed database at /app/database/digisilat.sqlite is never written to;
+# The committed database at /app/legacy/database/digisilat.sqlite is never written to;
 # every `docker run` starts from the pristine image.
 set -euo pipefail
 
@@ -23,12 +23,12 @@ export DB_CONNECTION="${DB_CONNECTION:-sqlite}"
 /harness/prepare-app.sh
 
 echo "[harness] node $(node -v) / npm $(npm -v)"
-echo "[harness] committed db sha256=$(sha256sum /app/database/digisilat.sqlite | cut -d' ' -f1)"
+echo "[harness] committed db sha256=$(sha256sum /app/legacy/database/digisilat.sqlite | cut -d' ' -f1)"
 
-cd /work
+cd /work/legacy
 echo "[harness] applying pending migrations to the throwaway DB"
 node ace migration:run
-echo "[harness] migrated db sha256=$(sha256sum /work/database/digisilat.sqlite | cut -d' ' -f1)"
+echo "[harness] migrated db sha256=$(sha256sum /work/legacy/database/digisilat.sqlite | cut -d' ' -f1)"
 echo "[harness] app key length=${#APP_KEY}"
 
 # Exec keeps the server as PID 1 so `docker stop` delivers SIGTERM to it.

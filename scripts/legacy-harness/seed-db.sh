@@ -44,9 +44,9 @@ docker run --rm \
   "$IMAGE" -c '
     set -euo pipefail
     /harness/prepare-app.sh
-    cd /work
+    cd /work/legacy
     node ace migration:run
-    python3 /harness/seed-db.py /work/database/digisilat.sqlite /out/db /app/database/digisilat.sqlite
+    python3 /harness/seed-db.py /work/legacy/database/digisilat.sqlite /out/db /app/legacy/database/digisilat.sqlite
   '
 
 log "seed fixture ready: $FIXTURES/db/digisilat.seed.sqlite (migrated)"

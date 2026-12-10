@@ -18,15 +18,18 @@ ENV NODE_ENV=development \
     npm_config_audit=false \
     npm_config_fund=false
 
-WORKDIR /app
+# The Adonis app now lives in legacy/ ; its public/ resources/ templates/ and
+# exported/ are symlinks to the repository root (shared with the Bun app).
+WORKDIR /app/legacy
 
 # Dependency layer first, so source edits do not invalidate the install layer.
-COPY package.json package-lock.json ./
+COPY legacy/package.json legacy/package-lock.json ./
 # --production: devDependencies (gulp/browser-sync/nodemon) are not needed to
 # render pages. npm 6 still respects the committed lockfileVersion=1.
 RUN npm ci --production
 
-COPY . .
+WORKDIR /app
+COPY . /app
 
 # Harness-only client deps (socket.io-client) kept away from the app's
 # node_modules so the app dependency graph stays exactly as the repo declares.
