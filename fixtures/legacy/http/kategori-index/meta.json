@@ -1,0 +1,14 @@
+{
+  "path": "/kategori",
+  "status": 200,
+  "kind": "html",
+  "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-frame-options": "DENY",
+    "x-xss-protection": "1; mode=block",
+    "x-content-type-options": "nosniff"
+  },
+  "body_captured": true,
+  "bytes": 42308,
+  "sha256": "d509d6ca8e6763100f5549e99f597d20810d45299c890f44b27807f49afdd9ff"
+}

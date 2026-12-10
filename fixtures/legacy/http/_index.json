@@ -1,0 +1,154 @@
+[
+  {
+    "slug": "cetak-jadwal-tanding-all",
+    "path": "/pertandingan/cetak-jadwal-tanding/all",
+    "status": 200,
+    "kind": "non-html",
+    "bytes": null,
+    "sha256": null
+  },
+  {
+    "slug": "index",
+    "path": "/",
+    "status": 200,
+    "kind": "html",
+    "bytes": 7761,
+    "sha256": "06f9232823085357a5eaeb73602e22d987c226cc83064ac9c239c1d15bfce069"
+  },
+  {
+    "slug": "jadwal-seni",
+    "path": "/pertandingan/jadwal/seni",
+    "status": 200,
+    "kind": "html",
+    "bytes": 14836,
+    "sha256": "73e32c7a44c6b9ed957bfc17f2d95f32fea17206e841d62e5bd02d36df76dfb5"
+  },
+  {
+    "slug": "jadwal-tanding",
+    "path": "/pertandingan/jadwal/tanding",
+    "status": 200,
+    "kind": "html",
+    "bytes": 25882,
+    "sha256": "806ae283aa96714892a82501290e646b378f87f43edcbfe14699086ad4222c95"
+  },
+  {
+    "slug": "kategori-index",
+    "path": "/kategori",
+    "status": 200,
+    "kind": "html",
+    "bytes": 42308,
+    "sha256": "d509d6ca8e6763100f5549e99f597d20810d45299c890f44b27807f49afdd9ff"
+  },
+  {
+    "slug": "kategori-seni-create",
+    "path": "/kategori-seni/create",
+    "status": 200,
+    "kind": "html",
+    "bytes": 8987,
+    "sha256": "b18272fbd2286fcb83e8ae248b5ee9f2b769e510aa7f777dc8aa1daad2a17a1d"
+  },
+  {
+    "slug": "peserta-official",
+    "path": "/peserta/official",
+    "status": 200,
+    "kind": "html",
+    "bytes": 10762,
+    "sha256": "dda70f2c4a6f257e98ba308ffec8139797cbaab1303484634d623271771f01d3"
+  },
+  {
+    "slug": "peserta-seni",
+    "path": "/peserta/seni",
+    "status": 200,
+    "kind": "html",
+    "bytes": 11983,
+    "sha256": "76338fee3552cd5601954355a8ef07341e6a126831b7e6b38cc5a16dc4b9896f"
+  },
+  {
+    "slug": "peserta-tanding",
+    "path": "/peserta/tanding",
+    "status": 200,
+    "kind": "html",
+    "bytes": 14207,
+    "sha256": "a68b669276ba929a7706ce3aa863a2f152164bd6b21c85d75ea76b0b51242c55"
+  },
+  {
+    "slug": "rekap-juara",
+    "path": "/pertandingan/rekap-juara",
+    "status": 200,
+    "kind": "html",
+    "bytes": 10165,
+    "sha256": "2731f104651dd80e6063489481ec4ed3b8f42580775fdd019f3522cfc6c1eac8"
+  },
+  {
+    "slug": "rekap-medali",
+    "path": "/pertandingan/rekap-medali",
+    "status": 500,
+    "kind": "error",
+    "bytes": null,
+    "sha256": null
+  },
+  {
+    "slug": "rekap-medali-seni",
+    "path": "/pertandingan/rekap-medali-seni",
+    "status": 500,
+    "kind": "error",
+    "bytes": null,
+    "sha256": null
+  },
+  {
+    "slug": "seni-pool-1",
+    "path": "/seni/pool/1",
+    "status": 200,
+    "kind": "html",
+    "bytes": 7403,
+    "sha256": "250d6eb7e3a4dd049eaae53e83ae69bd9c8bcb56141ce9e2afa08b5727f2beff"
+  },
+  {
+    "slug": "tanding-gelanggang-1",
+    "path": "/tanding/gelanggang/1",
+    "status": 200,
+    "kind": "html",
+    "bytes": 11058,
+    "sha256": "8fffbced675a160128be376e2f8e3ee075683b36d14276c6447d89186399ab83"
+  },
+  {
+    "slug": "tournament-create",
+    "path": "/tournament/create",
+    "status": 200,
+    "kind": "html",
+    "bytes": 9245,
+    "sha256": "ddb9a3382e25f95fdcb7543c5ee66bb1ded1ce101ac4c657efd254dc0c0a9052"
+  },
+  {
+    "slug": "tournament-index",
+    "path": "/tournament",
+    "status": 200,
+    "kind": "html",
+    "bytes": 10508,
+    "sha256": "ce06c8d047cd1f5c5353b5ab1d602e9e06e67db4fe1d764744ca11380ec43686"
+  },
+  {
+    "slug": "undian-bagan",
+    "path": "/undian/bagan",
+    "status": 200,
+    "kind": "html",
+    "bytes": 14948,
+    "sha256": "b5a22fb77b99c2134fa9ffd6d34aee2ec6146026ca045082b180019f1289fa29"
+  },
+  {
+    "slug": "undian-seni",
+    "path": "/undian/seni",
+    "status": 200,
+    "kind": "html",
+    "bytes": 8789,
+    "sha256": "1035d46a58e921135d715776c4a4d0d0dc7388c24172aa887a1589ddb98e5331"
+  },
+  {
+    "slug": "undian-tanding",
+    "path": "/undian/tanding",
+    "status": 200,
+    "kind": "html",
+    "bytes": 11071,
+    "sha256": "2ca120b8c5db0987a858ee87ac172848e0bb621de7be6494d4e1ad802006305c"
+  }
+]

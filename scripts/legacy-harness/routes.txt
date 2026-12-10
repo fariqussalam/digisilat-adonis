@@ -1,0 +1,46 @@
+# Legacy route manifest for golden-fixture capture.
+#
+# Format: <slug> <path> <required|optional>
+#   slug     directory name under fixtures/legacy/http/
+#   path     GET path on the legacy app
+#   required capture fails (non-zero exit) if the route does not return 200
+#
+# Keep this list curated: every entry becomes a committed golden fixture.
+# The six routes explicitly required by the rewrite audit are marked required.
+#
+# NOTE: all of these are read-only GET routes and do not mutate the throwaway DB.
+
+index                     /                              required
+tournament-index          /tournament                    required
+kategori-index            /kategori                      required
+peserta-tanding           /peserta/tanding               required
+undian-tanding            /undian/tanding                 required
+jadwal-tanding            /pertandingan/jadwal/tanding    required
+
+# Additional rendered screens that exercise the same layouts/partials.
+tournament-create         /tournament/create              optional
+kategori-seni-create      /kategori-seni/create           optional
+peserta-seni              /peserta/seni                   optional
+peserta-official          /peserta/official               optional
+undian-seni               /undian/seni                    optional
+undian-bagan              /undian/bagan                   optional
+jadwal-seni               /pertandingan/jadwal/seni       optional
+tanding-gelanggang-1      /tanding/gelanggang/1           optional
+seni-pool-1               /seni/pool/1                    optional
+cetak-jadwal-tanding-all  /pertandingan/cetak-jadwal-tanding/all optional
+rekap-juara               /pertandingan/rekap-juara       optional
+rekap-medali              /pertandingan/rekap-medali      optional
+rekap-medali-seni         /pertandingan/rekap-medali-seni optional
+
+# Deliberately NOT captured (documented in docs/audit/08-legacy-harness.md):
+#   GET /pertandingan/get-nilai      -> 500 without query params (needs kelas/pertandingan args)
+#   GET /pertandingan/bracket-info   -> 500 without query params
+#   /pertandingan/cetak-jadwal-tanding/all is kept to record its status/headers,
+#   but it streams a DOCX (non-HTML, zip timestamps => unstable bytes), so its
+#   body is not captured.
+#   POST paths (save/update/delete/export-pdf/undian/undi/...) are mutating or
+#   need a browser; the socket capture covers the live-scoring read paths.
+#
+# rekap-medali and rekap-medali-seni return 500 on the committed seed data
+# (cross-tournament kontingen reference, see audit doc); only their status is
+# recorded, the Adonis debug page is not committed.

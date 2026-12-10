@@ -1,0 +1,212 @@
+[
+  {
+    "__setters__": [
+      "$attributes",
+      "$persisted",
+      "primaryKeyValue",
+      "$originalAttributes",
+      "$relations",
+      "$sideLoaded",
+      "$parent",
+      "$frozen",
+      "$visible",
+      "$hidden"
+    ],
+    "$attributes": {
+      "id": 4,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Tunggal Putra",
+      "tournament_id": 5,
+      "jenis": "TUNGGAL"
+    },
+    "$persisted": true,
+    "$originalAttributes": {
+      "id": 4,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Tunggal Putra",
+      "tournament_id": 5,
+      "jenis": "TUNGGAL"
+    },
+    "$relations": {},
+    "$sideLoaded": {},
+    "$parent": null,
+    "$frozen": false
+  },
+  {
+    "__setters__": [
+      "$attributes",
+      "$persisted",
+      "primaryKeyValue",
+      "$originalAttributes",
+      "$relations",
+      "$sideLoaded",
+      "$parent",
+      "$frozen",
+      "$visible",
+      "$hidden"
+    ],
+    "$attributes": {
+      "id": 5,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Ganda Putra",
+      "tournament_id": 5,
+      "jenis": "GANDA"
+    },
+    "$persisted": true,
+    "$originalAttributes": {
+      "id": 5,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Ganda Putra",
+      "tournament_id": 5,
+      "jenis": "GANDA"
+    },
+    "$relations": {},
+    "$sideLoaded": {},
+    "$parent": null,
+    "$frozen": false
+  },
+  {
+    "__setters__": [
+      "$attributes",
+      "$persisted",
+      "primaryKeyValue",
+      "$originalAttributes",
+      "$relations",
+      "$sideLoaded",
+      "$parent",
+      "$frozen",
+      "$visible",
+      "$hidden"
+    ],
+    "$attributes": {
+      "id": 6,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Regu Putra",
+      "tournament_id": 5,
+      "jenis": "REGU"
+    },
+    "$persisted": true,
+    "$originalAttributes": {
+      "id": 6,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Regu Putra",
+      "tournament_id": 5,
+      "jenis": "REGU"
+    },
+    "$relations": {},
+    "$sideLoaded": {},
+    "$parent": null,
+    "$frozen": false
+  },
+  {
+    "__setters__": [
+      "$attributes",
+      "$persisted",
+      "primaryKeyValue",
+      "$originalAttributes",
+      "$relations",
+      "$sideLoaded",
+      "$parent",
+      "$frozen",
+      "$visible",
+      "$hidden"
+    ],
+    "$attributes": {
+      "id": 7,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Tunggal Putri",
+      "tournament_id": 5,
+      "jenis": "TUNGGAL"
+    },
+    "$persisted": true,
+    "$originalAttributes": {
+      "id": 7,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Tunggal Putri",
+      "tournament_id": 5,
+      "jenis": "TUNGGAL"
+    },
+    "$relations": {},
+    "$sideLoaded": {},
+    "$parent": null,
+    "$frozen": false
+  },
+  {
+    "__setters__": [
+      "$attributes",
+      "$persisted",
+      "primaryKeyValue",
+      "$originalAttributes",
+      "$relations",
+      "$sideLoaded",
+      "$parent",
+      "$frozen",
+      "$visible",
+      "$hidden"
+    ],
+    "$attributes": {
+      "id": 8,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Ganda Putri",
+      "tournament_id": 5,
+      "jenis": "GANDA"
+    },
+    "$persisted": true,
+    "$originalAttributes": {
+      "id": 8,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Ganda Putri",
+      "tournament_id": 5,
+      "jenis": "GANDA"
+    },
+    "$relations": {},
+    "$sideLoaded": {},
+    "$parent": null,
+    "$frozen": false
+  },
+  {
+    "__setters__": [
+      "$attributes",
+      "$persisted",
+      "primaryKeyValue",
+      "$originalAttributes",
+      "$relations",
+      "$sideLoaded",
+      "$parent",
+      "$frozen",
+      "$visible",
+      "$hidden"
+    ],
+    "$attributes": {
+      "id": 9,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Regu Putri",
+      "tournament_id": 5,
+      "jenis": "REGU"
+    },
+    "$persisted": true,
+    "$originalAttributes": {
+      "id": 9,
+      "created_at": null,
+      "updated_at": "2021-06-26 16:35:47",
+      "nama": "Regu Putri",
+      "tournament_id": 5,
+      "jenis": "REGU"
+    },
+    "$relations": {},
+    "$sideLoaded": {},
+    "$parent": null,
+    "$frozen": false
+  }
+]

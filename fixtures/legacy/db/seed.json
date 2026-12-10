@@ -1,0 +1,1616 @@
+{
+  "adonis_schema": [
+    {
+      "batch": 1,
+      "id": 12,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1503248427885_user"
+    },
+    {
+      "batch": 1,
+      "id": 13,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1615670775941_tournament_schema"
+    },
+    {
+      "batch": 1,
+      "id": 14,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1615670814714_kelas_schema"
+    },
+    {
+      "batch": 1,
+      "id": 15,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1615670824786_kategori_seni_schema"
+    },
+    {
+      "batch": 1,
+      "id": 16,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1615670834989_kontingen_schema"
+    },
+    {
+      "batch": 1,
+      "id": 17,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1615670843690_jabatan_schema"
+    },
+    {
+      "batch": 1,
+      "id": 18,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1615670896975_pesilat_schema"
+    },
+    {
+      "batch": 1,
+      "id": 19,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1615670900585_pesilat_seni_schema"
+    },
+    {
+      "batch": 1,
+      "id": 20,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1615670907127_official_schema"
+    },
+    {
+      "batch": 1,
+      "id": 21,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1615670949712_setting_schema"
+    },
+    {
+      "batch": 1,
+      "id": 22,
+      "migration_time": "2021-03-14 03:49:40",
+      "name": "1615672715293_anggota_seni_schema"
+    },
+    {
+      "batch": 2,
+      "id": 23,
+      "migration_time": "2021-03-15 07:38:02",
+      "name": "1615793726380_add_peserta_seni_schema"
+    },
+    {
+      "batch": 3,
+      "id": 24,
+      "migration_time": "2021-03-15 17:26:37",
+      "name": "1615817213762_undian_schema"
+    },
+    {
+      "batch": 3,
+      "id": 25,
+      "migration_time": "2021-03-15 17:26:37",
+      "name": "1615817232746_peserta_undian_schema"
+    },
+    {
+      "batch": 3,
+      "id": 26,
+      "migration_time": "2021-03-15 17:26:37",
+      "name": "1615829127948_add_setting_type_schema"
+    },
+    {
+      "batch": 4,
+      "id": 27,
+      "migration_time": "2021-03-16 13:24:08",
+      "name": "1615900985682_tournament_schema"
+    },
+    {
+      "batch": 5,
+      "id": 28,
+      "migration_time": "2021-03-19 18:38:23",
+      "name": "1616170012060_pertandingan_schema"
+    },
+    {
+      "batch": 5,
+      "id": 29,
+      "migration_time": "2021-03-19 18:38:23",
+      "name": "1616170025585_kualifikasi_schema"
+    },
+    {
+      "batch": 5,
+      "id": 30,
+      "migration_time": "2021-03-19 18:38:23",
+      "name": "1616170035611_eliminasi_schema"
+    },
+    {
+      "batch": 6,
+      "id": 31,
+      "migration_time": "2021-03-19 19:55:49",
+      "name": "1616183693084_pertandingan_schema"
+    },
+    {
+      "batch": 7,
+      "id": 32,
+      "migration_time": "2021-03-20 07:17:35",
+      "name": "1616224477478_tournament_schema"
+    },
+    {
+      "batch": 7,
+      "id": 33,
+      "migration_time": "2021-03-20 07:17:35",
+      "name": "1616224556903_add_gelanggang_schema"
+    },
+    {
+      "batch": 8,
+      "id": 35,
+      "migration_time": "2021-05-14 13:05:56",
+      "name": "1620995291202_pertandingan_seni_schema"
+    },
+    {
+      "batch": 9,
+      "id": 36,
+      "migration_time": "2021-05-14 13:09:20",
+      "name": "1620997650597_add_jadwal_seni_schema"
+    },
+    {
+      "batch": 10,
+      "id": 37,
+      "migration_time": "2021-06-25 14:48:42",
+      "name": "1624632403415_add_jenis_seni_schema"
+    },
+    {
+      "batch": 11,
+      "id": 38,
+      "migration_time": "2021-06-25 14:48:42",
+      "name": "1624810777842_kunci_undian_schema"
+    }
+  ],
+  "anggota_seni": [],
+  "eliminasi": [
+    {
+      "created_at": "2021-03-20 03:58:45",
+      "id": 5,
+      "pemenang_a_id": 12,
+      "pemenang_b_id": 13,
+      "pertandingan_id": 14,
+      "updated_at": "2021-03-20 03:58:45"
+    },
+    {
+      "created_at": "2021-03-20 03:58:45",
+      "id": 6,
+      "pemenang_a_id": 15,
+      "pemenang_b_id": 16,
+      "pertandingan_id": 19,
+      "updated_at": "2021-03-20 03:58:45"
+    },
+    {
+      "created_at": "2021-03-20 03:58:45",
+      "id": 7,
+      "pemenang_a_id": 17,
+      "pemenang_b_id": 18,
+      "pertandingan_id": 20,
+      "updated_at": "2021-03-20 03:58:45"
+    },
+    {
+      "created_at": "2021-03-20 03:58:45",
+      "id": 8,
+      "pemenang_a_id": 19,
+      "pemenang_b_id": 20,
+      "pertandingan_id": 21,
+      "updated_at": "2021-03-20 03:58:45"
+    }
+  ],
+  "jabatan": [
+    {
+      "created_at": "2021-03-15 21:26:05",
+      "id": 1,
+      "nama": "Manager",
+      "tournament_id": 3,
+      "updated_at": "2021-03-15 21:26:05"
+    },
+    {
+      "created_at": null,
+      "id": 2,
+      "nama": "Manajer",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 3,
+      "nama": "Pelatih",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": "2021-03-27 14:48:35",
+      "id": 4,
+      "nama": "Manager",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:48:35"
+    },
+    {
+      "created_at": "2021-03-27 14:48:42",
+      "id": 5,
+      "nama": "Official",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:48:42"
+    }
+  ],
+  "kategori_seni": [
+    {
+      "created_at": "2021-03-15 21:26:01",
+      "id": 3,
+      "jenis": "GANDA",
+      "nama": "Ganda Putrak",
+      "tournament_id": 3,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": null,
+      "id": 4,
+      "jenis": "TUNGGAL",
+      "nama": "Tunggal Putra",
+      "tournament_id": 5,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": null,
+      "id": 5,
+      "jenis": "GANDA",
+      "nama": "Ganda Putra",
+      "tournament_id": 5,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": null,
+      "id": 6,
+      "jenis": "REGU",
+      "nama": "Regu Putra",
+      "tournament_id": 5,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": null,
+      "id": 7,
+      "jenis": "TUNGGAL",
+      "nama": "Tunggal Putri",
+      "tournament_id": 5,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": null,
+      "id": 8,
+      "jenis": "GANDA",
+      "nama": "Ganda Putri",
+      "tournament_id": 5,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": null,
+      "id": 9,
+      "jenis": "REGU",
+      "nama": "Regu Putri",
+      "tournament_id": 5,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": "2021-03-27 14:47:46",
+      "id": 10,
+      "jenis": "TUNGGAL",
+      "nama": "Tunggal Putra",
+      "tournament_id": 10,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": "2021-03-27 14:47:53",
+      "id": 11,
+      "jenis": "GANDA",
+      "nama": "Ganda Putra",
+      "tournament_id": 10,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": "2021-03-27 14:48:00",
+      "id": 12,
+      "jenis": "REGU",
+      "nama": "Regu Putra",
+      "tournament_id": 10,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": "2021-03-27 14:48:08",
+      "id": 13,
+      "jenis": "TUNGGAL",
+      "nama": "Tunggal Putri",
+      "tournament_id": 10,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": "2021-03-27 14:48:21",
+      "id": 14,
+      "jenis": "GANDA",
+      "nama": "Ganda Putri",
+      "tournament_id": 10,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": "2021-03-27 14:48:29",
+      "id": 15,
+      "jenis": "REGU",
+      "nama": "Regu Putri",
+      "tournament_id": 10,
+      "updated_at": "2021-06-26 16:35:47"
+    },
+    {
+      "created_at": "2021-06-26 16:19:22",
+      "id": 16,
+      "jenis": "TUNGGAL",
+      "nama": "Tunggal Putri",
+      "tournament_id": null,
+      "updated_at": "2021-06-26 16:35:47"
+    }
+  ],
+  "kelas": [
+    {
+      "created_at": "2021-03-14 17:37:56",
+      "id": 1,
+      "nama": "lls",
+      "tournament_id": null,
+      "updated_at": "2021-03-14 17:44:01"
+    },
+    {
+      "created_at": "2021-03-15 14:31:43",
+      "id": 3,
+      "nama": "A Putra 1",
+      "tournament_id": 5,
+      "updated_at": "2021-06-16 17:55:07"
+    },
+    {
+      "created_at": null,
+      "id": 5,
+      "nama": "B Putra",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 6,
+      "nama": "C Putra",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 7,
+      "nama": "D Putra",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 8,
+      "nama": "E Putra",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 9,
+      "nama": "F Putra",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 10,
+      "nama": "G Putra",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 11,
+      "nama": "H Putra",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 12,
+      "nama": "I Putra",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 13,
+      "nama": "J Putra",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 14,
+      "nama": "K Putra",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 15,
+      "nama": "A Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 16,
+      "nama": "B Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 17,
+      "nama": "C Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 18,
+      "nama": "D Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 19,
+      "nama": "E Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 20,
+      "nama": "F Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 21,
+      "nama": "G Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 22,
+      "nama": "H Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 23,
+      "nama": "I Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 24,
+      "nama": "J Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 25,
+      "nama": "K Putri",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": "2021-03-27 14:46:48",
+      "id": 26,
+      "nama": "A Putra",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:46:48"
+    },
+    {
+      "created_at": "2021-03-27 14:46:55",
+      "id": 27,
+      "nama": "B Putra",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:46:55"
+    },
+    {
+      "created_at": "2021-03-27 14:47:00",
+      "id": 28,
+      "nama": "C Putra",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:47:00"
+    },
+    {
+      "created_at": "2021-03-27 14:47:05",
+      "id": 29,
+      "nama": "D Putra",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:47:05"
+    },
+    {
+      "created_at": "2021-03-27 14:47:10",
+      "id": 30,
+      "nama": "A Putri",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:47:10"
+    },
+    {
+      "created_at": "2021-03-27 14:47:15",
+      "id": 31,
+      "nama": "B Putri",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:47:15"
+    },
+    {
+      "created_at": "2021-03-27 14:47:21",
+      "id": 32,
+      "nama": "C Putri",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:47:21"
+    },
+    {
+      "created_at": "2021-03-27 14:47:27",
+      "id": 33,
+      "nama": "E Putri",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:47:38"
+    }
+  ],
+  "kontingen": [
+    {
+      "created_at": "2021-03-15 08:08:50",
+      "id": 5,
+      "nama": "Sulawesi Selatan",
+      "tournament_id": 3,
+      "updated_at": "2021-03-15 14:31:52"
+    },
+    {
+      "created_at": "2021-03-15 21:26:10",
+      "id": 6,
+      "nama": "Maros",
+      "tournament_id": 3,
+      "updated_at": "2021-03-15 21:26:15"
+    },
+    {
+      "created_at": null,
+      "id": 7,
+      "nama": "Aceh",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 8,
+      "nama": "Bali",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 9,
+      "nama": "Banten",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 10,
+      "nama": "Bengkulu",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 11,
+      "nama": "DKI Yogyakarta",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 12,
+      "nama": "DKI Jakarta",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 13,
+      "nama": "Gorontalo",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 14,
+      "nama": "Jambi",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 15,
+      "nama": "Jawa Barat",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 16,
+      "nama": "Jawa Tengah",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 17,
+      "nama": "Jawa Timur",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 18,
+      "nama": "Kalimantan Barat",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 19,
+      "nama": "Kalimantan Selatan",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 20,
+      "nama": "Kalimantan Tengah",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 21,
+      "nama": "Kalimantan Timur",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 22,
+      "nama": "Kalimantan Utara",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 23,
+      "nama": "Kepulauan Bangka Belitung",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 24,
+      "nama": "Kepulauan Riau",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 25,
+      "nama": "Lampung",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 26,
+      "nama": "Maluku",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 27,
+      "nama": "Maluku Utara",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 28,
+      "nama": "Nusa Tenggara Barat",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 29,
+      "nama": "Nusa Tenggara Timur",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 30,
+      "nama": "Papua",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 31,
+      "nama": "Papua Barat",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 32,
+      "nama": "Riau",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 33,
+      "nama": "Sulawesi Barat",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 34,
+      "nama": "Sulawesi Selatan",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 35,
+      "nama": "Sulawesi Tengah",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 36,
+      "nama": "Sulawesi Tenggara",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 37,
+      "nama": "Sulawesi Utara",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 38,
+      "nama": "Sumatera Barat",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 39,
+      "nama": "Sumatera Selatan",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 40,
+      "nama": "Sumatera Utara",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": "2021-03-27 14:46:15",
+      "id": 41,
+      "nama": "Sulawesi Selatan",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:46:15"
+    },
+    {
+      "created_at": "2021-03-27 14:46:22",
+      "id": 42,
+      "nama": "Sulawesi Utara",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:46:22"
+    },
+    {
+      "created_at": "2021-03-27 14:46:29",
+      "id": 43,
+      "nama": "DKI Jakarta",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:46:29"
+    },
+    {
+      "created_at": "2021-03-27 14:46:35",
+      "id": 44,
+      "nama": "Jawa Barat",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:46:35"
+    },
+    {
+      "created_at": "2021-03-27 14:46:41",
+      "id": 45,
+      "nama": "Jawa Timur",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:46:41"
+    }
+  ],
+  "kualifikasi": [
+    {
+      "biru_id": 8,
+      "created_at": "2021-03-20 03:58:45",
+      "id": 7,
+      "merah_id": 5,
+      "pertandingan_id": 12,
+      "updated_at": "2021-03-20 03:58:45"
+    },
+    {
+      "biru_id": 7,
+      "created_at": "2021-03-20 03:58:45",
+      "id": 8,
+      "merah_id": 6,
+      "pertandingan_id": 13,
+      "updated_at": "2021-03-20 03:58:45"
+    },
+    {
+      "biru_id": null,
+      "created_at": "2021-03-20 03:58:45",
+      "id": 9,
+      "merah_id": 11,
+      "pertandingan_id": 15,
+      "updated_at": "2021-03-20 03:58:45"
+    },
+    {
+      "biru_id": 10,
+      "created_at": "2021-03-20 03:58:45",
+      "id": 10,
+      "merah_id": 12,
+      "pertandingan_id": 16,
+      "updated_at": "2021-03-20 03:58:45"
+    },
+    {
+      "biru_id": null,
+      "created_at": "2021-03-20 03:58:45",
+      "id": 11,
+      "merah_id": null,
+      "pertandingan_id": 17,
+      "updated_at": "2021-03-20 03:58:45"
+    },
+    {
+      "biru_id": 9,
+      "created_at": "2021-03-20 03:58:45",
+      "id": 12,
+      "merah_id": 13,
+      "pertandingan_id": 18,
+      "updated_at": "2021-03-20 03:58:45"
+    }
+  ],
+  "officials": [
+    {
+      "created_at": "2021-03-15 21:28:24",
+      "id": 1,
+      "jabatan_id": 1,
+      "kontingen_id": 6,
+      "nama": "Andi Manunggal",
+      "tournament_id": 3,
+      "updated_at": "2021-03-15 21:46:54"
+    },
+    {
+      "created_at": null,
+      "id": 3,
+      "jabatan_id": 2,
+      "kontingen_id": 5,
+      "nama": "Rizki Villaransi",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 4,
+      "jabatan_id": 3,
+      "kontingen_id": 12,
+      "nama": "Yoedhistiera Herdianti",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 5,
+      "jabatan_id": 2,
+      "kontingen_id": 5,
+      "nama": "Syarief Lomo",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 6,
+      "jabatan_id": 3,
+      "kontingen_id": 12,
+      "nama": "Ismail Riechal Vanesha",
+      "tournament_id": 5,
+      "updated_at": null
+    }
+  ],
+  "pertandingan": [
+    {
+      "alasan_kemenangan": null,
+      "created_at": "2021-03-20 03:58:19",
+      "data_pertandingan": null,
+      "id": 11,
+      "jenis": null,
+      "kelas_id": 3,
+      "nomor_gelanggang": null,
+      "nomor_partai": null,
+      "pemenang": null,
+      "ronde": 1,
+      "skor_biru": null,
+      "skor_merah": null,
+      "status": "BELUM_DIMULAI",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-05-28 21:21:47"
+    },
+    {
+      "alasan_kemenangan": "Menang Teknk",
+      "created_at": "2021-03-20 03:58:45",
+      "data_pertandingan": "{\"id\":12,\"ronde\":3,\"merah\":{\"id\":5,\"created_at\":null,\"updated_at\":null,\"nama\":\"Okky Muharia\",\"kontingen_id\":5,\"kelas_id\":3,\"tournament_id\":5,\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":5,\"created_at\":\"2021-03-15 08:08:50\",\"updated_at\":\"2021-03-15 14:31:52\",\"nama\":\"Sulawesi Selatan\",\"tournament_id\":3}},\"biru\":{\"id\":8,\"created_at\":null,\"updated_at\":null,\"nama\":\"Fikri Syahrul Atiyasari\",\"kontingen_id\":15,\"kelas_id\":3,\"tournament_id\":5,\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":15,\"created_at\":null,\"updated_at\":null,\"nama\":\"Jawa Barat\",\"tournament_id\":5}},\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"pemenang\":\"-\",\"dewanJuri\":{\"1\":{\"nama\":\"\",\"nomorJuri\":1,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":\"1+1\"},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":\"1+1\"},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":\"1+2\"},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":\"1+2\"},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1}]},\"2\":{\"nama\":\"\",\"nomorJuri\":2,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"-\",\"nilai\":-1,\"nilaiString\":-1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"-\",\"nilai\":-1,\"nilaiString\":-1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"-\",\"nilai\":-1,\"nilaiString\":-1},{\"sudut\":\"merah\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":4,\"nilaiString\":\"1+3\"},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":4,\"nilaiString\":\"1+3\"},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":\"1+2\"}]},\"3\":{\"nama\":\"\",\"nomorJuri\":3,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1}]},\"4\":{\"nama\":\"\",\"nomorJuri\":4,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3}]},\"5\":{\"nama\":\"\",\"nomorJuri\":5,\"penilaian\":[]}},\"nomor_partai\":\"1\"}",
+      "id": 12,
+      "jenis": "KUALIFIKASI",
+      "kelas_id": 3,
+      "nomor_gelanggang": null,
+      "nomor_partai": "1",
+      "pemenang": "MERAH",
+      "ronde": 1,
+      "skor_biru": null,
+      "skor_merah": null,
+      "status": "SELESAI",
+      "tanggal_pertandingan": "2021-03-27 23:32:36",
+      "tournament_id": 5,
+      "updated_at": "2021-05-28 21:21:47"
+    },
+    {
+      "alasan_kemenangan": null,
+      "created_at": "2021-03-20 03:58:45",
+      "data_pertandingan": "{\"id\":13,\"ronde\":1,\"merah\":{\"id\":6,\"created_at\":null,\"updated_at\":null,\"nama\":\"Akbar Riahdita\",\"kontingen_id\":12,\"kelas_id\":3,\"tournament_id\":5,\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":12,\"created_at\":null,\"updated_at\":null,\"nama\":\"DKI Jakarta\",\"tournament_id\":5}},\"biru\":{\"id\":7,\"created_at\":null,\"updated_at\":null,\"nama\":\"Sutrisno Zakia\",\"kontingen_id\":7,\"kelas_id\":3,\"tournament_id\":5,\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":7,\"created_at\":null,\"updated_at\":null,\"nama\":\"Aceh\",\"tournament_id\":5}},\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"pemenang\":\"-\",\"dewanJuri\":{\"1\":{\"nama\":\"\",\"nomorJuri\":1,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3}]},\"2\":{\"nama\":\"\",\"nomorJuri\":2,\"penilaian\":[]},\"3\":{\"nama\":\"\",\"nomorJuri\":3,\"penilaian\":[]},\"4\":{\"nama\":\"\",\"nomorJuri\":4,\"penilaian\":[]},\"5\":{\"nama\":\"\",\"nomorJuri\":5,\"penilaian\":[]}},\"nomor_partai\":\"2\"}",
+      "id": 13,
+      "jenis": "KUALIFIKASI",
+      "kelas_id": 3,
+      "nomor_gelanggang": 1,
+      "nomor_partai": "2",
+      "pemenang": "MERAH",
+      "ronde": 1,
+      "skor_biru": null,
+      "skor_merah": null,
+      "status": "BELUM_DIMULAI",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-06-16 17:31:30"
+    },
+    {
+      "alasan_kemenangan": "Menang Angka",
+      "created_at": "2021-03-20 03:58:45",
+      "data_pertandingan": "{\"id\":14,\"ronde\":3,\"merah\":{\"id\":5,\"created_at\":null,\"updated_at\":null,\"nama\":\"Okky Muharia\",\"kontingen_id\":5,\"kelas_id\":3,\"tournament_id\":5,\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":5,\"created_at\":\"2021-03-15 08:08:50\",\"updated_at\":\"2021-03-15 14:31:52\",\"nama\":\"Sulawesi Selatan\",\"tournament_id\":3}},\"biru\":{\"id\":6,\"created_at\":null,\"updated_at\":null,\"nama\":\"Akbar Riahdita\",\"kontingen_id\":12,\"kelas_id\":3,\"tournament_id\":5,\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":12,\"created_at\":null,\"updated_at\":null,\"nama\":\"DKI Jakarta\",\"tournament_id\":5}},\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"pemenang\":\"-\",\"dewanJuri\":{\"1\":{\"nama\":\"\",\"nomorJuri\":1,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":4,\"nilaiString\":\"1+3\"},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":4,\"nilaiString\":\"1+3\"},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2}]},\"2\":{\"nama\":\"\",\"nomorJuri\":2,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"-\",\"nilai\":-1,\"nilaiString\":-1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"-\",\"nilai\":-2,\"nilaiString\":-2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"-\",\"nilai\":-2,\"nilaiString\":-2},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"-\",\"nilai\":-5,\"nilaiString\":-5},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"-\",\"nilai\":-5,\"nilaiString\":-5},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1}]},\"3\":{\"nama\":\"\",\"nomorJuri\":3,\"penilaian\":[]},\"4\":{\"nama\":\"\",\"nomorJuri\":4,\"penilaian\":[]},\"5\":{\"nama\":\"\",\"nomorJuri\":5,\"penilaian\":[]}},\"nomor_partai\":\"10\",\"updated_at\":\"2021-06-13 00:27:36\"}",
+      "id": 14,
+      "jenis": "ELIMINASI",
+      "kelas_id": 3,
+      "nomor_gelanggang": 1,
+      "nomor_partai": "10",
+      "pemenang": "MERAH",
+      "ronde": 2,
+      "skor_biru": 0,
+      "skor_merah": 0,
+      "status": "BELUM_DIMULAI",
+      "tanggal_pertandingan": "2021-06-13 01:36:24",
+      "tournament_id": 5,
+      "updated_at": "2021-06-16 17:31:17"
+    },
+    {
+      "alasan_kemenangan": null,
+      "created_at": "2021-03-20 03:58:45",
+      "data_pertandingan": null,
+      "id": 15,
+      "jenis": "KUALIFIKASI",
+      "kelas_id": 5,
+      "nomor_gelanggang": null,
+      "nomor_partai": null,
+      "pemenang": "MERAH",
+      "ronde": 1,
+      "skor_biru": null,
+      "skor_merah": null,
+      "status": "BELUM_DIMULAI",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-05-28 21:21:47"
+    },
+    {
+      "alasan_kemenangan": null,
+      "created_at": "2021-03-20 03:58:45",
+      "data_pertandingan": "{\"id\":16,\"ronde\":1,\"merah\":{\"id\":12,\"created_at\":null,\"updated_at\":null,\"nama\":\"Ferhat Gibran\",\"kontingen_id\":15,\"kelas_id\":5,\"tournament_id\":5,\"kelas\":{\"id\":5,\"created_at\":null,\"updated_at\":null,\"nama\":\"B Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":15,\"created_at\":null,\"updated_at\":null,\"nama\":\"Jawa Barat\",\"tournament_id\":5}},\"biru\":{\"id\":10,\"created_at\":null,\"updated_at\":null,\"nama\":\"Azrul Jaya\",\"kontingen_id\":12,\"kelas_id\":5,\"tournament_id\":5,\"kelas\":{\"id\":5,\"created_at\":null,\"updated_at\":null,\"nama\":\"B Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":12,\"created_at\":null,\"updated_at\":null,\"nama\":\"DKI Jakarta\",\"tournament_id\":5}},\"kelas\":{\"id\":5,\"created_at\":null,\"updated_at\":null,\"nama\":\"B Putra\",\"tournament_id\":5},\"pemenang\":\"-\",\"dewanJuri\":{\"1\":{\"nama\":\"\",\"nomorJuri\":1,\"penilaian\":[]},\"2\":{\"nama\":\"\",\"nomorJuri\":2,\"penilaian\":[]},\"3\":{\"nama\":\"\",\"nomorJuri\":3,\"penilaian\":[]},\"4\":{\"nama\":\"\",\"nomorJuri\":4,\"penilaian\":[]},\"5\":{\"nama\":\"\",\"nomorJuri\":5,\"penilaian\":[]}},\"nomor_partai\":\"3\"}",
+      "id": 16,
+      "jenis": "KUALIFIKASI",
+      "kelas_id": 5,
+      "nomor_gelanggang": null,
+      "nomor_partai": "3",
+      "pemenang": "MERAH",
+      "ronde": 1,
+      "skor_biru": null,
+      "skor_merah": null,
+      "status": "BERJALAN",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-05-28 21:21:47"
+    },
+    {
+      "alasan_kemenangan": null,
+      "created_at": "2021-03-20 03:58:45",
+      "data_pertandingan": null,
+      "id": 17,
+      "jenis": "KUALIFIKASI",
+      "kelas_id": 5,
+      "nomor_gelanggang": null,
+      "nomor_partai": null,
+      "pemenang": "MERAH",
+      "ronde": 1,
+      "skor_biru": null,
+      "skor_merah": null,
+      "status": "BELUM_DIMULAI",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-05-28 21:21:47"
+    },
+    {
+      "alasan_kemenangan": "Menang Mutlak",
+      "created_at": "2021-03-20 03:58:45",
+      "data_pertandingan": "{\"id\":18,\"ronde\":3,\"merah\":{\"id\":5,\"created_at\":null,\"updated_at\":null,\"nama\":\"Okky Muharia\",\"kontingen_id\":5,\"kelas_id\":3,\"tournament_id\":5,\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":5,\"created_at\":\"2021-03-15 08:08:50\",\"updated_at\":\"2021-03-15 14:31:52\",\"nama\":\"Sulawesi Selatan\",\"tournament_id\":3}},\"biru\":{\"id\":8,\"created_at\":null,\"updated_at\":null,\"nama\":\"Fikri Syahrul Atiyasari\",\"kontingen_id\":15,\"kelas_id\":3,\"tournament_id\":5,\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":15,\"created_at\":null,\"updated_at\":null,\"nama\":\"Jawa Barat\",\"tournament_id\":5}},\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"pemenang\":\"-\",\"dewanJuri\":{\"1\":{\"nama\":\"\",\"nomorJuri\":1,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":\"1+1\"},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":\"1+1\"},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":\"1+2\"},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":\"1+2\"},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1}]},\"2\":{\"nama\":\"\",\"nomorJuri\":2,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"-\",\"nilai\":-1,\"nilaiString\":-1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"-\",\"nilai\":-1,\"nilaiString\":-1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"-\",\"nilai\":-1,\"nilaiString\":-1},{\"sudut\":\"merah\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":4,\"nilaiString\":\"1+3\"},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":4,\"nilaiString\":\"1+3\"},{\"sudut\":\"biru\",\"ronde\":2,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":\"1+2\"}]},\"3\":{\"nama\":\"\",\"nomorJuri\":3,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"merah\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1},{\"sudut\":\"biru\",\"ronde\":3,\"indikator\":\"+\",\"nilai\":1,\"nilaiString\":1}]},\"4\":{\"nama\":\"\",\"nomorJuri\":4,\"penilaian\":[{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"merah\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":2,\"nilaiString\":2},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3},{\"sudut\":\"biru\",\"ronde\":1,\"indikator\":\"+\",\"nilai\":3,\"nilaiString\":3}]},\"5\":{\"nama\":\"\",\"nomorJuri\":5,\"penilaian\":[]}},\"nomor_partai\":\"1\"}",
+      "id": 18,
+      "jenis": "KUALIFIKASI",
+      "kelas_id": 5,
+      "nomor_gelanggang": 1,
+      "nomor_partai": "4",
+      "pemenang": "MERAH",
+      "ronde": 1,
+      "skor_biru": 0,
+      "skor_merah": 0,
+      "status": "BERJALAN",
+      "tanggal_pertandingan": "2021-06-08 00:54:30",
+      "tournament_id": 5,
+      "updated_at": "2021-06-16 17:31:17"
+    },
+    {
+      "alasan_kemenangan": null,
+      "created_at": "2021-03-20 03:58:45",
+      "data_pertandingan": null,
+      "id": 19,
+      "jenis": "ELIMINASI",
+      "kelas_id": 5,
+      "nomor_gelanggang": null,
+      "nomor_partai": null,
+      "pemenang": "BIRU",
+      "ronde": 2,
+      "skor_biru": null,
+      "skor_merah": null,
+      "status": "BELUM_DIMULAI",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-05-28 21:21:47"
+    },
+    {
+      "alasan_kemenangan": null,
+      "created_at": "2021-03-20 03:58:45",
+      "data_pertandingan": null,
+      "id": 20,
+      "jenis": "ELIMINASI",
+      "kelas_id": 5,
+      "nomor_gelanggang": null,
+      "nomor_partai": null,
+      "pemenang": "BIRU",
+      "ronde": 2,
+      "skor_biru": null,
+      "skor_merah": null,
+      "status": "SELESAI",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-06-13 03:37:36"
+    },
+    {
+      "alasan_kemenangan": null,
+      "created_at": "2021-03-20 03:58:45",
+      "data_pertandingan": null,
+      "id": 21,
+      "jenis": "ELIMINASI",
+      "kelas_id": 5,
+      "nomor_gelanggang": null,
+      "nomor_partai": null,
+      "pemenang": null,
+      "ronde": 3,
+      "skor_biru": null,
+      "skor_merah": null,
+      "status": "BELUM_DIMULAI",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-05-28 21:21:47"
+    }
+  ],
+  "pertandingan_seni": [
+    {
+      "created_at": "2021-05-21 12:52:09",
+      "data_pertandingan": null,
+      "diskualifikasi": 0,
+      "id": 4,
+      "kategori_id": 4,
+      "nomor_penampil": "1",
+      "nomor_pool": 2,
+      "peserta_undian_id": 10,
+      "pesilat_seni_id": 2,
+      "skor_akhir": null,
+      "status": "BELUM_DIMULAI",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-06-04 04:11:39"
+    },
+    {
+      "created_at": "2021-05-21 12:52:09",
+      "data_pertandingan": "{}",
+      "diskualifikasi": 0,
+      "id": 5,
+      "kategori_id": 7,
+      "nomor_penampil": "1",
+      "nomor_pool": 1,
+      "peserta_undian_id": 11,
+      "pesilat_seni_id": 5,
+      "skor_akhir": null,
+      "status": "BERJALAN",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-06-22 06:21:04"
+    },
+    {
+      "created_at": "2021-05-21 12:52:09",
+      "data_pertandingan": "{}",
+      "diskualifikasi": 0,
+      "id": 6,
+      "kategori_id": 5,
+      "nomor_penampil": "1",
+      "nomor_pool": 1,
+      "peserta_undian_id": 12,
+      "pesilat_seni_id": 3,
+      "skor_akhir": null,
+      "status": "BELUM_DIMULAI",
+      "tanggal_pertandingan": null,
+      "tournament_id": 5,
+      "updated_at": "2021-06-22 06:21:04"
+    }
+  ],
+  "peserta_undian": [
+    {
+      "created_at": "2021-03-17 13:04:30",
+      "id": 1,
+      "nomor_undian": 3,
+      "pesilat_id": 7,
+      "pesilat_seni_id": null,
+      "undian_id": 1,
+      "updated_at": "2021-06-16 17:30:31"
+    },
+    {
+      "created_at": "2021-03-17 13:04:30",
+      "id": 2,
+      "nomor_undian": 4,
+      "pesilat_id": 6,
+      "pesilat_seni_id": null,
+      "undian_id": 1,
+      "updated_at": "2021-06-16 17:30:31"
+    },
+    {
+      "created_at": "2021-03-17 13:04:30",
+      "id": 3,
+      "nomor_undian": 2,
+      "pesilat_id": 5,
+      "pesilat_seni_id": null,
+      "undian_id": 1,
+      "updated_at": "2021-06-16 17:30:31"
+    },
+    {
+      "created_at": "2021-03-17 13:04:30",
+      "id": 4,
+      "nomor_undian": 1,
+      "pesilat_id": 8,
+      "pesilat_seni_id": null,
+      "undian_id": 1,
+      "updated_at": "2021-06-16 17:30:31"
+    },
+    {
+      "created_at": "2021-03-17 13:08:57",
+      "id": 5,
+      "nomor_undian": 3,
+      "pesilat_id": 11,
+      "pesilat_seni_id": null,
+      "undian_id": 2,
+      "updated_at": "2021-06-16 17:56:34"
+    },
+    {
+      "created_at": "2021-03-17 13:08:57",
+      "id": 6,
+      "nomor_undian": 4,
+      "pesilat_id": 12,
+      "pesilat_seni_id": null,
+      "undian_id": 2,
+      "updated_at": "2021-06-16 17:56:34"
+    },
+    {
+      "created_at": "2021-03-17 13:08:57",
+      "id": 7,
+      "nomor_undian": 5,
+      "pesilat_id": 13,
+      "pesilat_seni_id": null,
+      "undian_id": 2,
+      "updated_at": "2021-06-13 02:37:19"
+    },
+    {
+      "created_at": "2021-03-17 13:08:57",
+      "id": 8,
+      "nomor_undian": 2,
+      "pesilat_id": 9,
+      "pesilat_seni_id": null,
+      "undian_id": 2,
+      "updated_at": "2021-06-16 17:56:34"
+    },
+    {
+      "created_at": "2021-03-17 13:08:57",
+      "id": 9,
+      "nomor_undian": 1,
+      "pesilat_id": 10,
+      "pesilat_seni_id": null,
+      "undian_id": 2,
+      "updated_at": "2021-06-13 02:37:19"
+    },
+    {
+      "created_at": "2021-03-17 13:18:48",
+      "id": 10,
+      "nomor_undian": 1,
+      "pesilat_id": null,
+      "pesilat_seni_id": 2,
+      "undian_id": 3,
+      "updated_at": "2021-03-17 13:18:48"
+    },
+    {
+      "created_at": "2021-03-17 13:18:54",
+      "id": 11,
+      "nomor_undian": 1,
+      "pesilat_id": null,
+      "pesilat_seni_id": 5,
+      "undian_id": 4,
+      "updated_at": "2021-03-17 13:18:54"
+    },
+    {
+      "created_at": "2021-03-17 19:51:52",
+      "id": 12,
+      "nomor_undian": 1,
+      "pesilat_id": null,
+      "pesilat_seni_id": 3,
+      "undian_id": 5,
+      "updated_at": "2021-03-17 19:51:52"
+    }
+  ],
+  "pesilat": [
+    {
+      "created_at": "2021-03-15 14:41:00",
+      "id": 2,
+      "kelas_id": 3,
+      "kontingen_id": 5,
+      "nama": "Andi Manunggal",
+      "tournament_id": null,
+      "updated_at": "2021-03-15 14:41:00"
+    },
+    {
+      "created_at": "2021-03-15 14:42:22",
+      "id": 3,
+      "kelas_id": 3,
+      "kontingen_id": 6,
+      "nama": "Andi Manunggal 3",
+      "tournament_id": 3,
+      "updated_at": "2021-03-15 21:35:39"
+    },
+    {
+      "created_at": null,
+      "id": 5,
+      "kelas_id": 3,
+      "kontingen_id": 5,
+      "nama": "Okky Muharia",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 6,
+      "kelas_id": 3,
+      "kontingen_id": 12,
+      "nama": "Akbar Riahdita",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 7,
+      "kelas_id": 3,
+      "kontingen_id": 7,
+      "nama": "Sutrisno Zakia",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 8,
+      "kelas_id": 3,
+      "kontingen_id": 15,
+      "nama": "Fikri Syahrul Atiyasari",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 9,
+      "kelas_id": 5,
+      "kontingen_id": 5,
+      "nama": "Surya Widian",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 10,
+      "kelas_id": 5,
+      "kontingen_id": 12,
+      "nama": "Azrul Jaya",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 11,
+      "kelas_id": 5,
+      "kontingen_id": 7,
+      "nama": "Deka Junaidi",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 12,
+      "kelas_id": 5,
+      "kontingen_id": 15,
+      "nama": "Ferhat Gibran",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 13,
+      "kelas_id": 5,
+      "kontingen_id": 16,
+      "nama": "Abdullah Hosea",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": "2021-03-27 14:49:09",
+      "id": 14,
+      "kelas_id": 27,
+      "kontingen_id": 41,
+      "nama": "Andi Alfiansyah",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:49:18"
+    },
+    {
+      "created_at": "2021-03-27 14:49:30",
+      "id": 15,
+      "kelas_id": 30,
+      "kontingen_id": 43,
+      "nama": "Nurjannah",
+      "tournament_id": 10,
+      "updated_at": "2021-03-27 14:49:30"
+    },
+    {
+      "created_at": "2021-06-16 17:55:31",
+      "id": 17,
+      "kelas_id": 3,
+      "kontingen_id": 7,
+      "nama": "Andi",
+      "tournament_id": 5,
+      "updated_at": "2021-06-16 17:55:31"
+    }
+  ],
+  "pesilat_seni": [
+    {
+      "created_at": null,
+      "id": 2,
+      "kategori_seni_id": 4,
+      "kontingen_id": 5,
+      "nama": "Hafizh Anjani",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 3,
+      "kategori_seni_id": 5,
+      "kontingen_id": 12,
+      "nama": "Farizi Hamada",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 4,
+      "kategori_seni_id": 6,
+      "kontingen_id": 7,
+      "nama": "Yusuf Wildani",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 5,
+      "kategori_seni_id": 7,
+      "kontingen_id": 5,
+      "nama": "Dikposa Rahmawati",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 6,
+      "kategori_seni_id": 8,
+      "kontingen_id": 12,
+      "nama": "Radja Agustiana",
+      "tournament_id": 5,
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 7,
+      "kategori_seni_id": 9,
+      "kontingen_id": 7,
+      "nama": "Aldi Kahfi",
+      "tournament_id": 5,
+      "updated_at": null
+    }
+  ],
+  "settings": [
+    {
+      "created_at": null,
+      "id": 1,
+      "setting_type": "TEMPLATE_BAGAN",
+      "setting_value": "{\"brackets\":{\"2\":{\"jumlah\":2,\"data\":{\"teams\":[[\"Undian:1\",\"Undian:2\"]],\"results\":[]}},\"3\":{\"jumlah\":3,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"]],\"results\":[]}},\"4\":{\"jumlah\":4,\"data\":{\"teams\":[[\"Undian:1\",\"Undian:2\"],[\"Undian:3\",\"Undian:4\"]],\"results\":[]}},\"5\":{\"jumlah\":5,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[null,null],[\"Undian:4\",\"Undian:5\"]],\"results\":[]}},\"6\":{\"jumlah\":6,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[\"Undian:4\",\"Undian:5\"],[\"Undian:6\",null]],\"results\":[]}},\"7\":{\"jumlah\":7,\"data\":{\"teams\":[[\"Undian:1\",\"Undian:2\"],[\"Undian:3\",\"Undian:4\"],[\"Undian:5\",\"Undian:6\"],[\"Undian:7\",null]],\"results\":[]}},\"8\":{\"jumlah\":8,\"data\":{\"teams\":[[\"Undian:1\",\"Undian:2\"],[\"Undian:3\",\"Undian:4\"],[\"Undian:5\",\"Undian:6\"],[\"Undian:7\",\"Undian:8\"]],\"results\":[]}},\"9\":{\"jumlah\":9,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[null,null],[\"Undian:4\",\"Undian:5\"],[\"Undian:6\",\"Undian:7\"],[null,null],[\"Undian:8\",\"Undian:9\"],[null,null]],\"results\":[]}},\"10\":{\"jumlah\":10,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[\"Undian:4\",\"Undian:5\"],[null,null],[\"Undian:6\",\"Undian:7\"],[null,null],[\"Undian:8\",\"Undian:9\"],[\"Undian:10\",null]],\"results\":[]}},\"11\":{\"jumlah\":11,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[\"Undian:4\",\"Undian:5\"],[\"Undian:6\",null],[\"Undian:7\",null],[\"Undian:8\",null],[\"Undian:9\",\"Undian:10\"],[\"Undian:11\",null]],\"results\":[]}},\"12\":{\"jumlah\":12,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[\"Undian:4\",\"Undian:5\"],[\"Undian:6\",null],[\"Undian:7\",null],[\"Undian:8\",\"Undian:9\"],[\"Undian:10\",\"Undian:11\"],[\"Undian:12\",null]],\"results\":[]}},\"13\":{\"jumlah\":13,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[\"Undian:4\",\"Undian:5\"],[\"Undian:6\",\"Undian:7\"],[\"Undian:8\",null],[\"Undian:9\",\"Undian:10\"],[\"Undian:11\",\"Undian:12\"],[\"Undian:13\",null]],\"results\":[]}},\"14\":{\"jumlah\":14,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[\"Undian:4\",\"Undian:5\"],[\"Undian:6\",\"Undian:7\"],[\"Undian:8\",\"Undian:9\"],[\"Undian:10\",\"Undian:11\"],[\"Undian:12\",\"Undian:13\"],[\"Undian:14\",null]],\"results\":[]}},\"15\":{\"jumlah\":15,\"data\":{\"teams\":[[\"Undian:1\",\"Undian:2\"],[\"Undian:3\",\"Undian:4\"],[\"Undian:5\",\"Undian:6\"],[\"Undian:7\",\"Undian:8\"],[\"Undian:9\",null],[\"Undian:10\",\"Undian:11\"],[\"Undian:12\",\"Undian:13\"],[\"Undian:14\",\"Undian:15\"]],\"results\":[]}},\"16\":{\"jumlah\":16,\"data\":{\"teams\":[[\"Undian:1\",\"Undian:2\"],[\"Undian:3\",\"Undian:4\"],[\"Undian:5\",\"Undian:6\"],[\"Undian:7\",\"Undian:8\"],[\"Undian:9\",\"Undian:10\"],[\"Undian:11\",\"Undian:12\"],[\"Undian:13\",\"Undian:14\"],[\"Undian:15\",\"Undian:16\"]],\"results\":[]}},\"17\":{\"jumlah\":17,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[\"Undian:4\",null],[\"Undian:5\",null],[\"Undian:6\",null],[\"Undian:7\",null],[\"Undian:8\",null],[\"Undian:9\",null],[\"Undian:10\",null],[\"Undian:11\",null],[\"Undian:12\",null],[\"Undian:13\",null],[\"Undian:14\",null],[\"Undian:15\",null],[\"Undian:16\",null],[\"Undian:17\",null]],\"results\":[]}},\"18\":{\"jumlah\":18,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[\"Undian:4\",null],[\"Undian:5\",null],[\"Undian:6\",null],[\"Undian:7\",null],[\"Undian:8\",null],[\"Undian:9\",null],[\"Undian:10\",null],[\"Undian:11\",null],[\"Undian:12\",null],[\"Undian:13\",null],[\"Undian:14\",null],[\"Undian:15\",null],[\"Undian:16\",\"Undian:17\"],[\"Undian:18\",null]],\"results\":[]}},\"19\":{\"jumlah\":19,\"data\":{\"teams\":[[\"Undian:1\",null],[\"Undian:2\",\"Undian:3\"],[\"Undian:4\",null],[\"Undian:5\",null],[\"Undian:6\",null],[\"Undian:7\",null],[\"Undian:8\",\"Undian:9\"],[\"Undian:10\",null],[\"Undian:11\",null],[\"Undian:12\",null],[\"Undian:13\",null],[\"Undian:14\",null],[\"Undian:15\",null],[\"Undian:16\",null],[\"Undian:17\",\"Undian:18\"],[\"Undian:19\",null]],\"results\":[]}}}}",
+      "updated_at": null
+    },
+    {
+      "created_at": null,
+      "id": 2,
+      "setting_type": "TEMPLATE_TANDING",
+      "setting_value": "{\"id\":12,\"ronde\":3,\"merah\":{\"id\":5,\"created_at\":null,\"updated_at\":null,\"nama\":\"Okky Muharia\",\"kontingen_id\":5,\"kelas_id\":3,\"tournament_id\":5,\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":5,\"created_at\":\"2021-03-15 08:08:50\",\"updated_at\":\"2021-03-15 14:31:52\",\"nama\":\"Sulawesi Selatan\",\"tournament_id\":3}},\"biru\":{\"id\":8,\"created_at\":null,\"updated_at\":null,\"nama\":\"Fikri Syahrul Atiyasari\",\"kontingen_id\":15,\"kelas_id\":3,\"tournament_id\":5,\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"kontingen\":{\"id\":15,\"created_at\":null,\"updated_at\":null,\"nama\":\"Jawa Barat\",\"tournament_id\":5}},\"kelas\":{\"id\":3,\"created_at\":\"2021-03-15 14:31:43\",\"updated_at\":\"2021-03-15 14:31:43\",\"nama\":\"A Putra\",\"tournament_id\":5},\"pemenang\":\"-\",\"dewanJuri\":{\"1\":{\"nama\":\"\",\"nomorJuri\":1,\"penilaian\":[]},\"2\":{\"nama\":\"\",\"nomorJuri\":2,\"penilaian\":[]},\"3\":{\"nama\":\"\",\"nomorJuri\":3,\"penilaian\":[]},\"4\":{\"nama\":\"\",\"nomorJuri\":4,\"penilaian\":[]},\"5\":{\"nama\":\"\",\"nomorJuri\":5,\"penilaian\":[]}},\"nomor_partai\":\"1\"}",
+      "updated_at": null
+    }
+  ],
+  "tournament": [
+    {
+      "created_at": null,
+      "id": 5,
+      "is_active": 1,
+      "jadwal_generated": 1,
+      "jadwal_seni_generated": 1,
+      "jumlah_gelanggang": 2,
+      "jumlah_pool": 2,
+      "logo_1": "/uploads/logo_1_Pra_Porda_2021.png",
+      "logo_2": "/uploads/logo_2_Pra_Porda_2021.jpeg",
+      "nama": "Pra Porda 2021",
+      "tempat": "Jakarta ",
+      "updated_at": "2021-06-20 17:02:59",
+      "waktu": "21 - 28 Januari 2021"
+    },
+    {
+      "created_at": null,
+      "id": 6,
+      "is_active": 0,
+      "jadwal_generated": 0,
+      "jadwal_seni_generated": 0,
+      "jumlah_gelanggang": null,
+      "jumlah_pool": null,
+      "logo_1": null,
+      "logo_2": null,
+      "nama": "POMNAS 2021",
+      "tempat": "Makassar, Sulawesi Selatan",
+      "updated_at": "2021-06-20 17:02:59",
+      "waktu": "29 Maret - 4 April 2021"
+    },
+    {
+      "created_at": "2021-03-27 14:45:46",
+      "id": 10,
+      "is_active": 0,
+      "jadwal_generated": 0,
+      "jadwal_seni_generated": 0,
+      "jumlah_gelanggang": null,
+      "jumlah_pool": null,
+      "logo_1": "/uploads/p8TukSJY3cAN-original.jpeg",
+      "logo_2": null,
+      "nama": "Turnamen Pra Proda 2021",
+      "tempat": "Makassar, Sulawesi Selatan",
+      "updated_at": "2021-06-20 17:02:59",
+      "waktu": "27 - 30 Maret 2020"
+    }
+  ],
+  "undian": [
+    {
+      "created_at": "2021-03-17 12:46:03",
+      "draw_count": 12,
+      "id": 1,
+      "is_locked": 0,
+      "kategori_seni_id": null,
+      "kelas_id": 3,
+      "tournament_id": 5,
+      "type": "tanding",
+      "updated_at": "2021-06-16 17:30:31"
+    },
+    {
+      "created_at": "2021-03-17 13:08:57",
+      "draw_count": 7,
+      "id": 2,
+      "is_locked": 0,
+      "kategori_seni_id": null,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "type": "tanding",
+      "updated_at": "2021-06-16 17:56:34"
+    },
+    {
+      "created_at": "2021-03-17 13:18:48",
+      "draw_count": 1,
+      "id": 3,
+      "is_locked": 0,
+      "kategori_seni_id": 4,
+      "kelas_id": null,
+      "tournament_id": 5,
+      "type": "seni",
+      "updated_at": "2021-03-17 13:18:48"
+    },
+    {
+      "created_at": "2021-03-17 13:18:54",
+      "draw_count": 1,
+      "id": 4,
+      "is_locked": 0,
+      "kategori_seni_id": 7,
+      "kelas_id": null,
+      "tournament_id": 5,
+      "type": "seni",
+      "updated_at": "2021-03-17 13:18:54"
+    },
+    {
+      "created_at": "2021-03-17 19:51:52",
+      "draw_count": 1,
+      "id": 5,
+      "is_locked": 0,
+      "kategori_seni_id": 5,
+      "kelas_id": null,
+      "tournament_id": 5,
+      "type": "seni",
+      "updated_at": "2021-03-17 19:51:52"
+    }
+  ],
+  "users": []
+}

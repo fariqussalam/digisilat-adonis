@@ -1,0 +1,860 @@
+[
+  {
+    "id": 12,
+    "created_at": "2021-03-20 03:58:45",
+    "updated_at": "2021-05-28 21:21:47",
+    "tanggal_pertandingan": "2021-03-27 23:32:36",
+    "skor_merah": null,
+    "skor_biru": null,
+    "pemenang": "MERAH",
+    "alasan_kemenangan": "Menang Teknk",
+    "status": {
+      "name": "SELESAI",
+      "value": "Selesai"
+    },
+    "tournament_id": 5,
+    "kelas_id": 3,
+    "ronde": 1,
+    "data_pertandingan": null,
+    "jenis": "KUALIFIKASI",
+    "nomor_gelanggang": null,
+    "nomor_partai": "1",
+    "merah": {
+      "id": 5,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Okky Muharia",
+      "kontingen_id": 5,
+      "kelas_id": 3,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 5,
+        "created_at": "2021-03-15 08:08:50",
+        "updated_at": "2021-03-15 14:31:52",
+        "nama": "Sulawesi Selatan",
+        "tournament_id": 3
+      }
+    },
+    "biru": {
+      "id": 8,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Fikri Syahrul Atiyasari",
+      "kontingen_id": 15,
+      "kelas_id": 3,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 15,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "Jawa Barat",
+        "tournament_id": 5
+      }
+    },
+    "kelas": {
+      "__setters__": [
+        "$attributes",
+        "$persisted",
+        "primaryKeyValue",
+        "$originalAttributes",
+        "$relations",
+        "$sideLoaded",
+        "$parent",
+        "$frozen",
+        "$visible",
+        "$hidden"
+      ],
+      "$attributes": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "$persisted": true,
+      "$originalAttributes": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "$relations": {},
+      "$sideLoaded": {},
+      "$parent": null,
+      "$frozen": false
+    }
+  },
+  {
+    "id": 13,
+    "created_at": "2021-03-20 03:58:45",
+    "updated_at": "__CAPTURE_TIME__",
+    "tanggal_pertandingan": null,
+    "skor_merah": null,
+    "skor_biru": null,
+    "pemenang": "MERAH",
+    "alasan_kemenangan": null,
+    "status": {
+      "name": "BELUM_DIMULAI",
+      "value": "Belum Dimulai"
+    },
+    "tournament_id": 5,
+    "kelas_id": 3,
+    "ronde": 1,
+    "data_pertandingan": null,
+    "jenis": "KUALIFIKASI",
+    "nomor_gelanggang": 1,
+    "nomor_partai": "2",
+    "merah": {
+      "id": 6,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Akbar Riahdita",
+      "kontingen_id": 12,
+      "kelas_id": 3,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 12,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "DKI Jakarta",
+        "tournament_id": 5
+      }
+    },
+    "biru": {
+      "id": 7,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Sutrisno Zakia",
+      "kontingen_id": 7,
+      "kelas_id": 3,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 7,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "Aceh",
+        "tournament_id": 5
+      }
+    },
+    "kelas": {
+      "__setters__": [
+        "$attributes",
+        "$persisted",
+        "primaryKeyValue",
+        "$originalAttributes",
+        "$relations",
+        "$sideLoaded",
+        "$parent",
+        "$frozen",
+        "$visible",
+        "$hidden"
+      ],
+      "$attributes": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "$persisted": true,
+      "$originalAttributes": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "$relations": {},
+      "$sideLoaded": {},
+      "$parent": null,
+      "$frozen": false
+    }
+  },
+  {
+    "id": 14,
+    "created_at": "2021-03-20 03:58:45",
+    "updated_at": "2021-06-16 17:31:17",
+    "tanggal_pertandingan": "2021-06-13 01:36:24",
+    "skor_merah": 0,
+    "skor_biru": 0,
+    "pemenang": "MERAH",
+    "alasan_kemenangan": "Menang Angka",
+    "status": {
+      "name": "BELUM_DIMULAI",
+      "value": "Belum Dimulai"
+    },
+    "tournament_id": 5,
+    "kelas_id": 3,
+    "ronde": 2,
+    "data_pertandingan": null,
+    "jenis": "ELIMINASI",
+    "nomor_gelanggang": 1,
+    "nomor_partai": "10",
+    "merah": {
+      "id": 5,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Okky Muharia",
+      "kontingen_id": 5,
+      "kelas_id": 3,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 5,
+        "created_at": "2021-03-15 08:08:50",
+        "updated_at": "2021-03-15 14:31:52",
+        "nama": "Sulawesi Selatan",
+        "tournament_id": 3
+      }
+    },
+    "biru": {
+      "id": 6,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Akbar Riahdita",
+      "kontingen_id": 12,
+      "kelas_id": 3,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 12,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "DKI Jakarta",
+        "tournament_id": 5
+      }
+    },
+    "kelas": {
+      "__setters__": [
+        "$attributes",
+        "$persisted",
+        "primaryKeyValue",
+        "$originalAttributes",
+        "$relations",
+        "$sideLoaded",
+        "$parent",
+        "$frozen",
+        "$visible",
+        "$hidden"
+      ],
+      "$attributes": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "$persisted": true,
+      "$originalAttributes": {
+        "id": 3,
+        "created_at": "2021-03-15 14:31:43",
+        "updated_at": "2021-06-16 17:55:07",
+        "nama": "A Putra 1",
+        "tournament_id": 5
+      },
+      "$relations": {},
+      "$sideLoaded": {},
+      "$parent": null,
+      "$frozen": false
+    }
+  },
+  {
+    "id": 15,
+    "created_at": "2021-03-20 03:58:45",
+    "updated_at": "2021-05-28 21:21:47",
+    "tanggal_pertandingan": null,
+    "skor_merah": null,
+    "skor_biru": null,
+    "pemenang": "MERAH",
+    "alasan_kemenangan": null,
+    "status": {
+      "name": "BELUM_DIMULAI",
+      "value": "Belum Dimulai"
+    },
+    "tournament_id": 5,
+    "kelas_id": 5,
+    "ronde": 1,
+    "data_pertandingan": null,
+    "jenis": "KUALIFIKASI",
+    "nomor_gelanggang": null,
+    "nomor_partai": null,
+    "biru": null,
+    "merah": {
+      "id": 11,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Deka Junaidi",
+      "kontingen_id": 7,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 7,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "Aceh",
+        "tournament_id": 5
+      }
+    },
+    "kelas": {
+      "__setters__": [
+        "$attributes",
+        "$persisted",
+        "primaryKeyValue",
+        "$originalAttributes",
+        "$relations",
+        "$sideLoaded",
+        "$parent",
+        "$frozen",
+        "$visible",
+        "$hidden"
+      ],
+      "$attributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$persisted": true,
+      "$originalAttributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$relations": {},
+      "$sideLoaded": {},
+      "$parent": null,
+      "$frozen": false
+    }
+  },
+  {
+    "id": 16,
+    "created_at": "2021-03-20 03:58:45",
+    "updated_at": "2021-05-28 21:21:47",
+    "tanggal_pertandingan": null,
+    "skor_merah": null,
+    "skor_biru": null,
+    "pemenang": "MERAH",
+    "alasan_kemenangan": null,
+    "status": {
+      "name": "BERJALAN",
+      "value": "Sedang Berjalan"
+    },
+    "tournament_id": 5,
+    "kelas_id": 5,
+    "ronde": 1,
+    "data_pertandingan": null,
+    "jenis": "KUALIFIKASI",
+    "nomor_gelanggang": null,
+    "nomor_partai": "3",
+    "merah": {
+      "id": 12,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Ferhat Gibran",
+      "kontingen_id": 15,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 15,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "Jawa Barat",
+        "tournament_id": 5
+      }
+    },
+    "biru": {
+      "id": 10,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Azrul Jaya",
+      "kontingen_id": 12,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 12,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "DKI Jakarta",
+        "tournament_id": 5
+      }
+    },
+    "kelas": {
+      "__setters__": [
+        "$attributes",
+        "$persisted",
+        "primaryKeyValue",
+        "$originalAttributes",
+        "$relations",
+        "$sideLoaded",
+        "$parent",
+        "$frozen",
+        "$visible",
+        "$hidden"
+      ],
+      "$attributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$persisted": true,
+      "$originalAttributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$relations": {},
+      "$sideLoaded": {},
+      "$parent": null,
+      "$frozen": false
+    }
+  },
+  {
+    "id": 18,
+    "created_at": "2021-03-20 03:58:45",
+    "updated_at": "2021-06-16 17:31:17",
+    "tanggal_pertandingan": "2021-06-08 00:54:30",
+    "skor_merah": 0,
+    "skor_biru": 0,
+    "pemenang": "MERAH",
+    "alasan_kemenangan": "Menang Mutlak",
+    "status": {
+      "name": "BERJALAN",
+      "value": "Sedang Berjalan"
+    },
+    "tournament_id": 5,
+    "kelas_id": 5,
+    "ronde": 1,
+    "data_pertandingan": null,
+    "jenis": "KUALIFIKASI",
+    "nomor_gelanggang": 1,
+    "nomor_partai": "4",
+    "merah": {
+      "id": 13,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Abdullah Hosea",
+      "kontingen_id": 16,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 16,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "Jawa Tengah",
+        "tournament_id": 5
+      }
+    },
+    "biru": {
+      "id": 9,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Surya Widian",
+      "kontingen_id": 5,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 5,
+        "created_at": "2021-03-15 08:08:50",
+        "updated_at": "2021-03-15 14:31:52",
+        "nama": "Sulawesi Selatan",
+        "tournament_id": 3
+      }
+    },
+    "kelas": {
+      "__setters__": [
+        "$attributes",
+        "$persisted",
+        "primaryKeyValue",
+        "$originalAttributes",
+        "$relations",
+        "$sideLoaded",
+        "$parent",
+        "$frozen",
+        "$visible",
+        "$hidden"
+      ],
+      "$attributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$persisted": true,
+      "$originalAttributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$relations": {},
+      "$sideLoaded": {},
+      "$parent": null,
+      "$frozen": false
+    }
+  },
+  {
+    "id": 19,
+    "created_at": "2021-03-20 03:58:45",
+    "updated_at": "2021-05-28 21:21:47",
+    "tanggal_pertandingan": null,
+    "skor_merah": null,
+    "skor_biru": null,
+    "pemenang": "BIRU",
+    "alasan_kemenangan": null,
+    "status": {
+      "name": "BELUM_DIMULAI",
+      "value": "Belum Dimulai"
+    },
+    "tournament_id": 5,
+    "kelas_id": 5,
+    "ronde": 2,
+    "data_pertandingan": null,
+    "jenis": "ELIMINASI",
+    "nomor_gelanggang": null,
+    "nomor_partai": null,
+    "merah": {
+      "id": 11,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Deka Junaidi",
+      "kontingen_id": 7,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 7,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "Aceh",
+        "tournament_id": 5
+      }
+    },
+    "biru": {
+      "id": 12,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Ferhat Gibran",
+      "kontingen_id": 15,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 15,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "Jawa Barat",
+        "tournament_id": 5
+      }
+    },
+    "kelas": {
+      "__setters__": [
+        "$attributes",
+        "$persisted",
+        "primaryKeyValue",
+        "$originalAttributes",
+        "$relations",
+        "$sideLoaded",
+        "$parent",
+        "$frozen",
+        "$visible",
+        "$hidden"
+      ],
+      "$attributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$persisted": true,
+      "$originalAttributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$relations": {},
+      "$sideLoaded": {},
+      "$parent": null,
+      "$frozen": false
+    }
+  },
+  {
+    "id": 20,
+    "created_at": "2021-03-20 03:58:45",
+    "updated_at": "2021-06-13 03:37:36",
+    "tanggal_pertandingan": null,
+    "skor_merah": null,
+    "skor_biru": null,
+    "pemenang": "BIRU",
+    "alasan_kemenangan": null,
+    "status": {
+      "name": "SELESAI",
+      "value": "Selesai"
+    },
+    "tournament_id": 5,
+    "kelas_id": 5,
+    "ronde": 2,
+    "data_pertandingan": null,
+    "jenis": "ELIMINASI",
+    "nomor_gelanggang": null,
+    "nomor_partai": null,
+    "merah": {
+      "isBye": true
+    },
+    "biru": {
+      "id": 13,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Abdullah Hosea",
+      "kontingen_id": 16,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 16,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "Jawa Tengah",
+        "tournament_id": 5
+      }
+    },
+    "kelas": {
+      "__setters__": [
+        "$attributes",
+        "$persisted",
+        "primaryKeyValue",
+        "$originalAttributes",
+        "$relations",
+        "$sideLoaded",
+        "$parent",
+        "$frozen",
+        "$visible",
+        "$hidden"
+      ],
+      "$attributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$persisted": true,
+      "$originalAttributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$relations": {},
+      "$sideLoaded": {},
+      "$parent": null,
+      "$frozen": false
+    }
+  },
+  {
+    "id": 21,
+    "created_at": "2021-03-20 03:58:45",
+    "updated_at": "2021-05-28 21:21:47",
+    "tanggal_pertandingan": null,
+    "skor_merah": null,
+    "skor_biru": null,
+    "pemenang": null,
+    "alasan_kemenangan": null,
+    "status": {
+      "name": "BELUM_DIMULAI",
+      "value": "Belum Dimulai"
+    },
+    "tournament_id": 5,
+    "kelas_id": 5,
+    "ronde": 3,
+    "data_pertandingan": null,
+    "jenis": "ELIMINASI",
+    "nomor_gelanggang": null,
+    "nomor_partai": null,
+    "merah": {
+      "id": 12,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Ferhat Gibran",
+      "kontingen_id": 15,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 15,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "Jawa Barat",
+        "tournament_id": 5
+      }
+    },
+    "biru": {
+      "id": 13,
+      "created_at": null,
+      "updated_at": null,
+      "nama": "Abdullah Hosea",
+      "kontingen_id": 16,
+      "kelas_id": 5,
+      "tournament_id": 5,
+      "kelas": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "kontingen": {
+        "id": 16,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "Jawa Tengah",
+        "tournament_id": 5
+      }
+    },
+    "kelas": {
+      "__setters__": [
+        "$attributes",
+        "$persisted",
+        "primaryKeyValue",
+        "$originalAttributes",
+        "$relations",
+        "$sideLoaded",
+        "$parent",
+        "$frozen",
+        "$visible",
+        "$hidden"
+      ],
+      "$attributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$persisted": true,
+      "$originalAttributes": {
+        "id": 5,
+        "created_at": null,
+        "updated_at": null,
+        "nama": "B Putra",
+        "tournament_id": 5
+      },
+      "$relations": {},
+      "$sideLoaded": {},
+      "$parent": null,
+      "$frozen": false
+    }
+  }
+]
