@@ -1,0 +1,240 @@
+[
+  {
+    "id": 7,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Aceh",
+    "tournament_id": 5
+  },
+  {
+    "id": 8,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Bali",
+    "tournament_id": 5
+  },
+  {
+    "id": 9,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Banten",
+    "tournament_id": 5
+  },
+  {
+    "id": 10,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Bengkulu",
+    "tournament_id": 5
+  },
+  {
+    "id": 11,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "DKI Yogyakarta",
+    "tournament_id": 5
+  },
+  {
+    "id": 12,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "DKI Jakarta",
+    "tournament_id": 5
+  },
+  {
+    "id": 13,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Gorontalo",
+    "tournament_id": 5
+  },
+  {
+    "id": 14,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Jambi",
+    "tournament_id": 5
+  },
+  {
+    "id": 15,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Jawa Barat",
+    "tournament_id": 5
+  },
+  {
+    "id": 16,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Jawa Tengah",
+    "tournament_id": 5
+  },
+  {
+    "id": 17,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Jawa Timur",
+    "tournament_id": 5
+  },
+  {
+    "id": 18,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Kalimantan Barat",
+    "tournament_id": 5
+  },
+  {
+    "id": 19,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Kalimantan Selatan",
+    "tournament_id": 5
+  },
+  {
+    "id": 20,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Kalimantan Tengah",
+    "tournament_id": 5
+  },
+  {
+    "id": 21,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Kalimantan Timur",
+    "tournament_id": 5
+  },
+  {
+    "id": 22,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Kalimantan Utara",
+    "tournament_id": 5
+  },
+  {
+    "id": 23,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Kepulauan Bangka Belitung",
+    "tournament_id": 5
+  },
+  {
+    "id": 24,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Kepulauan Riau",
+    "tournament_id": 5
+  },
+  {
+    "id": 25,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Lampung",
+    "tournament_id": 5
+  },
+  {
+    "id": 26,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Maluku",
+    "tournament_id": 5
+  },
+  {
+    "id": 27,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Maluku Utara",
+    "tournament_id": 5
+  },
+  {
+    "id": 28,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Nusa Tenggara Barat",
+    "tournament_id": 5
+  },
+  {
+    "id": 29,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Nusa Tenggara Timur",
+    "tournament_id": 5
+  },
+  {
+    "id": 30,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Papua",
+    "tournament_id": 5
+  },
+  {
+    "id": 31,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Papua Barat",
+    "tournament_id": 5
+  },
+  {
+    "id": 32,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Riau",
+    "tournament_id": 5
+  },
+  {
+    "id": 33,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Sulawesi Barat",
+    "tournament_id": 5
+  },
+  {
+    "id": 34,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Sulawesi Selatan",
+    "tournament_id": 5
+  },
+  {
+    "id": 35,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Sulawesi Tengah",
+    "tournament_id": 5
+  },
+  {
+    "id": 36,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Sulawesi Tenggara",
+    "tournament_id": 5
+  },
+  {
+    "id": 37,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Sulawesi Utara",
+    "tournament_id": 5
+  },
+  {
+    "id": 38,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Sumatera Barat",
+    "tournament_id": 5
+  },
+  {
+    "id": 39,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Sumatera Selatan",
+    "tournament_id": 5
+  },
+  {
+    "id": 40,
+    "created_at": null,
+    "updated_at": null,
+    "nama": "Sumatera Utara",
+    "tournament_id": 5
+  }
+]

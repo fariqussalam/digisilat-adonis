@@ -1,0 +1,7 @@
+[
+  {
+    "name": "rekap-medali",
+    "required": false,
+    "error": "Cannot read property 'medali' of undefined"
+  }
+]

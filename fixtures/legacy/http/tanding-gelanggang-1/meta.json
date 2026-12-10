@@ -1,0 +1,14 @@
+{
+  "path": "/tanding/gelanggang/1",
+  "status": 200,
+  "kind": "html",
+  "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-frame-options": "DENY",
+    "x-xss-protection": "1; mode=block",
+    "x-content-type-options": "nosniff"
+  },
+  "body_captured": true,
+  "bytes": 11058,
+  "sha256": "8fffbced675a160128be376e2f8e3ee075683b36d14276c6447d89186399ab83"
+}

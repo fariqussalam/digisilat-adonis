@@ -103,3 +103,6 @@ dist
 .tern-port
 
 .idea/
+# Legacy DigiSilat oracle harness (throwaway build/install artifacts, never committed)
+.legacy-harness/
+fixtures/legacy/.capture.json

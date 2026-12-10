@@ -1,0 +1,14 @@
+{
+  "path": "/pertandingan/jadwal/tanding",
+  "status": 200,
+  "kind": "html",
+  "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-frame-options": "DENY",
+    "x-xss-protection": "1; mode=block",
+    "x-content-type-options": "nosniff"
+  },
+  "body_captured": true,
+  "bytes": 25882,
+  "sha256": "806ae283aa96714892a82501290e646b378f87f43edcbfe14699086ad4222c95"
+}

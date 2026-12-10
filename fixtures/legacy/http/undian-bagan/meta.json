@@ -1,0 +1,14 @@
+{
+  "path": "/undian/bagan",
+  "status": 200,
+  "kind": "html",
+  "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-frame-options": "DENY",
+    "x-xss-protection": "1; mode=block",
+    "x-content-type-options": "nosniff"
+  },
+  "body_captured": true,
+  "bytes": 14948,
+  "sha256": "b5a22fb77b99c2134fa9ffd6d34aee2ec6146026ca045082b180019f1289fa29"
+}

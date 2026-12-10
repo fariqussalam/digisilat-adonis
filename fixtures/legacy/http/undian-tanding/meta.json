@@ -1,0 +1,14 @@
+{
+  "path": "/undian/tanding",
+  "status": 200,
+  "kind": "html",
+  "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "x-frame-options": "DENY",
+    "x-xss-protection": "1; mode=block",
+    "x-content-type-options": "nosniff"
+  },
+  "body_captured": true,
+  "bytes": 11071,
+  "sha256": "2ca120b8c5db0987a858ee87ac172848e0bb621de7be6494d4e1ad802006305c"
+}
