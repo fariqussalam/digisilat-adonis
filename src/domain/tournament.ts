@@ -144,19 +144,21 @@ export function activateTournament(id: number | string, database: Db = appDb()):
 export function deleteTournamentData(tournamentId: number | string, database: Db = appDb()): void {
   const id = toId(tournamentId)
   if (id === null) return
+  database.transaction((tx) => deleteTournamentChildren(tx, id))
+}
 
-  database.transaction((tx) => {
-    tx.delete(pertandinganSeni).where(eq(pertandinganSeni.tournament_id, id)).run()
-    tx.delete(pertandingan).where(eq(pertandingan.tournament_id, id)).run()
-    tx.delete(undian).where(eq(undian.tournament_id, id)).run()
-    tx.delete(pesilatSeni).where(eq(pesilatSeni.tournament_id, id)).run()
-    tx.delete(pesilat).where(eq(pesilat.tournament_id, id)).run()
-    tx.delete(officials).where(eq(officials.tournament_id, id)).run()
-    tx.delete(kontingen).where(eq(kontingen.tournament_id, id)).run()
-    tx.delete(jabatan).where(eq(jabatan.tournament_id, id)).run()
-    tx.delete(kelas).where(eq(kelas.tournament_id, id)).run()
-    tx.delete(kategoriSeni).where(eq(kategoriSeni.tournament_id, id)).run()
-  })
+/** Legacy table order (`pertandingan` … `kategori_seni`), inside the caller's tx. */
+function deleteTournamentChildren(tx: Db, id: number): void {
+  tx.delete(pertandinganSeni).where(eq(pertandinganSeni.tournament_id, id)).run()
+  tx.delete(pertandingan).where(eq(pertandingan.tournament_id, id)).run()
+  tx.delete(undian).where(eq(undian.tournament_id, id)).run()
+  tx.delete(pesilatSeni).where(eq(pesilatSeni.tournament_id, id)).run()
+  tx.delete(pesilat).where(eq(pesilat.tournament_id, id)).run()
+  tx.delete(officials).where(eq(officials.tournament_id, id)).run()
+  tx.delete(kontingen).where(eq(kontingen.tournament_id, id)).run()
+  tx.delete(jabatan).where(eq(jabatan.tournament_id, id)).run()
+  tx.delete(kelas).where(eq(kelas.tournament_id, id)).run()
+  tx.delete(kategoriSeni).where(eq(kategoriSeni.tournament_id, id)).run()
 }
 
 /**
@@ -169,17 +171,7 @@ export function deleteTournamentAndData(id: number | string, database: Db = appD
   if (numeric === null || !findTournament(numeric, database)) return false
 
   database.transaction((tx) => {
-    // Same child order as `deleteTournamentData`, inside the same transaction.
-    tx.delete(pertandinganSeni).where(eq(pertandinganSeni.tournament_id, numeric)).run()
-    tx.delete(pertandingan).where(eq(pertandingan.tournament_id, numeric)).run()
-    tx.delete(undian).where(eq(undian.tournament_id, numeric)).run()
-    tx.delete(pesilatSeni).where(eq(pesilatSeni.tournament_id, numeric)).run()
-    tx.delete(pesilat).where(eq(pesilat.tournament_id, numeric)).run()
-    tx.delete(officials).where(eq(officials.tournament_id, numeric)).run()
-    tx.delete(kontingen).where(eq(kontingen.tournament_id, numeric)).run()
-    tx.delete(jabatan).where(eq(jabatan.tournament_id, numeric)).run()
-    tx.delete(kelas).where(eq(kelas.tournament_id, numeric)).run()
-    tx.delete(kategoriSeni).where(eq(kategoriSeni.tournament_id, numeric)).run()
+    deleteTournamentChildren(tx, numeric)
     tx.delete(tournamentTable).where(eq(tournamentTable.id, numeric)).run()
   })
   return true
@@ -213,13 +205,17 @@ let seedDataCache: SeedData | null | undefined
 
 /**
  * Legacy `use('App/DTO/seed_data.json')` — loaded once at first use. The DTO is
- * part of the frozen legacy tree; when it is absent the endpoint behaves like
- * legacy did with a falsy `seed_data` (redirect to `/tournament`).
+ * vendored into the app (`src/domain/seed-data.json`) so the Bun app has no
+ * runtime dependency on the legacy tree, which is oracle/reference only. When
+ * the file is absent the endpoint behaves like legacy with a falsy `seed_data`
+ * (redirect to `/tournament`).
  */
+const SEED_DATA_FILE = process.env.SEED_DATA_PATH ?? join(import.meta.dir, 'seed-data.json')
+
 export function loadSeedData(): SeedData | null {
   if (seedDataCache !== undefined) return seedDataCache
   try {
-    const file = join(config.paths.legacy, 'app', 'DTO', 'seed_data.json')
+    const file = SEED_DATA_FILE
     seedDataCache = JSON.parse(readFileSync(file, 'utf8')) as SeedData
   } catch (error) {
     console.warn('[tournament] seed_data.json unavailable:', error)

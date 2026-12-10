@@ -15,6 +15,7 @@ import {
   setSeniInitialised,
   updateTournament,
 } from '../../../src/db/repos'
+import { getRealtimeServices, resetRealtimeServices } from '../../../src/realtime/handlers'
 import type { SeniPayload } from '../../../src/domain/payloads/seni'
 import {
   composeLivePayload,
@@ -29,6 +30,7 @@ import {
   inputSkorKemantapan,
   inputSkorPengurangan,
   seniPengumumanSkor,
+  registerSeniRealtime,
   setDiskualifikasi,
 } from '../../../src/domain/seni-live'
 import { importSeedIntoTemp, socketFixture, type TempImport } from '../../db/helpers'
@@ -280,6 +282,34 @@ describe('diskualifikasi (per juror, audit 04 B16)', () => {
     initialiseSeniMatch(6, handle.db)
     const payload = await setDiskualifikasi(6, 2, handle.db)
     expect(payload?.dewanJuri?.['2']).toMatchObject({ diskualifikasi: true })
+  })
+})
+
+describe('realtime seam registration', () => {
+  it('registers every seni event method on the realtime service registry', () => {
+    resetRealtimeServices()
+    try {
+      registerSeniRealtime()
+      const services = getRealtimeServices()
+      for (const name of [
+        'getSeniMatchData',
+        'inputSkorPengurangan',
+        'inputSkorKemantapan',
+        'inputSkorHukuman',
+        'hapusSkorHukuman',
+        'setDiskualifikasi',
+        'seniPengumumanSkor',
+        'inputSkorGanda',
+        'inputSkorHukumanGanda',
+        'hapusSkorHukumanGanda',
+      ] as const) {
+        expect(typeof services[name]).toBe('function')
+      }
+      // It must not steal the tanding methods owned by P4.
+      expect(services.getTandingMatchData).toBeUndefined()
+    } finally {
+      resetRealtimeServices()
+    }
   })
 })
 
