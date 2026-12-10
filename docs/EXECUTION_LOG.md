@@ -115,3 +115,44 @@ Suites (app on :3000, oracle on :13333, freshly seeded DB, `scripts/verify.sh --
 - Test-only fixes landed during integration: view `url` global is pathname-only,
   service adapter now calls the P3 `getPertandinganList`, db-parity runs before
   the mutating socket suite.
+
+## 2026-12-10 — P6: performance, ops, Docker, docs
+
+- Perf (task-11): statement-level optimisation with byte-identical output.
+  Seeded DB: `/pertandingan/jadwal/tanding` 112 → 9 statements (10.5 → 4.1 ms p50),
+  `/tanding/gelanggang/1` 38 → 10, `/pertandingan/rekap-juara` 66 → 20,
+  `/peserta/tanding` 22 → 6. Synthetic 8-class tournament: jadwal 1619 → 9
+  statements (109 → 10 ms p50), gelanggang 610 → 10, rekap-medali 492 → 13.
+  Added `src/db/batch.ts`, batched rekap/repos, index migration
+  `drizzle/0001_overjoyed_leader.sql` (checked with EXPLAIN QUERY PLAN), and
+  `scripts/verify/perf.ts` as a permanent budget gate. `docs/PERFORMANCE.md`.
+- Error behaviour: production mode leaks no stack traces; 404/500 shapes and
+  server-side logging tested (`tests/parity/errors.test.ts`).
+- Ops (task-10): `Dockerfile` (two-stage `oven/bun:1.4.5`, non-root, healthcheck,
+  first-boot seed import, `data/` volume, opt-in Chromium), `.dockerignore`,
+  `scripts/docker-smoke.sh`, `README.md`, `docs/SECURITY.md`, `docs/OPERATIONS.md`.
+  Decision: the 126 KB golden seed ships in the image so `docker run` is
+  self-contained; `legacy/`, `fixtures/` and tests never enter the image.
+- Optional `APP_BASIC_AUTH` gate is now actually enforced (constant-time
+  compare, 401 + `WWW-Authenticate`, off by default) — docs updated.
+- `docs/DEVIATIONS.md` is the canonical deviation register.
+
+## 2026-12-10 — FINAL GATE (Definition of Done)
+
+Fresh seed + app on :3000 + legacy oracle on :13333:
+
+| suite | result |
+|---|---|
+| http-parity (19 golden pages) | 19/19 (100 %) |
+| http-parity-all (44-route live sweep) | 44/44 (100 %), 11 documented skips |
+| service-parity (10 captures) | 10/10 (100 %) |
+| db-parity (imported vs golden seed) | 82/82 (100 %) + 11 expected-cleanup skips |
+| socket-parity (6 scenarios) | 6/6 (100 %) |
+| screenshots (18 routes × 2 viewports) | 18/18 (100 %), 0 differing pixels |
+| `bun test` | 489 pass / 0 fail (34 files) |
+| `bun run typecheck` | clean |
+| `docker build` + `scripts/docker-smoke.sh` | 12/12 (health, 8 routes, static, first-boot import, clean logs) |
+
+Frozen trees `resources/views/`, `public/`, `templates/`, `exported/` are
+byte-identical to `master` (`git diff master -- …` empty). The root app has no
+runtime dependency on `legacy/` (proven by the Docker image, which excludes it).
