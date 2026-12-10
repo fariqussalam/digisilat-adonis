@@ -41,11 +41,11 @@ docker exec "$CONTAINER" node /harness/capture-routes.js /out
 
 # 3. socket.io events (against the throwaway DB).
 log 'capturing socket.io events'
-docker exec -w /work "$CONTAINER" node /harness/capture-sockets.js /out
+docker exec -w /work/legacy "$CONTAINER" node /harness/capture-sockets.js /out
 
 # 4. Direct service calls, no HTTP (uses a private DB copy).
 log 'capturing service-layer JSON'
-docker exec -w /work "$CONTAINER" node /harness/capture-services.js /out
+docker exec -w /work/legacy "$CONTAINER" node /harness/capture-services.js /out
 
 # 5. Seed DB fixture for the test suite. Runs before metadata because
 #    meta.json records the seed hash.

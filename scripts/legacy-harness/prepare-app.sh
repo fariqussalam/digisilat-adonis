@@ -11,4 +11,4 @@ echo '[harness] materialising throwaway app copy in /work'
 rm -rf /work
 mkdir -p /work
 tar -C /app -cf - --exclude=node_modules . | tar -C /work -xf -
-ln -s /app/node_modules /work/node_modules
+ln -s /app/legacy/node_modules /work/legacy/node_modules

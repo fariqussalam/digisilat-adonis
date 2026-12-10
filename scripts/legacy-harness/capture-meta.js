@@ -13,7 +13,7 @@ const path = require('path')
 const crypto = require('crypto')
 
 const OUT_ROOT = process.argv[2] || '/out'
-const APP_ROOT = process.env.LEGACY_APP_ROOT || '/app'
+const APP_ROOT = process.env.LEGACY_APP_ROOT || '/app/legacy'
 const HARNESS_DIR = process.env.LEGACY_HARNESS_DIR || '/harness'
 
 const APP_PACKAGES = [
