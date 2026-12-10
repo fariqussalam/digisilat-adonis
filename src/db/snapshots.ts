@@ -81,12 +81,24 @@ export function kelasSnapshot(row: Kelas | null | undefined): KelasSnapshot | nu
   }
 }
 
+/**
+ * `legacy_ref` overrides for many kontingen rows at once (`DB/batch.ts` builds
+ * this with one `IN (...)` query). When supplied it must be **complete for every
+ * kontingen row the caller will snapshot**: an absent key means "no legacy
+ * override", exactly like a `legacy_ref` miss. This keeps the per-request query
+ * count constant without changing a single payload byte.
+ */
+export type LegacyTournamentOverrides = ReadonlyMap<number, number>
+
 export function kontingenSnapshot(
   row: Kontingen | null | undefined,
   database: Db = appDb(),
+  legacyTournament?: LegacyTournamentOverrides,
 ): KontingenSnapshot | null {
   if (!row) return null
-  const legacyTournamentId = getLegacyRefValue('kontingen', row.id, 'tournament_id', database)
+  const legacyTournamentId = legacyTournament
+    ? (legacyTournament.get(row.id) ?? null)
+    : getLegacyRefValue('kontingen', row.id, 'tournament_id', database)
   return {
     id: row.id,
     created_at: row.created_at,
@@ -97,7 +109,11 @@ export function kontingenSnapshot(
 }
 
 /** Exact `Pesilat` snapshot embedded in `merah`/`biru`, recaps and exports. */
-export function pesilatSnapshot(row: PesilatRelationRow, database: Db = appDb()): PesilatSnapshot {
+export function pesilatSnapshot(
+  row: PesilatRelationRow,
+  database: Db = appDb(),
+  legacyTournament?: LegacyTournamentOverrides,
+): PesilatSnapshot {
   return {
     id: row.id,
     created_at: row.created_at,
@@ -107,6 +123,6 @@ export function pesilatSnapshot(row: PesilatRelationRow, database: Db = appDb())
     kelas_id: row.kelas_id,
     tournament_id: row.tournament_id,
     kelas: kelasSnapshot(row.kelas),
-    kontingen: kontingenSnapshot(row.kontingen, database),
+    kontingen: kontingenSnapshot(row.kontingen, database, legacyTournament),
   }
 }

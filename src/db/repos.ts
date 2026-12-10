@@ -59,6 +59,14 @@ import {
   type Tournament,
   type Undian,
 } from './schema'
+import {
+  TandingGraph,
+  loadJabatanMap,
+  loadKelasMap,
+  loadKontingenMap,
+  loadPesilatRelations,
+  type PesertaRoot,
+} from './batch'
 import { pesilatSnapshot, type PesilatSnapshot } from './snapshots'
 import { nowStamp } from './time'
 
@@ -359,13 +367,25 @@ export function findPesilatWithRelations(id: number, database: Db = appDb()): Pe
   return { ...row, kelas: kelasRow, kontingen: kontingenRow }
 }
 
-/** `PesilatService.getPesilatTandingList` (ungrouped rows + relations). */
+/**
+ * `PesilatService.getPesilatTandingList` (ungrouped rows + relations).
+ *
+ * Batched: the legacy list issued one kelas + one kontingen query per athlete
+ * (the `/peserta/tanding` N+1), now one `IN (...)` per relation for the page.
+ */
 export function listPesilatWithRelations(tournamentId: number, database: Db = appDb()): PesilatWithRelations[] {
-  return listPesilat({ tournamentId }, database).map((row) => ({
-    ...row,
-    kelas: findKelas(row.kelas_id, database) ?? null,
-    kontingen: row.kontingen_id === null ? null : findKontingen(row.kontingen_id, database) ?? null,
-  }))
+  const rows = listPesilat({ tournamentId }, database)
+  const relations = loadPesilatRelations(
+    rows.map((row) => row.id),
+    database,
+  ).rows
+  const result: PesilatWithRelations[] = []
+  for (const row of rows) {
+    const relation = relations.get(row.id)
+    if (!relation) continue
+    result.push(relation as PesilatWithRelations)
+  }
+  return result
 }
 
 export function createPesilat(
@@ -498,12 +518,24 @@ export function findOfficial(id: number, database: Db = appDb()): Official | und
   return database.select().from(officials).where(eq(officials.id, id)).get()
 }
 
-/** `PesilatService.getOfficialList` — row + `jabatan` + `kontingen`. */
+/**
+ * `PesilatService.getOfficialList` — row + `jabatan` + `kontingen`, batched
+ * (the legacy list issued two lookups per official).
+ */
 export function listOfficialsWithRelations(tournamentId: number, database: Db = appDb()): OfficialWithRelations[] {
-  return listOfficials(tournamentId, database).map((row) => ({
+  const rows = listOfficials(tournamentId, database)
+  const jabatanMap = loadJabatanMap(
+    rows.map((row) => row.jabatan_id).filter((id): id is number => id !== null),
+    database,
+  )
+  const kontingenMap = loadKontingenMap(
+    rows.map((row) => row.kontingen_id).filter((id): id is number => id !== null),
+    database,
+  )
+  return rows.map((row) => ({
     ...row,
-    jabatan: row.jabatan_id === null ? null : findJabatan(row.jabatan_id, database) ?? null,
-    kontingen: row.kontingen_id === null ? null : findKontingen(row.kontingen_id, database) ?? null,
+    jabatan: row.jabatan_id === null ? null : jabatanMap.get(row.jabatan_id) ?? null,
+    kontingen: row.kontingen_id === null ? null : kontingenMap.get(row.kontingen_id) ?? null,
   }))
 }
 
@@ -1538,8 +1570,91 @@ export interface RekapJuara {
   juara3: JuaraEntry[]
 }
 
+/** Result of a recap lookup: the legacy object, or the legacy `{}` failure. */
+export type RekapJuaraResult = RekapJuara | Record<string, never>
+
+/** Batched recap context for a whole tournament (one graph for every class). */
+export interface RekapJuaraBatch {
+  /** Kelas rows keyed by id (missing id = the class was deleted). */
+  kelases: Map<number, Kelas>
+  tournament: Tournament | undefined
+  /** One legacy result per requested kelas id (`{}` = legacy failure mode). */
+  results: Map<number, RekapJuaraResult>
+}
+
 /**
- * `RekapService.getRekapJuara(kelas_id, tournament_id)`.
+ * `RekapService.getRekapJuara(kelas_id, tournament_id)` for many classes at
+ * once.
+ *
+ * The legacy implementation re-read the whole bracket for **every** class
+ * (audit 03 §11: per-match kelas/child/feeder/pesilat/kontingen walk), so
+ * `rekap-medali` over N classes issued thousands of statements. This loads the
+ * tournament's matches + child rows + participant relations once
+ * (`TandingGraph`, ~9 statements) and then reproduces the legacy algorithm
+ * purely in memory. The per-class result is byte-identical — verified by
+ * `tests/domain/schedule/rekap.test.ts` against
+ * `fixtures/legacy/services/rekap-juara-kelas-3.json` and the HTML gate.
+ */
+export function getRekapJuaraBatch(
+  kelasIds: readonly number[],
+  tournamentId: number,
+  database: Db = appDb(),
+): RekapJuaraBatch {
+  const unique = [...new Set(kelasIds)]
+  const kelases = new Map<number, Kelas>()
+  const results = new Map<number, RekapJuaraResult>()
+  const tournamentRow = findTournament(tournamentId, database)
+
+  if (unique.length === 0) return { kelases, tournament: tournamentRow, results }
+
+  type KelasMap = ReturnType<typeof loadKelasMap>
+  const kelasMap: KelasMap = loadKelasMap(unique, database)
+  for (const kelasId of unique) {
+    const row = kelasMap.get(kelasId) ?? null
+    if (row) kelases.set(kelasId, row)
+  }
+  if (!tournamentRow) {
+    for (const kelasId of unique) results.set(kelasId, {})
+    return { kelases, tournament: tournamentRow, results }
+  }
+
+  // One scan of the tournament bracket; per-class grouping happens in memory so
+  // the per-(kelas,ronde) row order is still ascending id (the order the legacy
+  // indexed query returned).
+  const matchRows = database
+    .select()
+    .from(pertandingan)
+    .where(eq(pertandingan.tournament_id, tournamentId))
+    .orderBy(asc(pertandingan.id))
+    .all()
+  const matchesByKelas = new Map<number, Pertandingan[]>()
+  for (const row of matchRows) {
+    const list = matchesByKelas.get(row.kelas_id)
+    if (list) list.push(row)
+    else matchesByKelas.set(row.kelas_id, [row])
+  }
+
+  const graph = new TandingGraph(database)
+  graph.addMatches(matchRows)
+  graph.ensureClosure(matchRows.map((row) => row.id))
+  graph.preloadParticipants()
+
+  for (const kelasId of unique) {
+    const kelasRow = kelases.get(kelasId)
+    if (!kelasRow) {
+      results.set(kelasId, {})
+      continue
+    }
+    results.set(
+      kelasId,
+      buildRekapJuara(kelasRow, tournamentRow, matchesByKelas.get(kelasId) ?? [], graph),
+    )
+  }
+  return { kelases, tournament: tournamentRow, results }
+}
+
+/**
+ * The legacy per-class algorithm over already-loaded bracket data.
  *
  * Champion = final winner; runner-up = other finalist; bronze = both semifinal
  * losers (legacy only materialises this for n >= 5 — reproduced as-is; the
@@ -1549,48 +1664,31 @@ export interface RekapJuara {
  * Legacy wrapped everything in `try { … } catch { return {} }`; that behaviour
  * is preserved for missing/broken brackets (never a crash on a seeded row).
  */
-export function getRekapJuara(kelasId: number, tournamentId: number, database: Db = appDb()): RekapJuara | Record<string, never> {
-  const kelasRow = findKelas(kelasId, database)
-  const tournamentRow = findTournament(tournamentId, database)
-  if (!kelasRow || !tournamentRow) return {}
-
+function buildRekapJuara(
+  kelasRow: Kelas,
+  tournamentRow: Tournament,
+  matches: readonly Pertandingan[],
+  graph: TandingGraph,
+): RekapJuaraResult {
   // Legacy takes the two highest distinct bracket rounds. With fewer than two
   // rounds it crashed on `rondeSemiFinal.ronde` ⇒ `{}` via the catch block.
-  const rounds = database
-    .select({ ronde: pertandingan.ronde })
-    .from(pertandingan)
-    .where(and(eq(pertandingan.kelas_id, kelasId), eq(pertandingan.tournament_id, tournamentId)))
-    .groupBy(pertandingan.ronde)
-    .orderBy(desc(pertandingan.ronde))
-    .limit(2)
-    .all()
+  const rounds = [...new Set(matches.map((match) => match.ronde))].sort((a, b) => b - a).slice(0, 2)
   if (rounds.length < 2) return {}
 
-  const finalRound = rounds[0]!.ronde
-  const semiRound = rounds[1]!.ronde
-  const matchesInRound = (ronde: number) =>
-    database
-      .select()
-      .from(pertandingan)
-      .where(
-        and(
-          eq(pertandingan.kelas_id, kelasId),
-          eq(pertandingan.tournament_id, tournamentId),
-          eq(pertandingan.ronde, ronde),
-        ),
-      )
-      .all()
+  const finalRound = rounds[0]!
+  const semiRound = rounds[1]!
+  const matchesInRound = (ronde: number) => matches.filter((match) => match.ronde === ronde)
 
   const finalMatch = matchesInRound(finalRound)[0]
   if (!finalMatch) return {}
-  const finalEliminasi = listEliminasi(finalMatch.id, database)
+  const finalEliminasi = graph.eliminasiFor(finalMatch.id)
   if (!finalEliminasi) return {}
-  const merahFinal = findRootPertandingan(finalEliminasi.pemenang_a_id, database)
-  const biruFinal = findRootPertandingan(finalEliminasi.pemenang_b_id, database)
+  const merahFinal = graph.resolveRoot(finalEliminasi.pemenang_a_id)
+  const biruFinal = graph.resolveRoot(finalEliminasi.pemenang_b_id)
   if (merahFinal === null || biruFinal === null) return {}
 
-  const toEntry = (root: typeof merahFinal): JuaraEntry['pesilat'] =>
-    root && 'isBye' in root ? { isBye: true } : pesilatSnapshot(root!, database)
+  const toEntry = (root: PesertaRoot): JuaraEntry['pesilat'] =>
+    root && 'isBye' in root ? { isBye: true } : graph.snapshot(root!)
 
   const juaraList: JuaraEntry[] = []
   if (finalMatch.pemenang === 'MERAH') {
@@ -1602,16 +1700,14 @@ export function getRekapJuara(kelasId: number, tournamentId: number, database: D
   }
 
   // Legacy only inspects semifinal matches that have an ELIMINASI child row.
-  const semifinalists: (PesilatWithRelations | { isBye: true })[] = []
+  const semifinalists: PesertaRoot[] = []
   for (const semiFinal of matchesInRound(semiRound)) {
-    const eliminasiRow = listEliminasi(semiFinal.id, database)
+    const eliminasiRow = graph.eliminasiFor(semiFinal.id)
     if (!eliminasiRow) continue
-    const merah = findRootPertandingan(eliminasiRow.pemenang_a_id, database)
-    const biru = findRootPertandingan(eliminasiRow.pemenang_b_id, database)
-    if (merah && 'isBye' in merah) semifinalists.push(merah)
-    else if (merah) semifinalists.push(merah)
-    if (biru && 'isBye' in biru) semifinalists.push(biru)
-    else if (biru) semifinalists.push(biru)
+    const merah = graph.resolveRoot(eliminasiRow.pemenang_a_id)
+    const biru = graph.resolveRoot(eliminasiRow.pemenang_b_id)
+    semifinalists.push(merah)
+    semifinalists.push(biru)
   }
 
   const finalistIds = new Set<number>()
@@ -1620,9 +1716,9 @@ export function getRekapJuara(kelasId: number, tournamentId: number, database: D
   }
   for (const semifinalist of semifinalists) {
     // Legacy `if (sm.id)` skipped the `{isBye:true}` sentinel.
-    if ('isBye' in semifinalist) continue
+    if (!semifinalist || 'isBye' in semifinalist) continue
     if (!finalistIds.has(semifinalist.id)) {
-      juaraList.push({ nomorJuara: 3, pesilat: pesilatSnapshot(semifinalist, database) })
+      juaraList.push({ nomorJuara: 3, pesilat: graph.snapshot(semifinalist) })
     }
   }
 
@@ -1634,6 +1730,18 @@ export function getRekapJuara(kelasId: number, tournamentId: number, database: D
     juara2: juaraList.find((entry) => entry.nomorJuara === 2),
     juara3: juaraList.filter((entry) => entry.nomorJuara === 3),
   }
+}
+
+/**
+ * `RekapService.getRekapJuara(kelas_id, tournament_id)` for one class — the
+ * legacy entry point, backed by the batched loader.
+ */
+export function getRekapJuara(
+  kelasId: number,
+  tournamentId: number,
+  database: Db = appDb(),
+): RekapJuaraResult {
+  return getRekapJuaraBatch([kelasId], tournamentId, database).results.get(kelasId) ?? {}
 }
 
 /* ------------------------------------------------------------------------- */

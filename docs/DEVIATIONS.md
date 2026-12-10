@@ -22,7 +22,7 @@ Legend: **[S]** security · **[D]** data integrity · **[B]** legacy bug fix ·
 | S2 | PDF export loaded a **client-supplied absolute URL** into Chromium (SSRF, metadata IPs, `file:`, `javascript:`). | `printed_url` must be a same-origin path or the app's own origin; anything else → 400. The scoring screens' own URLs still work. | [S] |
 | S3 | Winner announcement redirected to the client-supplied `url` form field (open redirect). | Same-origin relative paths only; otherwise `/`. | [S] |
 | S4 | GET is unprotected by CSRF while 9 GET routes mutate state (links in the UI). | The same 9 routes still work from plain `<a href>` (frozen markup), but a same-origin guard (`Sec-Fetch-Site` / `Origin` / `Referer`) rejects cross-site requests with 403. | [S] |
-| S5 | No authentication anywhere. | Unchanged (adding login pages would change the UI). An optional `APP_BASIC_AUTH=user:pass` gate exists, off by default. Backlog in `docs/SECURITY.md`. | [V] off |
+| S5 | No authentication anywhere. | Unchanged by default (adding login pages would change the UI). An optional `APP_BASIC_AUTH=user:pass` gate is enforced when set (401 + `WWW-Authenticate`, constant-time compare, no markup change). Backlog in `docs/SECURITY.md`. | [V] off |
 
 ## 2. Data integrity
 

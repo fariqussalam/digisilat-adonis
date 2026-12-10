@@ -18,6 +18,7 @@
  *  4. unselected (empty) `kelas`/`kategori` selects are dropped instead of
  *     binding `''` to an INTEGER FK.
  */
+import { loadKategoriSeniMap, loadKontingenMap } from '../db/batch'
 import { db as appDb, type Db } from '../db/client'
 import {
   createOfficial,
@@ -80,12 +81,24 @@ export function getPesilatTandingList(tournamentId: number, database: Db = appDb
   return listPesilatWithRelations(tournamentId, database)
 }
 
-/** `PesilatService.getPesilatSeniList` (relation key is `kategoriSeni`). */
+/**
+ * `PesilatService.getPesilatSeniList` (relation key is `kategoriSeni`).
+ * Batched (was one kategori + one kontingen query per athlete).
+ */
 export function getPesilatSeniList(tournamentId: number, database: Db = appDb()): PesilatSeniListRow[] {
-  return listPesilatSeni({ tournamentId }, database).map((row) => ({
+  const rows = listPesilatSeni({ tournamentId }, database)
+  const kategoriMap = loadKategoriSeniMap(
+    rows.map((row) => row.kategori_seni_id),
+    database,
+  )
+  const kontingenMap = loadKontingenMap(
+    rows.map((row) => row.kontingen_id),
+    database,
+  )
+  return rows.map((row) => ({
     ...row,
-    kategoriSeni: findKategoriSeni(row.kategori_seni_id, database) ?? null,
-    kontingen: row.kontingen_id === null ? null : findKontingen(row.kontingen_id, database) ?? null,
+    kategoriSeni: kategoriMap.get(row.kategori_seni_id) ?? null,
+    kontingen: row.kontingen_id === null ? null : kontingenMap.get(row.kontingen_id) ?? null,
   }))
 }
 

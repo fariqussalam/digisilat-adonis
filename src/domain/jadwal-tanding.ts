@@ -57,17 +57,14 @@
  * - **DOCX content type** stays `application/octet-stream` (legacy
  *   `response.type`), even though the file is a `.docx`.
  */
-import { and, eq, isNull } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
+import { TandingGraph, type PesertaRoot } from '../db/batch'
 import { db as appDb, type Db } from '../db/client'
 import {
   findKelas,
   findPertandingan,
-  findPesilatWithRelations,
-  findRootPertandingan,
   findTournament,
-  listEliminasi,
   listKelas,
-  listKualifikasi,
   listPertandingan,
   listTandingPenilaian,
   listUndian,
@@ -77,14 +74,12 @@ import {
   updateTournament,
 } from '../db/repos'
 import {
-  eliminasi as eliminasiTable,
-  kualifikasi as kualifikasiTable,
   pertandingan as pertandinganTable,
   type Kelas,
   type Pertandingan,
   type Tournament,
 } from '../db/schema'
-import { pesilatSnapshot, type PesilatSnapshot } from '../db/snapshots'
+import type { PesilatSnapshot } from '../db/snapshots'
 import { buildDewanJuri } from './payloads/tanding'
 import {
   collectPesertaUndian,
@@ -157,36 +152,14 @@ export function getPertandinganStatus(status: string | null | undefined): { name
   return pertandinganStatus(status ?? 'BELUM_DIMULAI')
 }
 
-function snapshotPeserta(
-  peserta: ReturnType<typeof resolvedParticipants>['merah'],
-  database: Db,
-): PerMatchPeserta {
+/**
+ * Snapshot a resolved participant for the frozen `merah`/`biru` cell.
+ * `{isBye:true}` is carried verbatim; a missing participant is `null`.
+ */
+function snapshotPeserta(peserta: PesertaRoot, graph: TandingGraph): PerMatchPeserta {
   if (!peserta) return null
   if ('isBye' in peserta) return { isBye: true }
-  return pesilatSnapshot(peserta, database)
-}
-
-type RootPeserta = ReturnType<typeof findRootPertandingan>
-
-function resolvedParticipants(
-  pertandingan: Pertandingan,
-  database: Db,
-): { merah: RootPeserta | undefined; biru: RootPeserta | undefined } {
-  if (pertandingan.jenis === 'KUALIFIKASI') {
-    // Round 1 stores **pesilat** ids (legacy `getPesilatTanding`), not feeder
-    // match ids — the naming trap audit 03 §1.3 calls out.
-    const child = listKualifikasi(pertandingan.id, database)
-    return {
-      merah: child?.merah_id == null ? undefined : findPesilatWithRelations(child.merah_id, database),
-      biru: child?.biru_id == null ? undefined : findPesilatWithRelations(child.biru_id, database),
-    }
-  }
-  const child = listEliminasi(pertandingan.id, database)
-  if (!child) return { merah: undefined, biru: undefined }
-  return {
-    merah: findRootPertandingan(child.pemenang_a_id, database),
-    biru: findRootPertandingan(child.pemenang_b_id, database),
-  }
+  return graph.snapshot(peserta)
 }
 
 /* ------------------------------------------------------------------------- */
@@ -203,27 +176,36 @@ function resolvedParticipants(
  *
  * A derived bye winner (`merah.isBye` -> BIRU, `biru.isBye` -> MERAH) is shown
  * but **not persisted** (audit 03 §8.3.2 fix).
+ *
+ * Pure over the `TandingGraph`: the same function serves `prosesPertandingan`
+ * (one match) and `getPertandinganList` (all matches, batched) so both paths can
+ * never drift. It issues no SQL when the graph was primed for the tournament
+ * (per-row loaders were the documented N+1, audit 03 §11).
  */
-export function prosesPertandingan(
-  pertandingan: Pertandingan,
-  database: Db = appDb(),
-): PertandinganListItem | null {
-  const participants = resolvedParticipants(pertandingan, database)
+function composeListItem(pertandingan: Pertandingan, graph: TandingGraph): PertandinganListItem | null {
+  let merah: PesertaRoot = null
+  let biru: PesertaRoot = null
 
   if (pertandingan.jenis === 'KUALIFIKASI') {
-    const child = listKualifikasi(pertandingan.id, database)
+    const child = graph.kualifikasiFor(pertandingan.id)
     if (!child) return null
     if (child.merah_id === null && child.biru_id === null) return null
-  } else if (!participants.merah || !participants.biru) {
+    merah = child.merah_id === null ? null : graph.pesertaFor(child.merah_id)
+    biru = child.biru_id === null ? null : graph.pesertaFor(child.biru_id)
+  } else {
+    const child = graph.eliminasiFor(pertandingan.id)
+    if (!child) return null
+    merah = graph.resolveRoot(child.pemenang_a_id)
+    biru = graph.resolveRoot(child.pemenang_b_id)
     // Legacy wrote the bye winner before this check but still returned null.
-    return null
+    if (!merah || !biru) return null
   }
 
   let pemenang: PertandinganListItem['pemenang'] = pertandingan.pemenang
   let status = pertandingan.status
   if (pertandingan.jenis === 'ELIMINASI') {
-    const merahBye = Boolean(participants.merah && 'isBye' in participants.merah)
-    const biruBye = Boolean(participants.biru && 'isBye' in participants.biru)
+    const merahBye = Boolean(merah && 'isBye' in merah)
+    const biruBye = Boolean(biru && 'isBye' in biru)
     if (merahBye) {
       pemenang = 'BIRU'
       status = 'SELESAI'
@@ -250,15 +232,86 @@ export function prosesPertandingan(
     jenis: pertandingan.jenis,
     nomor_gelanggang: pertandingan.nomor_gelanggang,
     nomor_partai: pertandingan.nomor_partai,
-    merah: snapshotPeserta(participants.merah, database),
-    biru: snapshotPeserta(participants.biru, database),
-    kelas: findKelas(pertandingan.kelas_id, database) ?? null,
+    merah: snapshotPeserta(merah, graph),
+    biru: snapshotPeserta(biru, graph),
+    kelas: graph.kelasFor(pertandingan.kelas_id),
   }
+}
+
+/**
+ * Build the graph for a set of already-fetched matches.
+ *
+ * With `complete` the rows already cover the bracket, so loading the child rows
+ * (2 queries) is all that is needed; otherwise the whole tournament bracket is
+ * primed (1 query) instead of walking the feeder closure level by level.
+ * `preloadParticipants` then loads every pesilat + kelas + kontingen +
+ * `legacy_ref` override the winner walk can reach (≤4 queries). `kelasList` lets
+ * the caller hand over rows it already has (the jadwal page loads them for its
+ * filter), saving one query.
+ */
+function buildTandingGraph(
+  rows: readonly Pertandingan[],
+  tournamentId: number,
+  database: Db,
+  options: {
+    kelasList?: readonly import('../db/schema').Kelas[]
+    /**
+     * `true` when `rows` already contains every match the feeder walk can reach
+     * (the unfiltered tournament list, or a kelas-filtered list — feeders always
+     * live in the same class). `false` for a venue-filtered list or a single
+     * match: priming the whole tournament bracket (1 query) is much cheaper than
+     * walking the feeder closure one bracket level at a time.
+     */
+    complete?: boolean
+  } = {},
+): TandingGraph {
+  const graph = new TandingGraph(database)
+  // An empty page (e.g. a venue with no matches) needs no queries at all.
+  if (rows.length === 0) return graph
+  const complete = options.complete ?? false
+  if (complete) graph.addMatches(rows)
+  else graph.primeTournament(tournamentId)
+  if (options.kelasList) graph.addKelas(options.kelasList)
+  else if (rows.length > 0 || !complete) graph.primeKelas(tournamentId)
+  graph.ensureClosure(complete ? rows.map((row) => row.id) : [...graph.matchIds()])
+  graph.preloadParticipants()
+  return graph
+}
+
+/**
+ * `PertandinganService.prosesPertandingan` for one match.
+ *
+ * Kept as the public single-match entry point used by the live screens; it now
+ * builds the same batched graph as the list path instead of issuing ~12 queries.
+ */
+export function prosesPertandingan(
+  pertandingan: Pertandingan,
+  database: Db = appDb(),
+): PertandinganListItem | null {
+  const graph = buildTandingGraph([pertandingan], pertandingan.tournament_id, database)
+  return composeListItem(pertandingan, graph)
 }
 
 /* ------------------------------------------------------------------------- */
 /* Lists / active match                                                       */
 /* ------------------------------------------------------------------------- */
+
+/** Parse the legacy `kelas` / `nomor_gelanggang` query strings into SQL filters. */
+function resolveTandingFilter(filter: PertandinganFilter): {
+  kelasId: number | null
+  nomorGelanggang: number | null
+} {
+  const kelas = filter.kelas
+  const kelasId =
+    kelas === 'all' || kelas === null || kelas === undefined || kelas === '' ? null : toId(kelas)
+
+  let nomorGelanggang: number | null = null
+  const venue = filter.nomor_gelanggang
+  if (venue && venue !== 'not_null' && venue !== '') {
+    nomorGelanggang = toId(venue)
+  }
+  return { kelasId, nomorGelanggang }
+}
 
 /**
  * `PertandinganService.getPertandinganList({kelas,nomor_gelanggang}, id, withoutData)`.
@@ -272,17 +325,7 @@ export function getPertandinganList(
   withoutData = true,
   database: Db = appDb(),
 ): PertandinganListItem[] {
-  const kelas = filter.kelas
-  const kelasId =
-    kelas === 'all' || kelas === null || kelas === undefined || kelas === ''
-      ? null
-      : toId(kelas)
-
-  let nomorGelanggang: number | null = null
-  const venue = filter.nomor_gelanggang
-  if (venue && venue !== 'not_null' && venue !== '') {
-    nomorGelanggang = toId(venue)
-  }
+  const { kelasId, nomorGelanggang } = resolveTandingFilter(filter)
 
   const rows = listPertandingan(
     {
@@ -293,9 +336,30 @@ export function getPertandinganList(
     database,
   ).sort((a, b) => a.id - b.id)
 
+  // A venue filter is the only case where `rows` cannot cover the feeder walk.
+  const complete = kelasId !== null || nomorGelanggang === null
+  return composePertandinganList(rows, tournamentId, withoutData, database, { complete })
+}
+
+/**
+ * Batched `getPertandinganList` body shared with `getJadwalTandingPage` (which
+ * already has the kelas rows in hand). Constant queries: 1 match list (caller) +
+ * 1 kelas + kualifikasi/eliminasi closure + 4 relation batches.
+ */
+function composePertandinganList(
+  rows: readonly Pertandingan[],
+  tournamentId: number,
+  withoutData: boolean,
+  database: Db,
+  options: {
+    kelasList?: readonly import('../db/schema').Kelas[]
+    complete?: boolean
+  } = {},
+): PertandinganListItem[] {
+  const graph = buildTandingGraph(rows, tournamentId, database, options)
   const responseList: PertandinganListItem[] = []
   for (const row of rows) {
-    const resp = prosesPertandingan(row, database)
+    const resp = composeListItem(row, graph)
     if (!resp) continue
     if (withoutData) resp.data_pertandingan = null
     responseList.push(resp)
@@ -362,7 +426,15 @@ export function getJadwalTandingPage(
   const kelas =
     query.kelas === null || query.kelas === undefined ? null : String(query.kelas)
   const kelasList = listKelas(tournamentId, database)
-  const pertandinganList = getPertandinganList({ kelas }, tournamentId, true, database)
+  const { kelasId } = resolveTandingFilter({ kelas })
+  const rows = listPertandingan(
+    kelasId === null ? { tournamentId } : { tournamentId, kelasId },
+    database,
+  ).sort((a, b) => a.id - b.id)
+  const pertandinganList = composePertandinganList(rows, tournamentId, true, database, {
+    kelasList,
+    complete: true,
+  })
 
   const jumlahGelanggang = toId(tournament.jumlah_gelanggang) ?? 0
   const gelanggangMap: Record<string, PertandinganListItem[]> = {}
@@ -484,52 +556,6 @@ interface LegacyRoundResult {
   pertandingan_id: number | null
 }
 
-/** `Kualifikasi.query().where({merah_id, biru_id})`, NULL-aware. */
-function findKualifikasiByPesilat(
-  merahId: number | null,
-  biruId: number | null,
-  database: Db,
-): { pertandingan_id: number } | undefined {
-  const merahClause = merahId === null ? isNull(kualifikasiTable.merah_id) : eq(kualifikasiTable.merah_id, merahId)
-  const biruClause = biruId === null ? isNull(kualifikasiTable.biru_id) : eq(kualifikasiTable.biru_id, biruId)
-  return database
-    .select({ pertandingan_id: kualifikasiTable.pertandingan_id })
-    .from(kualifikasiTable)
-    .where(and(merahClause, biruClause))
-    .get()
-}
-
-/** `Eliminasi.query().where({pemenang_a_id, pemenang_b_id})`, NULL-aware. */
-function findEliminasiByFeeders(
-  feederA: number | null,
-  feederB: number | null,
-  database: Db,
-): { pertandingan_id: number } | undefined {
-  // Legacy queried `where({pemenang_b_id: null})`, which matched nothing; a null
-  // feeder therefore resolves to "not found" (and crashed later — guarded here).
-  if (feederA === null && feederB === null) return undefined
-  const aClause = feederA === null ? isNull(eliminasiTable.pemenang_a_id) : eq(eliminasiTable.pemenang_a_id, feederA)
-  const bClause = feederB === null ? isNull(eliminasiTable.pemenang_b_id) : eq(eliminasiTable.pemenang_b_id, feederB)
-  return database
-    .select({ pertandingan_id: eliminasiTable.pertandingan_id })
-    .from(eliminasiTable)
-    .where(and(aClause, bClause))
-    .get()
-}
-
-function findEliminasiByFeeder(
-  side: 'a' | 'b',
-  feederId: number,
-  database: Db,
-): { pertandingan_id: number } | undefined {
-  const column = side === 'a' ? eliminasiTable.pemenang_a_id : eliminasiTable.pemenang_b_id
-  return database
-    .select({ pertandingan_id: eliminasiTable.pertandingan_id })
-    .from(eliminasiTable)
-    .where(eq(column, feederId))
-    .get()
-}
-
 /** `mapUndianToBagan` (`PertandinganService.js:403-421`) — skips missing entries. */
 function mapUndianToBaganMatchups(
   pesertaUndian: readonly CollectedPeserta[],
@@ -560,7 +586,7 @@ function mapUndianToBaganMatchups(
  */
 function getFirstRoundMatchups(
   teams: (CollectedPeserta | null | undefined)[][],
-  database: Db,
+  graph: TandingGraph,
 ): LegacyRoundResult[] {
   const firstRoundResult: LegacyRoundResult[] = []
   for (const team of teams) {
@@ -572,12 +598,12 @@ function getFirstRoundMatchups(
       const result: LegacyRoundResult = { winner: null, result: [null, null], pertandingan_id: null }
       if (team[1] == null) {
         result.winner = team[0]!.pesilat_id
-        const kualifikasi = findKualifikasiByPesilat(result.winner, null, database)
-        if (kualifikasi) result.pertandingan_id = kualifikasi.pertandingan_id
+        const kualifikasiId = graph.kualifikasiIdByPair(result.winner, null)
+        if (kualifikasiId !== undefined) result.pertandingan_id = kualifikasiId
       } else {
         result.winner = team[1]!.pesilat_id
-        const kualifikasi = findKualifikasiByPesilat(null, result.winner, database)
-        if (kualifikasi) result.pertandingan_id = kualifikasi.pertandingan_id
+        const kualifikasiId = graph.kualifikasiIdByPair(null, result.winner)
+        if (kualifikasiId !== undefined) result.pertandingan_id = kualifikasiId
       }
       firstRoundResult.push(result)
       continue
@@ -585,12 +611,12 @@ function getFirstRoundMatchups(
 
     const merahId = team[0]!.pesilat_id
     const biruId = team[1]!.pesilat_id
-    const kualifikasi = findKualifikasiByPesilat(merahId, biruId, database)
+    const kualifikasiId = graph.kualifikasiIdByPair(merahId, biruId)
     // Legacy `if (kualifikasi) { … }` — a miss pushes NOTHING, which is what
     // produces the empty `results` array on the seeded kelas 3.
-    if (!kualifikasi) continue
+    if (kualifikasiId === undefined) continue
 
-    const pertandingan = findPertandingan(kualifikasi.pertandingan_id, database)
+    const pertandingan = graph.match(kualifikasiId)
     if (!pertandingan) continue
     firstRoundResult.push({
       winner: winnerFromMatch(pertandingan, merahId, biruId),
@@ -632,7 +658,7 @@ function winnerFromMatch(
  */
 function getRoundResult(
   matchups: { winner: number | null; pertandingan_id: number | null }[][],
-  database: Db,
+  graph: TandingGraph,
 ): LegacyRoundResult[] {
   const newMatchups: LegacyRoundResult[] = []
   for (const pair of matchups) {
@@ -653,26 +679,24 @@ function getRoundResult(
     if (first.pertandingan_id === null) {
       result.winner = second.winner
       if (second.pertandingan_id !== null) {
-        const eliminasi = findEliminasiByFeeder('b', second.pertandingan_id, database)
-        result.pertandingan_id = eliminasi?.pertandingan_id ?? null
+        result.pertandingan_id = graph.eliminasiIdByFeeder('b', second.pertandingan_id) ?? null
       }
       newMatchups.push(result)
       continue
     }
     if (second.pertandingan_id === null) {
       result.winner = first.winner
-      const eliminasi = findEliminasiByFeeder('a', first.pertandingan_id, database)
-      result.pertandingan_id = eliminasi?.pertandingan_id ?? null
+      result.pertandingan_id = graph.eliminasiIdByFeeder('a', first.pertandingan_id) ?? null
       newMatchups.push(result)
       continue
     }
 
-    const eliminasi = findEliminasiByFeeders(first.pertandingan_id, second.pertandingan_id, database)
-    if (!eliminasi) {
+    const eliminasiId = graph.eliminasiIdByPair(first.pertandingan_id, second.pertandingan_id)
+    if (eliminasiId === undefined) {
       newMatchups.push(result)
       continue
     }
-    const pertandingan = findPertandingan(eliminasi.pertandingan_id, database)
+    const pertandingan = graph.match(eliminasiId)
     if (!pertandingan) {
       newMatchups.push(result)
       continue
@@ -729,7 +753,17 @@ export function getBracketInfo(kelasId: number, database: Db = appDb()): Bracket
     return [red, blue]
   })
 
-  const firstRoundResult = getFirstRoundMatchups(teams, database)
+  // One bracket graph for the whole kelas: matches + kualifikasi/eliminasi child
+  // rows (3 batched queries) replace the per-team/per-feeder lookups.
+  const matchRows = listPertandingan(
+    { tournamentId: tournament?.id ?? kelas.tournament_id, kelasId: kelas.id },
+    database,
+  )
+  const graph = new TandingGraph(database)
+  graph.addMatches(matchRows)
+  graph.ensureChildren(matchRows.map((row) => row.id))
+
+  const firstRoundResult = getFirstRoundMatchups(teams, graph)
   const bracketData: BracketInfo['bracketData'] = {
     teams: initialTeams,
     results: [firstRoundResult.map((entry) => entry.result)],
@@ -742,7 +776,7 @@ export function getBracketInfo(kelasId: number, database: Db = appDb()): Bracket
   }))
   while (sisaPeserta > 1) {
     const roundResults = chunkPairsLegacy(matchups).flatMap((pair) =>
-      getRoundResult([pair as { winner: number | null; pertandingan_id: number | null }[]], database),
+      getRoundResult([pair as { winner: number | null; pertandingan_id: number | null }[]], graph),
     )
     sisaPeserta = roundResults.length
     bracketData.results.push(roundResults.map((entry) => entry.result))
