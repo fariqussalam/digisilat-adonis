@@ -30,7 +30,66 @@ landed, the exact gate command(s) and the result. Unverified claims do not go he
     (`tests/views`, 53 tests, 0 fail).
   - `bun run typecheck` clean.
 
-## Pending
+## 2026-12-10 — P0.2 HTTP core
 
-P0.2 HTTP core · P0.4 realtime · P0.5 exports · P0.6 verification harness ·
-P1 data layer — in flight (see team board).
+- `src/app.ts` (Elysia: static-first, body parsing 20 MB, CSRF double-submit,
+  same-origin guard for the 9 GET-side-effect routes, shield headers, 73 frozen
+  routes, handler auto-discovery with 501 fallback), `src/server.ts`
+  (single `Bun.serve`, `/socket.io/*` → realtime engine, `startServer()` used by
+  tests), `src/http/*` (context/registry/body/csrf/cookies/guards/response/
+  tournament), `src/static/*` (legacy URLs + `mime@1.4.1` types, ETag/304,
+  traversal guards).
+- Gate: `bun test tests/http` → 54 pass; `bun test` → 194 pass / 0 fail;
+  `bun run typecheck` clean; `PORT=0 bun src/server.ts` boots; GET `/` 200,
+  `/css/app.css` `text/css`, `/js/app.js` `application/javascript`, POST without
+  CSRF 403, unknown handler 501.
+
+## 2026-12-10 — P0.4 realtime transport
+
+- `src/realtime/{index,contract,handlers}.ts`: socket.io 4.8.4 +
+  `@socket.io/bun-engine` (protocol v5 / EIO=4, unchanged 4.1.2 client bundle),
+  room `${type}-${pertandinganId}`, full 16-event C→S catalogue, `RealtimeServices`
+  seam for P4/P5, `timer-command` verbatim relay, exact-room refresh.
+- Gate: `bun test tests/realtime` → 19 pass (joins, upgrades, room separation,
+  clamps, service delegation, null suppression).
+
+## 2026-12-10 — P1 data layer
+
+- 19-table STRICT schema + drizzle migration; importer preserves ids, drops the 9
+  documented dirty rows, extracts 184 `tanding_penilaian` rows, normalises
+  `alasan_kemenangan`; `foreign_key_check` empty; payload composers deep-equal
+  the captured `tanding-13` and `seni-5` payloads (relations resolved from live
+  tables, JSON blobs inert); `listKategori` + `getRekapJuara` match their
+  fixtures.
+- Gate: `bun run db:import` exit 0 + report; `bun run db:seed --force`;
+  `bun test tests/db` → 48 pass. `service-parity` 6/9 (rest are P3-owned or
+  fixture-normalisation work, tracked with the verify agent).
+
+## 2026-12-10 — P0.5 exports
+
+- `src/exports/{xlsx,docx,pdf,filenames}.ts`: template-driven XLSX/DOCX with the
+  exact legacy filenames; PDF via cached Chromium with shared-lib fallback (legacy
+  dewan page renders: 975,399 B, Letter landscape) — no skip.
+- Gate: `bun test tests/exports` → 20 pass.
+
+## 2026-12-10 — P0.6 verification harness
+
+- `scripts/verify.sh` + `scripts/verify/*`: http/service/socket/db/screenshot
+  parity runners with normalisation, reports, pixel diff.
+- Gate: oracle self-test 19/19 http, 6/6 socket, 98/98 db, 18/18 screenshots with
+  0 differing pixels (proves the harness before the new app is complete).
+
+## Integration snapshot (after P0/P1)
+
+- `bun test` 194 pass / 0 fail; `bun run typecheck` clean.
+- New app boots from `data/digisilat.sqlite`; `GET /` byte-identical to the
+  oracle; other routes still 501 until P2-P5.
+- `http-parity` 1/19 (expected), `socket-parity` 3/6 (no services yet),
+  `db-parity` 72/91 (documented cleanup deltas — verifier expected-cleanup mode
+  in flight).
+
+## In flight
+
+P2 admin CRUD (task-6) · P3 draws/schedule (task-7) · P5 seni (task-9) ·
+verifier follow-ups (summary bug, expected-cleanup mode, service normalisation,
+full-sweep mode). P4 tanding-live is queued behind P3's match-list composer.
