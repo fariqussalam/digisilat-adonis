@@ -274,7 +274,12 @@ export function createContext(options: CreateContextOptions): HandlerContext {
         { flash, ...locals },
         {
           csrfToken: options.csrfToken,
-          url: `${url.pathname}${url.search}`,
+          // The legacy `url` view global is the PATHNAME ONLY (Adonis
+          // AppProvider shares `request.url()` whose query string is stripped):
+          // the sidebar uses `url.includes(...)`, and passing `?kategori=…`
+          // would light up the "Kategori" item on /undian/seni. Verified against
+          // the oracle: /undian/seni?kategori=1 has exactly one active item.
+          url: url.pathname,
           activeTournament: options.activeTournament,
         },
       )

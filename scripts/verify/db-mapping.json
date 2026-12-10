@@ -119,5 +119,18 @@
         5
       ]
     }
+  },
+  "expectedCleanup": {
+    "$comment": "Applied by db-parity --cleanup on/auto for a DB produced by the P1 importer. Drops/neutralisation/counts come from src/db/import.ts LEGACY_CLEANUP/expectedCleanCounts(); only the value maps and label-column pairs that the new schema normalises live here. Add an entry only for a documented importer normalisation; never to hide data loss.",
+    "valueMaps": {
+      "pertandingan.alasan_kemenangan": {
+        "Menang Teknk": "MENANG_TEKNIK",
+        "Menang Angka": "MENANG_ANGKA",
+        "Menang Mutlak": "MENANG_MUTLAK"
+      }
+    },
+    "labelColumns": {
+      "pertandingan.alasan_kemenangan": "alasan_kemenangan_label"
+    }
   }
 }

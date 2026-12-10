@@ -220,6 +220,37 @@ export function toJsonSafe(value: unknown): unknown {
   return value
 }
 
+/**
+ * Legacy service fixtures are raw Lucid model dumps for some lists
+ * (`kategori-seni-list`): each row is
+ *   { "__setters__": […], "$attributes": {...}, "$persisted": true,
+ *     "$originalAttributes": {...}, "$relations": {}, … }
+ * That is a serialisation artefact, not the API contract. The fixture side is
+ * normalised by hoisting `$attributes` (recursively) and merging `$relations`
+ * (also recursively); every other `$*`/`__setters__` key is dropped.
+ *
+ * Applied to service fixtures only — HTTP/socket payloads are already plain.
+ */
+export function normaliseLucidDump(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((entry) => normaliseLucidDump(entry))
+  if (!isPlainObject(value)) return value
+
+  const attributes = (value as Record<string, unknown>).$attributes
+  if (isPlainObject(attributes)) {
+    const out: Record<string, unknown> = {}
+    for (const [key, entry] of Object.entries(attributes)) out[key] = normaliseLucidDump(entry)
+    const relations = (value as Record<string, unknown>).$relations
+    if (isPlainObject(relations)) {
+      for (const [key, entry] of Object.entries(relations)) out[key] = normaliseLucidDump(entry)
+    }
+    return out
+  }
+
+  const out: Record<string, unknown> = {}
+  for (const [key, entry] of Object.entries(value)) out[key] = normaliseLucidDump(entry)
+  return out
+}
+
 const jakartaFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jakarta',
   year: 'numeric',
