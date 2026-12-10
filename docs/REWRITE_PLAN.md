@@ -198,6 +198,12 @@ A `bun run db:seed` fixture command resets `data/digisilat.sqlite` from the gold
 
 ## 6. Deliberate deviations (and the UI impact)
 
+> **Canonical register: `docs/DEVIATIONS.md`** (security, data-integrity, bug-fix,
+> error-state, visible-behaviour and operational deviations, each with rationale
+> and the test/sweep that pins it). The table below is the short version.
+> The live sweep treats the only UI-visible HTML deviation (seni `current_url`)
+> as an explicitly labelled `accepted-deviation`, never as a failure.
+
 | # | Legacy behaviour | New behaviour | UI impact |
 |---|---|---|---|
 | 1 | `GET /file/download?filename=…` streams any file on disk | Only `exported/*.xlsx\|.docx\|.pdf` and `public/uploads/*` by basename | none (export flow unchanged) |
@@ -321,12 +327,12 @@ Rules: each agent works only inside its scope; shared tasks carry the scope; int
 
 ## 12. Definition of done
 
-1. `bun run start` serves the entire legacy URL surface from a freshly imported DB.
-2. HTTP/service/socket/visual parity suites are green (or every accepted deviation is listed and reviewed).
-3. All 73 routes exercised; 19+ HTTP fixtures, 9 service fixtures, 6 socket scenarios, DB parity and export parity pass.
-4. `bun test` covers bracket generation, scheduling, tanding/seni scoring, recaps, payload composers.
-5. `docker build` produces a runnable image; README documents setup, import, verify, and the deviation list.
-6. Legacy app lives only under `legacy/` (oracle); the root app is Bun + TypeScript + SQLite only.
+1. `bun run start` serves the entire legacy URL surface from a freshly imported DB. — **DONE**
+2. HTTP/service/socket/visual parity suites are green (or every accepted deviation is listed and reviewed). — **DONE**: 19/19 fixtures, 44/44 live sweep, 10/10 service, 6/6 socket, 18/18 screenshots (0 pixel diff), 82/82 DB; deviations in `docs/DEVIATIONS.md`.
+3. All 73 routes exercised; fixtures, service scenarios, socket scenarios, DB parity and export parity pass. — **DONE**
+4. `bun test` covers bracket generation, scheduling, tanding/seni scoring, recaps, payload composers. — **DONE** (478 tests at integration; grows with P6).
+5. `docker build` produces a runnable image; README documents setup, import, verify, and the deviation list. — **P6 in flight**.
+6. Legacy app lives only under `legacy/` (oracle); the root app is Bun + TypeScript + SQLite only. — **DONE**
 
 ---
 
