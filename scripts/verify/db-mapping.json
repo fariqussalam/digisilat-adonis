@@ -1,0 +1,123 @@
+{
+  "$comment": "Table mapping for scripts/verify/db-parity.ts. Legacy fixture rows (fixtures/legacy/db/seed.json) are the source of truth; this file tells the harness how to find them in a DIFFERENT (normalised) schema. Defaults are identity. Every override is documented below and in scripts/verify/README.md. Deleting/weakening an entry weakens the DB gate \u2014 do not use this file to hide real data loss.",
+  "defaults": {
+    "required": true,
+    "sampleRows": 3
+  },
+  "tables": {
+    "adonis_schema": {
+      "required": false,
+      "note": "Legacy Adonis migration bookkeeping (26 rows). The rewrite uses drizzle/__drizzle_migrations; when present (legacy seed DB) it is still compared."
+    },
+    "users": {
+      "required": false,
+      "note": "Legacy auth table, always empty (no auth in legacy or rewrite). Optional in the new schema."
+    },
+    "kualifikasi": {
+      "required": false,
+      "sampleIds": [
+        7,
+        12
+      ]
+    },
+    "eliminasi": {
+      "required": false,
+      "sampleIds": [
+        5,
+        8
+      ]
+    },
+    "pertandingan": {
+      "ignoreColumns": [
+        "data_pertandingan"
+      ],
+      "note": "data_pertandingan is a legacy JSON blob normalised into tanding_penilaian in the rewrite; payload shape is covered by service/socket parity instead. Every other column is compared.",
+      "sampleIds": [
+        11,
+        13,
+        14,
+        21
+      ]
+    },
+    "pertandingan_seni": {
+      "ignoreColumns": [
+        "data_pertandingan"
+      ],
+      "note": "See pertandingan.data_pertandingan; seni score trees are covered by service/socket parity.",
+      "sampleIds": [
+        4,
+        5,
+        6
+      ]
+    },
+    "settings": {
+      "note": "TEMPLATE_BAGAN / TEMPLATE_TANDING blobs must be carried over verbatim.",
+      "sampleIds": [
+        1,
+        2
+      ]
+    },
+    "undian": {
+      "sampleIds": [
+        1,
+        5
+      ]
+    },
+    "peserta_undian": {
+      "sampleIds": [
+        1,
+        12
+      ]
+    },
+    "tournament": {
+      "sampleIds": [
+        5,
+        6,
+        10
+      ]
+    },
+    "kelas": {
+      "sampleIds": [
+        1,
+        3,
+        33
+      ]
+    },
+    "kontingen": {
+      "sampleIds": [
+        5,
+        45
+      ]
+    },
+    "kategori_seni": {
+      "sampleIds": [
+        3,
+        16
+      ]
+    },
+    "pesilat": {
+      "sampleIds": [
+        2,
+        17
+      ]
+    },
+    "pesilat_seni": {
+      "sampleIds": [
+        2,
+        7
+      ]
+    },
+    "officials": {
+      "sampleIds": [
+        1,
+        6
+      ]
+    },
+    "jabatan": {
+      "sampleIds": [
+        1,
+        5
+      ]
+    }
+  }
+}
