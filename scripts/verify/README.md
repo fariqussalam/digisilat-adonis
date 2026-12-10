@@ -12,9 +12,10 @@ scripts/verify/
 ├── socket-parity.ts      6 recorded socket.io scenarios + lost-update concurrency test
 ├── db-parity.ts          row counts + sampled rows + PRAGMA checks against fixtures/legacy/db/seed.json
 ├── screenshots.ts        Chromium screenshots + dependency-free per-pixel diff
-├── adapters/services.ts  THE ONLY import point into src/ (documented contract below)
-├── db-mapping.json       legacy table/column -> normalised schema mapping
-├── lib/                  argv, report, compare, HTML normalisation, PNG codec, helpers
+├── adapters/services.ts  domain-function + importer-cleanup contract (documented below)
+├── adapters/routes.ts    lazy import of src/routes/manifest.ts for the --all sweep
+├── db-mapping.json       legacy table/column -> normalised schema mapping + expected cleanup
+├── lib/                  argv, report, compare, HTML normalisation, PNG codec, sweep planner
 └── .artifacts/           screenshots + JSON reports (gitignored)
 scripts/verify.sh         runs the suites whose target is configured, prints a summary table
 ```
@@ -37,6 +38,10 @@ bun scripts/verify/http-parity.ts   --base-url http://127.0.0.1:13333
 bun scripts/verify/socket-parity.ts --base-url http://127.0.0.1:13333
 bun scripts/verify/db-parity.ts     --db fixtures/legacy/db/digisilat.seed.sqlite
 
+# full GET sweep, oracle vs itself (P6 acceptance mode must be 100%):
+bun scripts/verify/http-parity.ts --all \
+  --base-url http://127.0.0.1:13333 --legacy-url http://127.0.0.1:13333
+
 # …or all at once (service-parity is NOT-READY until the new domain layer lands):
 scripts/verify.sh --legacy-url http://127.0.0.1:13333 --self-test --no-screenshots
 
@@ -55,8 +60,9 @@ Measured on the committed fixtures (oracle freshly restarted):
 | `http-parity` | **19/19 (100.00 %)** in ~1.3 s |
 | `socket-parity` | **6/6 (100.00 %)** in ~0.2 s |
 | `db-parity` (seed DB) | **98/98 (100.00 %)** in ~0.1 s |
+| `http-parity --all` (oracle vs oracle; 44 GET checks) | **44/44 (100.00 %)**, 11 documented skips |
 | `screenshots` (oracle vs oracle, all 16 HTML routes + 2 arena) | **18/18**, 0 differing pixels |
-| `service-parity` | NOT-READY (exit 2) until `src/` exposes the adapter contract |
+| `service-parity` | **8/8 compared (100 %)**, exit 2 NOT-READY while the P3 `getPertandinganList` composer is pending |
 
 > **Socket state warning.** `kontrol-ronde` and `input-skor` mutate the DB, and
 > the fixtures were captured in a fixed order: `input-skor` expects `ronde=2`
@@ -73,11 +79,11 @@ Measured on the committed fixtures (oracle freshly restarted):
 # new app only (fast): http + service + socket + db
 BASE_URL=http://127.0.0.1:3000 DB_PATH=data/digisilat.sqlite scripts/verify.sh
 
-# full gate including visual comparison against the oracle
+# full gate including visual comparison and the P6 full GET sweep
 BASE_URL=http://127.0.0.1:3000 \
 LEGACY_URL=http://127.0.0.1:13333 \
 DB_PATH=data/digisilat.sqlite \
-scripts/verify.sh
+scripts/verify.sh --sweep
 ```
 
 Exit codes: `0` all executed suites passed (skips allowed), `1` any failure,
@@ -96,7 +102,10 @@ bun scripts/verify/http-parity.ts --base-url <url> [options]
 |---|---|
 | `--base-url` | target (env `BASE_URL`) |
 | `--fixtures-dir` | default `fixtures/legacy/http` |
-| `--routes a,b,c` | fixture slugs **or** exact paths (`index`, `/kategori`) |
+| `--routes a,b,c` | fixture slugs **or** exact paths (`index`, `/kategori`); with `--all`, manifest path filters (exact or trailing `*`) |
+| `--all` | full GET sweep from `src/routes/manifest.ts`; needs `--legacy-url` |
+| `--legacy-url` | oracle/reference URL for `--all` (also `LEGACY_URL`) |
+| `--include-mutating` | `--all`: include GET-side-effect routes (destructive — throwaway DBs only) |
 | `--normalisations <file>` | extra mask rules (see below) |
 | `--timeout <ms>` | per request, default 15000 |
 | `--concurrency <n>` | default 4 |
@@ -120,6 +129,40 @@ Comparison rules:
   were never captured (audit 08 §7). The new app must still return 500.
 * Exit `2` if the fixtures cannot be loaded, a `--routes` slug is unknown, or
   **every** request fails at the network level (unreachable target).
+
+### `--all` — P6 full GET sweep
+
+```bash
+bun scripts/verify/http-parity.ts --all \
+  --base-url http://127.0.0.1:3000 --legacy-url http://127.0.0.1:13333
+```
+
+Requests **every read-only GET route** in `src/routes/manifest.ts` (44 concrete
+checks from 44 GET registrations) from both servers:
+
+* Parametrised routes use the documented seed-aware table in `lib/sweep.ts`:
+  `id=5`, `type=tanding|seni|official`, `nomor_gelanggang=1`, `nomor_pool=1`,
+  `halaman=dewan|display|juri|timer`, plus `/undian/tanding?kelas=3`,
+  `/undian/seni?kategori=5`, `/pertandingan/bracket-info?kelas=3`,
+  `/pertandingan/get-nilai?pertandingan_id=13`,
+  `/pertandingan/cetak-jadwal/pool/1?kategori=5`,
+  `/pertandingan/cetak-jadwal/all-pool?kategori=5`,
+  `/pertandingan/cetak-jadwal-gelanggang?kelas=all&nomor_gelanggang=1`.
+* **HTML**: byte-equal after the same CSRF masking, plus the recorded security /
+  content-type header subset.
+* **JSON**: parsed and deep-compared (key order irrelevant, extra keys fail).
+* **Non-HTML** (DOCX exports): status + content-type only (unstable zip bytes).
+* **Legacy non-200** (e.g. `/pertandingan/rekap-medali*` → 500): **status-only**
+  comparison; the Adonis debug page is not a UI contract. The candidate must
+  still return the same status.
+* **Excluded, reported as SKIP**: the 10 GET-side-effect routes from audit 01
+  §13.5 (`generate-jadwal`, `undian/lock`, reset-*, delete-*, seed, manual-update)
+  because fetching them would mutate both databases; and `/file/download`, a
+  documented §6 security deviation (arbitrary file read removed). Use
+  `--include-mutating` only on throwaway DBs.
+* `--routes` filters the manifest by exact path or trailing `*`
+  (e.g. `--routes '/tanding/*,/seni/*'`).
+* Verdict: `0` parity · `1` drift · `2` manifest/network setup error.
 
 ### Normalisation rules (HTTP)
 
@@ -157,7 +200,8 @@ handled by the JSON comparators (`lib/compare.ts`), not by HTML masking.
 ## Service parity and the adapter contract
 
 ```bash
-bun scripts/verify/service-parity.ts [--adapter <file>] [--tournament-id 5] [--diff] [--json]
+bun scripts/verify/service-parity.ts [--adapter <file>] [--tournament-id 5] \
+  [--db data/digisilat.sqlite] [--replay-mutations|--no-replay-mutations] [--diff] [--json]
 ```
 
 `adapters/services.ts` is the only place the harness touches application code.
@@ -171,11 +215,13 @@ The new app must provide these functions, returning legacy-shaped JSON
 | `listKategoriSeni()` | `kategori-seni-list` | active tournament rows |
 | `listKelas()` | `kelas-list` | active tournament rows |
 | `listKontingen()` | `kontingen-list` | active tournament rows |
-| `listPertandingan()` | `pertandingan-list` | legacy list shape with relations/status objects |
+| `listPertandingan()` | `pertandingan-list` | **PENDING P3** — must be the legacy-shaped `getPertandinganList` composer (raw repo `listPertandingan(filter)` rows do NOT satisfy it); until then the fixture is reported NOT-READY, exit 2 |
 | `getTandingMatchData(id)` | `tanding-pertandingan-data-13` | id = pertandingan.id (13) |
 | `getSeniMatchData(id)` | `seni-pertandingan-data-5` | id = pertandingan_seni.id (5) |
 | `getRekapJuara(kelasId)` | `rekap-juara-kelas-3` | kelasId 3 |
 | `getRekapMedali()` | `_errors.json` (optional) | known legacy error; probe only, never fails |
+| `setTandingRound(matchId, ronde)` | replay hook | optional; alias `setScoringRound(id, ronde)` |
+| `addTandingScore(matchId, score)` | replay hook | optional; alias `addTandingPenilaian(input)` |
 
 Lookup order (first match wins per function):
 
@@ -194,12 +240,18 @@ zero-argument list functions and id-taking payload getters. Because Phase 1
 repos take explicit ids/filters, arity is inspected:
 
 ```
-listKategori/listKategoriSeni/listKelas/listKontingen  fn(tournamentId)                 arity >= 1
-listPertandingan                                      fn({kelas,nomor_gelanggang}, tid) arity >= 2
-                                                      fn({ tournamentId })              arity == 1
-getRekapJuara                                         fn(kelasId, tournamentId)         arity >= 2
-getRekapMedali                                        fn(tournamentId)                  arity >= 1
+listKategori/listKategoriSeni/listKelas/listKontingen  fn(tournamentId)     arity >= 1
+getRekapJuara                                         fn(kelasId, tournamentId) arity >= 2
+getRekapMedali                                        fn(tournamentId)      arity >= 1
+getTandingMatchData/getSeniMatchData                  fn(id)
+setTandingRound                                       fn(matchId, ronde)
+addTandingScore (new-style)                           fn(matchId, {nomorJuri,sudut,nilai,ronde})
+addTandingScore (repo-style, arity 1)                 fn({pertandingan_id,juri_no,sudut,ronde,nilai})
 ```
+
+The repo-style replay call deliberately omits `indikator`/`nilaiString`: the
+captured socket entry has neither key, and the payload composer omits NULL
+columns (that is exactly how `tanding-13` matches).
 
 Prerequisite: the app DB must be seeded first (`bun run db:seed`, or point
 `DB_PATH` at a seeded file) — the app config reads the same `DB_PATH` variable.
@@ -209,9 +261,33 @@ comparison: `BigInt → number`, `Date → 'YYYY-MM-DD HH:mm:ss'` (Asia/Jakarta)
 `undefined → null`. Comparison is strict on types and keys (extra keys in the
 new payload are a failure — the legacy JSON shape is the contract).
 
-**Missing functions are not a crash.** The suite prints the contract, the
-searched modules, and exits `2`. `scripts/verify.sh` reports that as
-`NOT-READY` (warning, not a gate failure) unless `VERIFY_STRICT_SERVICES=1`.
+**Missing functions are not a crash.** An entirely missing adapter prints the
+contract and exits `2`. A missing `listPertandingan` composer is reported as a
+single NOT-READY fixture (`not ready: adapter must export getPertandinganList()
+from src/domain/jadwal-tanding.ts (P3)`) while the other fixtures still run;
+the suite then exits `2` only if there are no real mismatches (a real mismatch
+wins with exit `1`). `scripts/verify.sh` renders this as `NOT-READY` (warning,
+not a gate failure) unless `VERIFY_STRICT_SERVICES=1`.
+
+### State replay, private DB snapshot, Lucid fixture normalisation
+
+* **`tanding-pertandingan-data-13` was captured after two mutating socket
+  events** (`kontrol-ronde` → ronde 2, then `input-skor` → a 5th judge-1 score).
+  A pristine DB cannot match it. By default the suite snapshots the app DB with
+  SQLite `VACUUM INTO` into `scripts/verify/.artifacts/tmp/`, sets `DB_PATH` to
+  that private copy *before* importing any `src/` module, and replays the two
+  mutations through the adapter (`setTandingRound`/`setScoringRound` +
+  `addTandingScore`/`addTandingPenilaian`). The real app DB is never touched;
+  the snapshot is removed on exit. Replay is idempotent: it only mutates a
+  pristine match (`ronde != 2`, judge-1 entries == 4).
+* `--no-replay-mutations` disables the snapshot/replay (then tanding-13 only
+  passes against a post-socket DB). `--db <path>` chooses the source DB.
+* **Lucid dumps are normalised on the fixture side.** `kategori-seni-list` was
+  captured as raw Lucid models (`$attributes`, `$originalAttributes`,
+  `$relations`, `__setters__`, …). `normaliseLucidDump()` hoists `$attributes`,
+  merges `$relations`, and drops every `$*`/`__setters__` key before comparing —
+  that is a serialisation artefact, not the API contract. The report notes when
+  this applies.
 
 ---
 
@@ -244,7 +320,7 @@ bun scripts/verify/socket-parity.ts --base-url <url> [--concurrency N] [options]
 ## DB parity
 
 ```bash
-bun scripts/verify/db-parity.ts [--db data/digisilat.sqlite] [options]
+bun scripts/verify/db-parity.ts [--db data/digisilat.sqlite] [--cleanup auto|on|off] [options]
 ```
 
 Compares the DB to `fixtures/legacy/db/seed.json` (all 18 seeded tables):
@@ -282,6 +358,29 @@ Shipped defaults only relax what is intentionally normalised:
 legacy-only tables (`adonis_schema`, `users`, `kualifikasi`, `eliminasi`).
 Row counts and sampled columns are never relaxed for `required` tables.
 
+### Expected cleanup (P1 importer)
+
+The importer intentionally cleans legacy data. `--cleanup` (default `auto`)
+detects an imported DB (`legacy_ref` / `tanding_penilaian` / `__drizzle_migrations`
+tables, or a sibling `migration_report.json`), loads the contract from
+`src/db/import.ts` (`LEGACY_CLEANUP` / `expectedCleanCounts()` through
+`adapters/services.ts`), and applies it:
+
+| delta | treatment |
+|---|---|
+| 9 dropped rows (`kelas#1`, `kategori_seni#3/#16`, `kontingen#6`, `jabatan#1`, `pesilat#2/#3`, `officials#1`, `pertandingan#11`) | expected row counts are decremented and each row is reported as an `expected cleanup` **SKIP** with its documented reason |
+| `kontingen#5.tournament_id` 3 → NULL | expected value neutralised before comparison |
+| `pertandingan.alasan_kemenangan` `"Menang Teknk"` → `MENANG_TEKNIK` etc. | `db-mapping.json#expectedCleanup.valueMaps`; the raw legacy string is *still* verified via `alasan_kemenangan_label` |
+| other documented enum/boolean normalisations | existing value normalisation + column mapping |
+
+The real app DB currently compares **82/82 (100 %) with 11 expected skips**
+(9 cleanup + 2 optional legacy-only tables). A discrepancy outside those
+deltas still fails (verified by deleting a non-dropped row and by tampering
+with a label). `--cleanup off` restores the raw pre-cleanup comparison;
+the legacy seed self-test is 98/98 because cleanup is auto-disabled there.
+If importing `src/db/import.ts` fails (mid-edit/APP_KEY), a documented fallback
+snapshot in `adapters/services.ts` is used and called out in the notes.
+
 **FK policy** (`--fk-policy`):
 
 | value | behaviour |
@@ -293,7 +392,8 @@ Row counts and sampled columns are never relaxed for `required` tables.
 
 Sampled values are normalised for ordinary schema-cleanliness differences only:
 booleans → 0/1, BigInt → number, Date → Jakarta timestamp string. Numeric ids
-and all other values are compared strictly.
+and all other values are compared strictly. Removing a non-dropped row or
+changing a value always fails (see the expected-cleanup tests above).
 
 ---
 
@@ -348,8 +448,9 @@ whose target exists, prints a summary table, and exits non-zero on failure.
 | `--base-url <url>` | new app target |
 | `--legacy-url <url>` | oracle target/reference |
 | `--db <path>` | DB to check (default `$DB_PATH`, else `data/digisilat.sqlite` if present) |
-| `--only http,service,socket,db,screenshots` | subset |
+| `--only http,service,socket,db,screenshots,sweep` | subset (`sweep` = http-parity `--all`) |
 | `--self-test` | force http/socket to `LEGACY_URL`; DB defaults to the seed fixture |
+| `--sweep` | also run the P6 full GET sweep (needs `BASE_URL` + `LEGACY_URL`) |
 | `--screenshots` / `--no-screenshots` | force single-side capture / skip |
 
 Target resolution:
@@ -359,8 +460,13 @@ Target resolution:
 * `DB_PATH` (or `data/digisilat.sqlite`) → db parity.
 * Visual comparison needs both URLs; single-side capture only with
   `--screenshots`.
-* Missing target ⇒ `SKIP` row, not a failure. Adapter-not-ready ⇒ `NOT-READY`
-  row (warning). `VERIFY_STRICT_SERVICES=1` turns that into a failure.
+* Missing target ⇒ `SKIP` row, not a failure. Adapter/pending-phase ⇒
+  `NOT-READY` row (warning). `VERIFY_STRICT_SERVICES=1` turns that into a failure.
+* Failures always count as executed: the summary never reports "no suite had a
+  configured target" when suites actually ran and failed (regression fixed after
+  the P1 integration report).
+* The sweep is opt-in (`--sweep` / `--only sweep`) so the P2–P5 gate is not
+  drowned by not-yet-implemented handlers; use it as the P6 acceptance gate.
 
 Reports: `scripts/verify/.artifacts/reports/<suite>.json` + `<suite>.log`.
 
@@ -399,7 +505,11 @@ Every runner supports `--json`, whose schema is:
 | The golden **seed DB has 6 dangling FKs** (hard-deleted tournament `#3` rows; audit 02 §9) | `db-parity --fk-policy auto` tolerates them only when the file hash equals the committed seed (`meta.seed_sha256`); any other DB is strict. Reported in the notes, never hidden. |
 | Socket fixtures are **stateful** (capture order matters) | runner replays in capture order; documented fresh-state requirement; `--skip-mutating` for read-only environments. |
 | Legacy `pertandingan.data_pertandingan` JSON snapshots are **stale** relative to the relation rows (e.g. embedded `kelas.nama` "A Putra" vs current "A Putra 1") | payload composers must read relations (audit 02/03); DB parity ignores the blob and service/socket parity pin the composed payload. |
-| `kategori-list` fixture is the legacy **aggregated** `typeList` shape, not a flat row list | adapter contract documents `listKategori()` accordingly. |
+| `kategori-list` is the legacy **aggregated** `typeList` shape, not a flat row list | adapter contract documents `listKategori()` accordingly. |
+| `kategori-seni-list` is a **raw Lucid model dump** (`$attributes`, `$relations`, `__setters__`, …) | fixture-side `normaliseLucidDump()` hoists attributes, merges relations, drops internals; documented in `lib/compare.ts` and the service section. |
+| `tanding-pertandingan-data-13` was captured **after two mutating socket events** | `service-parity` snapshots the DB privately and replays `kontrol-ronde` + the 5th `input-skor` via adapter mutation hooks (default; `--no-replay-mutations` to disable). |
+| P1 importer intentionally drops 9 legacy rows and normalises `alasan_kemenangan` | `db-parity --cleanup auto` applies `LEGACY_CLEANUP`/`expectedCleanCounts()` + `db-mapping.json#expectedCleanup`, reports the deltas as `expected cleanup` skips, and still verifies the raw label column. |
+| Full GET sweep cannot safely fetch the 10 GET-side-effect routes | reported as documented SKIPs; `--include-mutating` opts in on throwaway DBs only. `/file/download` is a documented §6 deviation SKIP. |
 | `undian` fixtures require the `is_locked` column from the last migration | the seed DB fixture is captured *after* `migration:run` (`fixtures/legacy/db/meta.json`); use `digisilat.seed.sqlite`, not the committed repo DB. |
 
 If a fixture itself looks wrong, **report it — do not edit it**. Fixtures are

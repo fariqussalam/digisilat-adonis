@@ -27,7 +27,12 @@ const Edge = require('edge.js/src/Edge') as new () => any
 export interface ViewContext {
   /** CSRF token for forms (`csrfField()`) and the `data-csrf` attribute. */
   csrfToken: string
-  /** Adonis `request.url()`: path + query string, e.g. `/tanding/gelanggang/1`. */
+  /**
+   * The legacy `url` view global: PATHNAME ONLY (e.g. `/tanding/gelanggang/1`).
+   * Templates use `url.includes(...)` for sidebar highlighting; the query string
+   * is NOT part of it. Full path+query is passed separately as the `current_url`
+   * local by pages that need it (legacy `request.url()`).
+   */
   url: string
   /** Active tournament row (snake_case columns) or null. */
   activeTournament: Record<string, unknown> | null

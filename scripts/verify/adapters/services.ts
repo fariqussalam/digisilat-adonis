@@ -18,7 +18,9 @@
  *   listKategoriSeni()                   -> KategoriSeni[]      (active tournament)
  *   listKelas()                          -> Kelas[]             (active tournament)
  *   listKontingen()                      -> Kontingen[]         (active tournament)
- *   listPertandingan()                   -> Pertandingan[]      (active tournament)
+ *   listPertandingan()                   -> Pertandingan[]      (active tournament;
+ *                                           PENDING P3: expected symbol is
+ *                                           `getPertandinganList`, see below)
  *   getTandingMatchData(id)              -> TandingPayload      (pertandingan.id)
  *   getSeniMatchData(id)                 -> SeniPayload         (pertandingan_seni.id)
  *   getRekapJuara(kelasId)               -> RekapJuara          (active tournament)
@@ -45,6 +47,21 @@
  * adapts the known legacy argument shapes below.  Exact interface names are
  * preferred because they take zero arguments and are unambiguous.
  *
+ * `listPertandingan` deliberately only accepts the legacy-shaped composer
+ * (`getPertandinganList` / `pertandinganList` / `composePertandinganList`) —
+ * the raw repo `listPertandingan(filter)` returns rows, not the fixture shape.
+ * That composer lands in P3 (`src/domain/jadwal-tanding.ts`); until then the
+ * fixture is reported NOT-READY (exit 2), not failed.
+ *
+ * Optional replay hooks (used by `service-parity --replay-mutations` to
+ * reconstruct the post-socket state of match 13):
+ *   setTandingRound(matchId, ronde)          -> any   (alias `setScoringRound`)
+ *   addTandingScore(matchId, score)          -> any   (alias `addTandingPenilaian`)
+ *
+ * `loadCleanupContract()` below exposes `src/db/import.ts`'s
+ * `LEGACY_CLEANUP` / `expectedCleanCounts()` to `db-parity.ts`; it is the
+ * second (and last) import point into `src/`, and never used by app code.
+ *
  * "Active tournament" id defaults to 5 (the seeded tournament) and can be
  * overridden with `--tournament-id` / `VERIFY_ACTIVE_TOURNAMENT_ID`.
  *
@@ -57,18 +74,33 @@
 import { join } from 'node:path'
 import { REPO_ROOT } from '../lib/fixtures'
 
+export interface TandingScoreInput {
+  sudut: 'merah' | 'biru'
+  nilai: number
+  ronde: number
+  nomorJuri: number
+  /** Optional legacy fields; omit to reproduce a raw `input-skor` entry. */
+  indikator?: '+' | '-'
+  nilaiString?: number | string
+}
+
 export interface ServicesAdapter {
   listTournaments(): Promise<unknown>
   listKategori(): Promise<unknown>
   listKategoriSeni(): Promise<unknown>
   listKelas(): Promise<unknown>
   listKontingen(): Promise<unknown>
+  /** PENDING P3 — must be the legacy-shaped `getPertandinganList` composer. */
   listPertandingan(): Promise<unknown>
   getTandingMatchData(id: number): Promise<unknown>
   getSeniMatchData(id: number): Promise<unknown>
   getRekapJuara(kelasId: number): Promise<unknown>
   /** Optional: legacy `RekapService.getRekapMedali` (known-error fixture). */
   getRekapMedali?(): Promise<unknown>
+  /** Optional replay hook: set `pertandingan.ronde` (legacy `kontrol-ronde`). */
+  setTandingRound?(matchId: number, ronde: number): Promise<unknown>
+  /** Optional replay hook: append a `tanding_penilaian` row (legacy `input-skor`). */
+  addTandingScore?(matchId: number, score: TandingScoreInput): Promise<unknown>
 }
 
 export interface ServiceAdapterHandle {
@@ -77,6 +109,8 @@ export interface ServiceAdapterHandle {
   source: string
   /** interface function -> module export name actually used. */
   resolved: Record<string, string>
+  /** Slots explicitly allowed to be missing; each becomes a per-fixture NOT-READY. */
+  unavailable: string[]
   tournamentId: number
 }
 
@@ -139,7 +173,13 @@ const REQUIRED: (keyof ServicesAdapter)[] = [
   'getRekapJuara',
 ]
 
-const OPTIONAL: (keyof ServicesAdapter)[] = ['getRekapMedali']
+const OPTIONAL: (keyof ServicesAdapter)[] = [
+  'getRekapMedali',
+  // Replay hooks: optional so suites still run without them; requested only by
+  // `service-parity --replay-mutations`.
+  'setTandingRound',
+  'addTandingScore',
+]
 
 const CANDIDATE_MODULES = [
   'src/domain/repos.ts',
@@ -165,7 +205,9 @@ const ALIASES: Record<string, string[]> = {
   listKategoriSeni: ['listKategoriSeni', 'kategoriSeniList', 'getKategoriSeniList', 'getKategoriSeni', 'allKategoriSeni'],
   listKelas: ['listKelas', 'kelasList', 'getKelasList', 'getKelas', 'allKelas'],
   listKontingen: ['listKontingen', 'kontingenList', 'getKontingenList', 'getKontingen', 'allKontingen'],
-  listPertandingan: ['listPertandingan', 'pertandinganList', 'composePertandinganList', 'getPertandinganList', 'getPertandingans', 'allPertandingan'],
+  // Deliberately NO raw repo `listPertandingan(filter)` here: it returns rows,
+  // not the legacy service shape. The P3 composer is `getPertandinganList`.
+  listPertandingan: ['getPertandinganList', 'pertandinganList', 'composePertandinganList'],
   getTandingMatchData: [
     'getTandingMatchData',
     'tandingPayload',
@@ -184,6 +226,8 @@ const ALIASES: Record<string, string[]> = {
   ],
   getRekapJuara: ['getRekapJuara', 'rekapJuara', 'rekapJuaraKelas', 'hitungRekapJuara', 'getJuara'],
   getRekapMedali: ['getRekapMedali', 'rekapMedali', 'hitungRekapMedali', 'getMedali'],
+  setTandingRound: ['setTandingRound', 'setScoringRound'],
+  addTandingScore: ['addTandingScore', 'addTandingPenilaian'],
 }
 
 /**
@@ -225,6 +269,27 @@ function adaptArgs(slot: keyof ServicesAdapter, fn: AnyFn, args: unknown[], tour
       return fn.length >= 2 ? [args[0], tournamentId] : [args[0]]
     case 'getRekapMedali':
       return fn.length >= 1 ? [tournamentId] : []
+    case 'setTandingRound':
+      return [args[0], args[1]]
+    case 'addTandingScore': {
+      const matchId = args[0] as number
+      const score = args[1] as TandingScoreInput
+      // New-style hook: (matchId, score); repo-style: (input).
+      if (fn.length >= 2) return [matchId, score]
+      // Repo-style input. Do NOT invent `indikator`/`nilaiString`: the captured
+      // socket `input-skor` entry has neither key, and the composer omits them
+      // when the columns are NULL.
+      const input: Record<string, unknown> = {
+        pertandingan_id: matchId,
+        juri_no: score.nomorJuri,
+        sudut: score.sudut,
+        ronde: score.ronde,
+        nilai: score.nilai,
+      }
+      if (score.indikator !== undefined) input.indikator = score.indikator
+      if (score.nilaiString !== undefined) input.nilaiString = score.nilaiString
+      return [input]
+    }
     default:
       return args
   }
@@ -288,6 +353,12 @@ export interface LoadServiceAdapterOptions {
   adapterPath?: string
   /** Active tournament id passed to legacy-style list functions (default 5). */
   tournamentId?: number
+  /**
+   * Slots that may legitimately be absent right now (e.g. `listPertandingan`
+   * until the P3 composer lands). Missing slots are reported in
+   * `handle.unavailable` and turned into per-fixture NOT-READY by callers.
+   */
+  allowMissing?: (keyof ServicesAdapter)[]
 }
 
 /**
@@ -299,6 +370,7 @@ export async function loadServiceAdapter(
   options: LoadServiceAdapterOptions = {},
 ): Promise<ServiceAdapterHandle> {
   const tournamentId = options.tournamentId ?? 5
+  const allowMissing = new Set(stringKeys(options.allowMissing))
   const explicit = options.adapterPath ?? process.env.VERIFY_SERVICES_ADAPTER
   const searched: string[] = []
   const importErrors: string[] = []
@@ -335,6 +407,7 @@ export async function loadServiceAdapter(
   const moduleCandidates = loadedModules.flatMap((module) => module.candidates)
   const resolved: Record<string, string> = {}
   const missing: string[] = []
+  const unavailable: string[] = []
   const adapter = {} as Record<string, (...args: unknown[]) => Promise<unknown>>
 
   for (const slot of [...REQUIRED, ...OPTIONAL]) {
@@ -351,6 +424,10 @@ export async function loadServiceAdapter(
     }
     if (!found) {
       if ((OPTIONAL as string[]).includes(slot)) continue
+      if (allowMissing.has(slot)) {
+        unavailable.push(slot)
+        continue
+      }
       missing.push(slot)
       continue
     }
@@ -370,6 +447,106 @@ export async function loadServiceAdapter(
     adapter: adapter as unknown as ServicesAdapter,
     source: loadedModules.map((module) => module.source).join(', '),
     resolved,
+    unavailable,
     tournamentId,
+  }
+}
+
+function stringKeys(values: readonly (keyof ServicesAdapter)[] | undefined): string[] {
+  return (values ?? []).map((value) => String(value))
+}
+
+/* ======================================================================== */
+/* Cleanup contract (used by db-parity.ts)                                   */
+/* ======================================================================== */
+
+export interface LegacyCleanupContract {
+  dropped: { table: string; id: unknown; reason: string }[]
+  neutralised: { table: string; id: unknown; column: string; from: unknown; to: unknown }[]
+  derivedTables: readonly string[]
+  normalisedColumns: Record<string, readonly string[]>
+}
+
+export interface CleanupContractHandle {
+  contract: LegacyCleanupContract
+  expectedCleanCounts(metaCounts: Record<string, number>): Record<string, number>
+  /** `src/db/import.ts` when importable, else the documented fallback snapshot. */
+  source: string
+  fallbackReason?: string
+}
+
+/**
+ * Snapshot of `LEGACY_CLEANUP` (§9.4/§10.4) used only if importing
+ * `src/db/import.ts` is impossible (e.g. another agent mid-edit or APP_KEY
+ * unset). Keeping it here means db-parity still works, while the note makes
+ * the fallback visible; `db-parity` warns when the snapshot is used.
+ */
+const FALLBACK_CLEANUP: LegacyCleanupContract = {
+  dropped: [
+    { table: 'kelas', id: 1, reason: 'tournament_id is NULL (orphan master row)' },
+    { table: 'kategori_seni', id: 16, reason: 'tournament_id is NULL (orphan master row)' },
+    { table: 'kategori_seni', id: 3, reason: 'dangling tournament_id (tournament 3 was hard-deleted)' },
+    { table: 'kontingen', id: 6, reason: 'dangling tournament_id and no surviving references' },
+    { table: 'jabatan', id: 1, reason: 'dangling tournament_id (tournament 3 was hard-deleted)' },
+    { table: 'pesilat', id: 2, reason: 'tournament_id is NULL (orphan master row)' },
+    { table: 'pesilat', id: 3, reason: 'dangling tournament_id (tournament 3 was hard-deleted)' },
+    { table: 'officials', id: 1, reason: 'dangling tournament_id (tournament 3 was hard-deleted)' },
+    { table: 'pertandingan', id: 11, reason: 'orphan match: no kualifikasi/eliminasi child (jenis NULL)' },
+  ],
+  neutralised: [{ table: 'kontingen', id: 5, column: 'tournament_id', from: 3, to: null }],
+  derivedTables: ['tanding_penilaian', 'seni_penilaian', 'legacy_ref'],
+  normalisedColumns: {
+    pertandingan: ['status', 'pemenang', 'alasan_kemenangan'],
+    pertandingan_seni: ['status', 'diskualifikasi', 'is_initialised'],
+    tournament: ['is_active', 'jadwal_generated', 'jadwal_seni_generated'],
+    kategori_seni: ['jenis'],
+    undian: ['type', 'is_locked'],
+  },
+}
+
+function fallbackExpectedCleanCounts(metaCounts: Record<string, number>): Record<string, number> {
+  const expected = { ...metaCounts }
+  for (const row of FALLBACK_CLEANUP.dropped) expected[row.table] = (expected[row.table] ?? 0) - 1
+  delete expected.adonis_schema
+  delete expected.users
+  return expected
+}
+
+/**
+ * Load the importer's cleanup contract. The import is attempted with a dummy
+ * APP_KEY when the environment has none (config.ts requires one at import
+ * time); the previous value is restored immediately afterwards.
+ */
+export async function loadCleanupContract(): Promise<CleanupContractHandle> {
+  const previousAppKey = process.env.APP_KEY
+  if (!previousAppKey) process.env.APP_KEY = 'verify-db-parity'
+  try {
+    const mod = (await import(join(REPO_ROOT, 'src/db/import.ts'))) as {
+      LEGACY_CLEANUP?: LegacyCleanupContract
+      expectedCleanCounts?: (counts: Record<string, number>) => Record<string, number>
+    }
+    if (
+      mod.LEGACY_CLEANUP &&
+      Array.isArray(mod.LEGACY_CLEANUP.dropped) &&
+      Array.isArray(mod.LEGACY_CLEANUP.neutralised) &&
+      typeof mod.expectedCleanCounts === 'function'
+    ) {
+      return {
+        contract: mod.LEGACY_CLEANUP,
+        expectedCleanCounts: mod.expectedCleanCounts,
+        source: 'src/db/import.ts',
+      }
+    }
+    throw new Error('LEGACY_CLEANUP/expectedCleanCounts not exported')
+  } catch (error) {
+    return {
+      contract: FALLBACK_CLEANUP,
+      expectedCleanCounts: fallbackExpectedCleanCounts,
+      source: 'scripts/verify/adapters/services.ts#FALLBACK_CLEANUP',
+      fallbackReason: (error as Error).message,
+    }
+  } finally {
+    if (previousAppKey === undefined) delete process.env.APP_KEY
+    else process.env.APP_KEY = previousAppKey
   }
 }

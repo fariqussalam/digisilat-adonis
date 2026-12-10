@@ -33,6 +33,7 @@ LEGACY_URL="${LEGACY_URL:-}"
 DB_PATH="${DB_PATH:-}"
 ONLY=""
 SELF_TEST=0
+SWEEP_MODE=0
 SCREENSHOTS_MODE="auto"   # auto | on | off
 
 log()  { printf '%s\n' "$*"; }
@@ -48,6 +49,8 @@ Options:
   --only <a,b,c>        Only these suites: http,service,socket,db,screenshots
   --self-test           Force http/socket onto LEGACY_URL (oracle self-test);
                         defaults DB to fixtures/legacy/db/digisilat.seed.sqlite
+  --sweep               Also run the P6 full GET sweep (http-parity --all); needs
+                        BASE_URL + LEGACY_URL. Also selectable with --only sweep.
   --screenshots         Force single-side screenshot capture even without both URLs
   --no-screenshots      Skip screenshots
   -h, --help            This help
@@ -61,6 +64,7 @@ while [ $# -gt 0 ]; do
     --db)          DB_PATH="${2:-}"; shift 2 ;;
     --only)        ONLY="${2:-}"; shift 2 ;;
     --self-test)   SELF_TEST=1; shift ;;
+    --sweep)       SWEEP_MODE=1; shift ;;
     --screenshots) SCREENSHOTS_MODE="on"; shift ;;
     --no-screenshots) SCREENSHOTS_MODE="off"; shift ;;
     -h|--help)     usage; exit 0 ;;
@@ -79,6 +83,15 @@ LEGACY_URL="${LEGACY_URL%/}"
 
 suite_selected() {
   [ -z "$ONLY" ] && return 0
+  case ",$ONLY," in
+    *",$1,"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# True only when --only explicitly names the suite (used for opt-in sweep).
+only_includes() {
+  [ -n "$ONLY" ] || return 1
   case ",$ONLY," in
     *",$1,"*) return 0 ;;
     *) return 1 ;;
@@ -154,7 +167,7 @@ run_suite() {
     0) status="PASS" ;;
     1) status="FAIL" ;;
     2)
-      if grep -q 'adapter not ready' "$report" 2>/dev/null; then
+      if grep -Eiq 'adapter not ready|"notReady": true|not ready:' "$report" 2>/dev/null; then
         status="NOT-READY"
         if [ "${VERIFY_STRICT_SERVICES:-0}" = "1" ]; then status="FAIL"; fi
       else
@@ -165,7 +178,6 @@ run_suite() {
   esac
   detail="$(extract_detail "$report")"
   [ -z "$detail" ] && detail="exit $code"
-  [ "$status" = "NOT-READY" ] && detail="adapter not ready (data layer pending)"
   add_row "$name" "$target" "$status" "$(awk "BEGIN{printf \"%.2fs\", $ms/1000}")" "$detail" "$report"
 }
 
@@ -202,6 +214,16 @@ if suite_selected http; then
     run_suite http-parity "$label" bun "$SELF/http-parity.ts" --base-url "$HTTP_TARGET"
   else
     add_skip http-parity "-" "no BASE_URL/LEGACY_URL configured"
+  fi
+fi
+
+# ------------------------------------------------------------- full sweep --
+if [ "$SWEEP_MODE" = "1" ] || only_includes sweep; then
+  if [ -n "$BASE_URL" ] && [ -n "$LEGACY_URL" ]; then
+    run_suite http-parity-all "$BASE_URL vs $LEGACY_URL" bun "$SELF/http-parity.ts" \
+      --all --base-url "$BASE_URL" --legacy-url "$LEGACY_URL"
+  else
+    add_skip http-parity-all "-" "full sweep needs BASE_URL and LEGACY_URL"
   fi
 fi
 
@@ -286,7 +308,7 @@ for i in "${!NAMES[@]}"; do
   fi
   printf "│ %-*s  %-*s  %-*s  %-*s  %s\n" "$name_w" "${NAMES[$i]}" "$target_w" "$target_display" "$result_w" "$status_display" "$time_w" "${TIMES[$i]}" "${DETAILS[$i]}"
   case "${STATUSES[$i]}" in
-    FAIL|ERROR) failures=$((failures + 1)) ;;
+    FAIL|ERROR) failures=$((failures + 1)); executed=$((executed + 1)) ;;
     NOT-READY) warnings=$((warnings + 1)); executed=$((executed + 1)) ;;
     SKIP) warnings=$((warnings + 1)) ;;
     PASS) executed=$((executed + 1)) ;;
