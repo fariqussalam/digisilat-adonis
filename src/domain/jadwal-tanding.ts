@@ -57,7 +57,7 @@
  * - **DOCX content type** stays `application/octet-stream` (legacy
  *   `response.type`), even though the file is a `.docx`.
  */
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { db as appDb, type Db } from '../db/client'
 import {
   findKelas,
@@ -76,14 +76,21 @@ import {
   updatePertandingan,
   updateTournament,
 } from '../db/repos'
-import { pertandingan as pertandinganTable, type Kelas, type Pertandingan, type Tournament } from '../db/schema'
+import {
+  eliminasi as eliminasiTable,
+  kualifikasi as kualifikasiTable,
+  pertandingan as pertandinganTable,
+  type Kelas,
+  type Pertandingan,
+  type Tournament,
+} from '../db/schema'
 import { pesilatSnapshot, type PesilatSnapshot } from '../db/snapshots'
 import { buildDewanJuri } from './payloads/tanding'
 import {
   collectPesertaUndian,
   type CollectedPeserta,
 } from './undian'
-import { getTemplateBagan, type TemplateBagan } from './bracket'
+import { getTemplateBagan, type MatchupTeam, type TemplateBagan } from './bracket'
 import { renderDocx, type TandingJadwalRow } from '../exports/docx'
 import { jadwalTandingAllFilename, jadwalTandingGelanggangFilename } from '../exports/filenames'
 
@@ -320,17 +327,21 @@ export function getPertandinganAktif(
 export function getPertandinganAktif(
   nomorGelanggangOrTournamentId: number,
   tournamentIdOrDatabase?: number | Db,
-  database: Db = appDb(),
+  database?: Db,
 ): PertandinganListItem | null {
   const hasVenue = typeof tournamentIdOrDatabase === 'number'
+  const activeDatabase =
+    (tournamentIdOrDatabase && typeof tournamentIdOrDatabase === 'object'
+      ? tournamentIdOrDatabase
+      : database) ?? appDb()
   const list = hasVenue
     ? getPertandinganList(
         { nomor_gelanggang: nomorGelanggangOrTournamentId },
         tournamentIdOrDatabase,
         true,
-        database,
+        activeDatabase,
       )
-    : getPertandinganList({}, nomorGelanggangOrTournamentId, true, database)
+    : getPertandinganList({}, nomorGelanggangOrTournamentId, true, activeDatabase)
   return list.find((pertandingan) => pertandingan.status.name === 'BERJALAN') ?? null
 }
 
@@ -460,41 +471,235 @@ export interface BracketInfo {
   undian: ReturnType<typeof listUndian>[number] | null
   pesertaUndian: CollectedPeserta[]
   bagan: TemplateBagan | null
-  teams: (CollectedPeserta | null)[][]
+  teams: (CollectedPeserta | null | undefined)[][]
   bracketData: {
     teams: (string | null)[][]
     results: (number | null)[][][]
   }
 }
 
-function displayName(peserta: CollectedPeserta | null): string | null {
-  if (!peserta) return null
-  return peserta.kontingen ? `${peserta.nama} | ${peserta.kontingen}` : `${peserta.nama} | `
+interface LegacyRoundResult {
+  winner: number | null
+  result: (number | null)[]
+  pertandingan_id: number | null
 }
 
-function matchResult(pertandingan: Pertandingan): (number | null)[] {
-  const skorMerah = pertandingan.skor_merah
-  const skorBiru = pertandingan.skor_biru
-  if (pertandingan.pemenang === 'MERAH') {
-    // Legacy preferred the numeric scores; the rewrite prefers the announced
-    // winner (audit 03 §8.3.8) and encodes it as a 1/0 when the scores are
-    // missing or contradict it (e.g. the seeded 0-0 "Menang Angka" final).
-    if (skorMerah !== null && skorBiru !== null && skorMerah > skorBiru) return [skorMerah, skorBiru]
-    return [1, 0]
-  }
-  if (pertandingan.pemenang === 'BIRU') {
-    if (skorMerah !== null && skorBiru !== null && skorBiru > skorMerah) return [skorMerah, skorBiru]
-    return [0, 1]
-  }
-  if (skorMerah !== null && skorBiru !== null) return [skorMerah, skorBiru]
-  return [null, null]
+/** `Kualifikasi.query().where({merah_id, biru_id})`, NULL-aware. */
+function findKualifikasiByPesilat(
+  merahId: number | null,
+  biruId: number | null,
+  database: Db,
+): { pertandingan_id: number } | undefined {
+  const merahClause = merahId === null ? isNull(kualifikasiTable.merah_id) : eq(kualifikasiTable.merah_id, merahId)
+  const biruClause = biruId === null ? isNull(kualifikasiTable.biru_id) : eq(kualifikasiTable.biru_id, biruId)
+  return database
+    .select({ pertandingan_id: kualifikasiTable.pertandingan_id })
+    .from(kualifikasiTable)
+    .where(and(merahClause, biruClause))
+    .get()
+}
+
+/** `Eliminasi.query().where({pemenang_a_id, pemenang_b_id})`, NULL-aware. */
+function findEliminasiByFeeders(
+  feederA: number | null,
+  feederB: number | null,
+  database: Db,
+): { pertandingan_id: number } | undefined {
+  // Legacy queried `where({pemenang_b_id: null})`, which matched nothing; a null
+  // feeder therefore resolves to "not found" (and crashed later — guarded here).
+  if (feederA === null && feederB === null) return undefined
+  const aClause = feederA === null ? isNull(eliminasiTable.pemenang_a_id) : eq(eliminasiTable.pemenang_a_id, feederA)
+  const bClause = feederB === null ? isNull(eliminasiTable.pemenang_b_id) : eq(eliminasiTable.pemenang_b_id, feederB)
+  return database
+    .select({ pertandingan_id: eliminasiTable.pertandingan_id })
+    .from(eliminasiTable)
+    .where(and(aClause, bClause))
+    .get()
+}
+
+function findEliminasiByFeeder(
+  side: 'a' | 'b',
+  feederId: number,
+  database: Db,
+): { pertandingan_id: number } | undefined {
+  const column = side === 'a' ? eliminasiTable.pemenang_a_id : eliminasiTable.pemenang_b_id
+  return database
+    .select({ pertandingan_id: eliminasiTable.pertandingan_id })
+    .from(eliminasiTable)
+    .where(eq(column, feederId))
+    .get()
+}
+
+/** `mapUndianToBagan` (`PertandinganService.js:403-421`) — skips missing entries. */
+function mapUndianToBaganMatchups(
+  pesertaUndian: readonly CollectedPeserta[],
+  matchups: MatchupTeam[][],
+): (CollectedPeserta | null | undefined)[][] {
+  return matchups.map((matchup) => {
+    const mapped: (CollectedPeserta | null | undefined)[] = []
+    for (const team of matchup) {
+      if (team !== null && team.length > 0) {
+        const nomor = Number(team.substring(team.indexOf(':') + 1))
+        const pasangan = pesertaUndian.find((peserta) => peserta.nomor_undian === nomor)
+        if (pasangan) mapped.push(pasangan)
+      } else {
+        mapped.push(team as null)
+      }
+    }
+    return mapped
+  })
 }
 
 /**
- * `PertandinganService.getBracketInfo` (audit 03 §2.8), rebuilt from the
- * persisted bracket. Never throws for a class without a draw/generated
- * bracket: it returns the legacy template preview instead (deviation note in
- * the module header).
+ * `PertandinganService.getFirstRoundMatchups:423-482` verbatim.
+ *
+ * The exact `(merah_id,biru_id)` lookups are the legacy algorithm: when the draw
+ * was re-run after generation (the seeded kelas 3), every lookup misses and the
+ * returned array is empty — the bracket JSON legitimately carries `results:[[]]`.
+ * The rewrite reproduces that payload (lead-confirmed parity requirement).
+ */
+function getFirstRoundMatchups(
+  teams: (CollectedPeserta | null | undefined)[][],
+  database: Db,
+): LegacyRoundResult[] {
+  const firstRoundResult: LegacyRoundResult[] = []
+  for (const team of teams) {
+    if (team[0] == null && team[1] == null) {
+      firstRoundResult.push({ winner: null, result: [null, null], pertandingan_id: null })
+      continue
+    }
+    if (team[0] == null || team[1] == null) {
+      const result: LegacyRoundResult = { winner: null, result: [null, null], pertandingan_id: null }
+      if (team[1] == null) {
+        result.winner = team[0]!.pesilat_id
+        const kualifikasi = findKualifikasiByPesilat(result.winner, null, database)
+        if (kualifikasi) result.pertandingan_id = kualifikasi.pertandingan_id
+      } else {
+        result.winner = team[1]!.pesilat_id
+        const kualifikasi = findKualifikasiByPesilat(null, result.winner, database)
+        if (kualifikasi) result.pertandingan_id = kualifikasi.pertandingan_id
+      }
+      firstRoundResult.push(result)
+      continue
+    }
+
+    const merahId = team[0]!.pesilat_id
+    const biruId = team[1]!.pesilat_id
+    const kualifikasi = findKualifikasiByPesilat(merahId, biruId, database)
+    // Legacy `if (kualifikasi) { … }` — a miss pushes NOTHING, which is what
+    // produces the empty `results` array on the seeded kelas 3.
+    if (!kualifikasi) continue
+
+    const pertandingan = findPertandingan(kualifikasi.pertandingan_id, database)
+    if (!pertandingan) continue
+    firstRoundResult.push({
+      winner: winnerFromMatch(pertandingan, merahId, biruId),
+      result:
+        pertandingan.skor_merah !== null && pertandingan.skor_biru !== null
+          ? [pertandingan.skor_merah, pertandingan.skor_biru]
+          : legacyPemenangResult(pertandingan),
+      pertandingan_id: pertandingan.id,
+    })
+  }
+  return firstRoundResult
+}
+
+/** Legacy bracket cell: real scores when both are set, else `[1,0]/[0,1]` from `pemenang`. */
+function legacyPemenangResult(pertandingan: Pertandingan): (number | null)[] {
+  if (pertandingan.pemenang === 'MERAH') return [1, 0]
+  if (pertandingan.pemenang === 'BIRU') return [0, 1]
+  return [null, null]
+}
+
+function winnerFromMatch(
+  pertandingan: Pertandingan,
+  merahId: number | null,
+  biruId: number | null,
+): number | null {
+  if (pertandingan.skor_merah !== null && pertandingan.skor_biru !== null) {
+    // Legacy `skor_merah >= skor_biru ⇒ merah` (a 0-0 result picks red).
+    return pertandingan.skor_merah >= pertandingan.skor_biru ? merahId : biruId
+  }
+  if (pertandingan.pemenang === 'MERAH') return merahId
+  if (pertandingan.pemenang === 'BIRU') return biruId
+  return null
+}
+
+/**
+ * `PertandinganService.getRoundResult:484-532` verbatim, with the legacy null
+ * dereferences guarded (legacy 500'd for the seeded kelas 5; the frozen client
+ * simply shows an empty bracket in that case).
+ */
+function getRoundResult(
+  matchups: { winner: number | null; pertandingan_id: number | null }[][],
+  database: Db,
+): LegacyRoundResult[] {
+  const newMatchups: LegacyRoundResult[] = []
+  for (const pair of matchups) {
+    const first = pair[0]
+    const second = pair[1]
+    const result: LegacyRoundResult = { winner: null, result: [null, null], pertandingan_id: null }
+
+    if (!first) {
+      newMatchups.push(result)
+      continue
+    }
+    if (!second) {
+      // Legacy `m[1].pertandingan_id` on an odd chunk -> TypeError.
+      result.winner = first.winner
+      newMatchups.push(result)
+      continue
+    }
+    if (first.pertandingan_id === null) {
+      result.winner = second.winner
+      if (second.pertandingan_id !== null) {
+        const eliminasi = findEliminasiByFeeder('b', second.pertandingan_id, database)
+        result.pertandingan_id = eliminasi?.pertandingan_id ?? null
+      }
+      newMatchups.push(result)
+      continue
+    }
+    if (second.pertandingan_id === null) {
+      result.winner = first.winner
+      const eliminasi = findEliminasiByFeeder('a', first.pertandingan_id, database)
+      result.pertandingan_id = eliminasi?.pertandingan_id ?? null
+      newMatchups.push(result)
+      continue
+    }
+
+    const eliminasi = findEliminasiByFeeders(first.pertandingan_id, second.pertandingan_id, database)
+    if (!eliminasi) {
+      newMatchups.push(result)
+      continue
+    }
+    const pertandingan = findPertandingan(eliminasi.pertandingan_id, database)
+    if (!pertandingan) {
+      newMatchups.push(result)
+      continue
+    }
+    newMatchups.push({
+      winner: winnerFromMatch(pertandingan, first.winner, second.winner),
+      result:
+        pertandingan.skor_merah !== null && pertandingan.skor_biru !== null
+          ? [pertandingan.skor_merah, pertandingan.skor_biru]
+          : legacyPemenangResult(pertandingan),
+      pertandingan_id: pertandingan.id,
+    })
+  }
+  return newMatchups
+}
+
+function chunkPairsLegacy<T>(items: T[]): T[][] {
+  const pairs: T[][] = []
+  for (let i = 0; i < items.length; i += 2) pairs.push(items.slice(i, i + 2))
+  return pairs
+}
+
+/**
+ * `PertandinganService.getBracketInfo` — byte-shape parity with the legacy JSON
+ * (including its `[[]]`/misaligned-results quirks for a re-drawn bracket).
+ * See the module header for why the rebuild-from-stored-bracket alternative is
+ * not shipped: the frozen client consumes exactly this payload.
  */
 export function getBracketInfo(kelasId: number, database: Db = appDb()): BracketInfo {
   const kelas = findKelas(kelasId, database)
@@ -505,6 +710,8 @@ export function getBracketInfo(kelasId: number, database: Db = appDb()): Bracket
   const undianList = listUndian(tournament?.id ?? kelas.tournament_id, 'tanding', database)
   const undian = undianList.find((row) => row.kelas_id === kelas.id) ?? null
 
+  // Legacy `collectPesertaUndian` returns `peserta_undian` in insertion (rowid)
+  // order — NOT nomor_undian order (the draw was mutated in place).
   const pesertaUndian = undian ? collectPesertaUndian(undian.id, database) : []
 
   let bagan: TemplateBagan | null = null
@@ -514,52 +721,35 @@ export function getBracketInfo(kelasId: number, database: Db = appDb()): Bracket
     bagan = null
   }
 
-  // Legacy top-level `teams` = the *current* draw mapped onto the template.
-  const teams: (CollectedPeserta | null)[][] = (bagan?.matchups ?? []).map((matchup) =>
-    matchup.map((team) => {
-      if (!team) return null
-      const nomor = Number(team.substring(team.indexOf(':') + 1))
-      return pesertaUndian.find((peserta) => peserta.nomor_undian === nomor) ?? null
-    }),
-  )
+  const teams = mapUndianToBaganMatchups(pesertaUndian, bagan?.matchups ?? [])
 
-  const matches = listPertandingan(
-    { tournamentId: tournament?.id ?? kelas.tournament_id, kelasId: kelas.id },
-    database,
-  ).sort((a, b) => a.ronde - b.ronde || a.id - b.id)
+  const initialTeams: (string | null)[][] = teams.map((pair) => {
+    const red = pair[0] == null ? null : `${pair[0].nama} | ${pair[0].kontingen}`
+    const blue = pair[1] == null ? null : `${pair[1].nama} | ${pair[1].kontingen}`
+    return [red, blue]
+  })
 
-  let bracketData: BracketInfo['bracketData']
-  if (matches.length > 0) {
-    // Reconstruct from the persisted bracket (slots are 1-based per round).
-    const firstRound = matches.filter((match) => match.ronde === 1).sort((a, b) => a.id - b.id)
-    const storedTeams: (string | null)[][] = firstRound.map((match) => {
-      const merahId = listKualifikasi(match.id, database)?.merah_id ?? null
-      const biruId = listKualifikasi(match.id, database)?.biru_id ?? null
-      const byPesilat = (pesilatId: number | null) => {
-        if (pesilatId === null) return null
-        const peserta = pesertaUndian.find((entry) => entry.pesilat_id === pesilatId)
-        return displayName(peserta ?? null)
-      }
-      return [byPesilat(merahId), byPesilat(biruId)]
-    })
-    const results = [...new Set(matches.map((match) => match.ronde))]
-      .sort((a, b) => a - b)
-      .map((ronde) =>
-        matches
-          .filter((match) => match.ronde === ronde)
-          .sort((a, b) => a.id - b.id)
-          .map((match) => matchResult(match)),
-      )
-    bracketData = {
-      teams: storedTeams.length > 0 ? storedTeams : teams.map((pair) => pair.map(displayName)),
-      results,
-    }
-  } else {
-    // Ungenerated class: legacy template preview (no results yet).
-    bracketData = {
-      teams: teams.map((pair) => pair.map(displayName)),
-      results: [[]],
-    }
+  const firstRoundResult = getFirstRoundMatchups(teams, database)
+  const bracketData: BracketInfo['bracketData'] = {
+    teams: initialTeams,
+    results: [firstRoundResult.map((entry) => entry.result)],
+  }
+
+  let sisaPeserta = firstRoundResult.length
+  let matchups = firstRoundResult.map((entry) => ({
+    winner: entry.winner,
+    pertandingan_id: entry.pertandingan_id,
+  }))
+  while (sisaPeserta > 1) {
+    const roundResults = chunkPairsLegacy(matchups).flatMap((pair) =>
+      getRoundResult([pair as { winner: number | null; pertandingan_id: number | null }[]], database),
+    )
+    sisaPeserta = roundResults.length
+    bracketData.results.push(roundResults.map((entry) => entry.result))
+    matchups = roundResults.map((entry) => ({
+      winner: entry.winner,
+      pertandingan_id: entry.pertandingan_id,
+    }))
   }
 
   return { kelas, tournament, undian, pesertaUndian, bagan, teams, bracketData }

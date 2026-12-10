@@ -111,10 +111,7 @@ registerHandler('TournamentController.create', async (ctx) => {
 
 registerHandler('TournamentController.save', async (ctx) => {
   const params = ctx.only(['nama', 'tempat', 'waktu'])
-  createTournament(
-    { nama: scalar(params.nama), tempat: scalar(params.tempat), waktu: scalar(params.waktu) },
-    undefined,
-  )
+  createTournament({ nama: scalar(params.nama), tempat: scalar(params.tempat), waktu: scalar(params.waktu) })
   return ctx.route('TournamentController.index')
 })
 
@@ -306,6 +303,9 @@ registerHandler('PesertaController.edit', async (ctx) => {
 
   const type = ctx.params.type
   const pesilat = findPeserta(type, ctx.params.id ?? '') ?? null
+  // Legacy `findOrFail` answered 500 here; a missing row is a 404 in the rewrite
+  // (plan §6 deviation 7 — error states may improve, happy-path bytes do not move).
+  if (!pesilat) return ctx.notFound('Peserta not found')
 
   const kontingenList = getKategoriListByType('KONTINGEN', tournamentId!)
   const kelasList = getKategoriListByType('KELAS', tournamentId!)

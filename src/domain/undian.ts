@@ -39,6 +39,7 @@
  *    file-read is intentionally not reproduced.
  */
 import { isAbsolute, join, normalize, sep } from 'node:path'
+import { eq } from 'drizzle-orm'
 import { config } from '../config'
 import { db as appDb, type Db } from '../db/client'
 import {
@@ -63,7 +64,8 @@ import {
   setUndianLocked,
   updateUndian,
 } from '../db/repos'
-import type { Kelas, KategoriSeni, Pesilat, PesilatSeni, Tournament, Undian } from '../db/schema'
+import { pesertaUndian as pesertaUndianTable } from '../db/schema'
+import type { Kelas, KategoriSeni, PesertaUndian, Pesilat, PesilatSeni, Tournament, Undian } from '../db/schema'
 import { writeBracketXlsx, type BracketXlsxResult } from '../exports/xlsx'
 import { TEMPLATE_BAGAN_SETTING } from './bracket'
 
@@ -432,7 +434,15 @@ export function collectPesertaUndian(
   if (!undian) throw new UndianError('NOT_FOUND', `undian ${undianId} not found`)
 
   const collected: CollectedPeserta[] = []
-  for (const peserta of listPesertaUndian(undian.id, database)) {
+  // Legacy `PesertaUndian.query().where({undian_id}).fetch()` had no ORDER BY:
+  // SQLite returns insertion (rowid) order, which is observable in
+  // `GET /pertandingan/bracket-info` and must be reproduced.
+  const pesertaRows: PesertaUndian[] = database
+    .select()
+    .from(pesertaUndianTable)
+    .where(eq(pesertaUndianTable.undian_id, undian.id))
+    .all()
+  for (const peserta of pesertaRows) {
     if (undian.type === 'tanding') {
       if (peserta.pesilat_id === null) continue
       const pesilat = findPesilatWithRelations(peserta.pesilat_id, database)
