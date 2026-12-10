@@ -14,8 +14,11 @@
  * `startServer({port})` is exported for tests (port 0 -> ephemeral); the boot
  * log and SIGINT/SIGTERM handling only run when this file is the entry point.
  */
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { config } from './config'
 import { app, handle, loadHandlers } from './app'
+import { WEB_DIST } from './web-serve'
 
 /** Minimal structural interface from the realtime task (createRealtime()). */
 export interface RealtimeEngine {
@@ -115,6 +118,15 @@ export async function startServer(options: StartServerOptions = {}): Promise<Sta
 
   const hostname = server.hostname ?? options.hostname ?? config.host
   console.log(`DigiSilat (Bun) listening on http://${hostname}:${server.port}`)
+
+  // Boot diagnostics: makes a stale process / missing build obvious immediately.
+  const distReady = existsSync(join(WEB_DIST, 'index.html'))
+  const reactPages = (process.env.REACT_PAGES ?? '').trim()
+  console.log(`[api] /api/v2 mounted (csrf + screens)`)
+  console.log(
+    `[web] SPA dist ${distReady ? 'ready' : `MISSING — run: bun run web:build (${WEB_DIST})`}`,
+  )
+  console.log(`[web] React pages: ${reactPages === '' ? 'none (legacy UI)' : reactPages}`)
 
   let stopped = false
   const stop = async (): Promise<void> => {
