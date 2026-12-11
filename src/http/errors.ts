@@ -30,16 +30,6 @@ export function payloadTooLarge(message = 'Payload Too Large', detail?: string):
   return new HttpError(413, message, detail)
 }
 
-/** 403 — CSRF or same-origin guard rejection. */
-export function forbidden(message = 'Forbidden', detail?: string): HttpError {
-  return new HttpError(403, message, detail)
-}
-
-/** 404 — unknown route or missing row. */
-export function notFound(message = 'Not Found', detail?: string): HttpError {
-  return new HttpError(404, message, detail)
-}
-
 export function isHttpError(value: unknown): value is HttpError {
   return value instanceof HttpError
 }

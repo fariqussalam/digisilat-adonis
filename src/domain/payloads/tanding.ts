@@ -28,7 +28,7 @@ import type { Db } from '../../db/client'
 import { db as appDb } from '../../db/client'
 import { findKelas, findPertandingan, listTandingPenilaian, pesertaPertandingan } from '../../db/repos'
 import type { Pertandingan, TandingPenilaian } from '../../db/schema'
-import { kelasSnapshot, kontingenSnapshot, pesilatSnapshot } from '../../db/snapshots'
+import { kelasSnapshot, pesilatSnapshot } from '../../db/snapshots'
 import type { KelasSnapshot, KontingenSnapshot, PesilatSnapshot } from '../../db/snapshots'
 
 /**
@@ -36,7 +36,7 @@ import type { KelasSnapshot, KontingenSnapshot, PesilatSnapshot } from '../../db
  * (`getRekapJuara`) embeds the identical `pesilat` shape. Re-exported here for
  * the payload-facing consumers.
  */
-export { kelasSnapshot, kontingenSnapshot, pesilatSnapshot }
+export { kelasSnapshot, pesilatSnapshot }
 export type { KelasSnapshot, KontingenSnapshot, PesilatSnapshot }
 
 /* ------------------------------------------------------------------------- */
@@ -169,19 +169,4 @@ export function tandingPayloadForMatch(match: Pertandingan, database: Db = appDb
     }
   }
   return payload
-}
-
-/** Alias matching the legacy service-method name (`getPertandinganData`). */
-export const getTandingPertandinganData = tandingPayload
-/** Descriptive alias used by the rewrite plan / payload registry. */
-export const composeTandingPayload = tandingPayload
-
-/**
- * Convenience wrapper used by read screens that showed the class name from the
- * nested `kelas` object (the legacy views did `pertandingan.kelas.nama`).
- */
-export function tandingKelasName(pertandinganId: number, database: Db = appDb()): string | null {
-  const match = findPertandingan(pertandinganId, database)
-  if (!match) return null
-  return findKelas(match.kelas_id, database)?.nama ?? null
 }

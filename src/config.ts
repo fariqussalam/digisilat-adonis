@@ -30,9 +30,6 @@ function int(name: string, fallback: number): number {
 
 export const config = {
   env: process.env.NODE_ENV ?? 'development',
-  get isDev(): boolean {
-    return this.env !== 'production'
-  },
   host: process.env.HOST ?? '0.0.0.0',
   port: int('PORT', 3333),
   appKey: required('APP_KEY'),
@@ -41,7 +38,6 @@ export const config = {
   timezone: 'Asia/Jakarta',
 
   session: {
-    cookieName: 'adonis-session',
     maxAgeSeconds: 2 * 60 * 60,
     csrfCookieName: 'csrf-secret',
     csrfFieldName: '_csrf',
@@ -51,7 +47,6 @@ export const config = {
   limits: {
     bodyMaxBytes: 20 * 1024 * 1024,
     fileMaxBytes: 10 * 1024 * 1024,
-    imageTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'],
   },
 
   /** Legacy scoring constants (audit 03 §1.2, audit 04 §3). */
@@ -70,8 +65,6 @@ export const config = {
     exported: join(root, 'exported'),
     data: join(root, 'data'),
     dbFile: resolve(root, process.env.DB_PATH ?? join('data', 'digisilat.sqlite')),
-    legacy: join(root, 'legacy'),
-    legacyDb: join(root, 'legacy', 'database', 'digisilat.sqlite'),
     fixtures: join(root, 'fixtures', 'legacy'),
   },
 

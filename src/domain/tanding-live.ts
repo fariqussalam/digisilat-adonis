@@ -684,11 +684,6 @@ export function getTandingHalamanData(
   return getPertandinganAktif(venue, tournamentId, database)
 }
 
-/** True for a renderable whitelisted screen name (case-insensitive). */
-export function isTandingHalaman(value: unknown): value is TandingHalamanName {
-  return typeof value === 'string' && TANDING_HALAMAN_NAMES.has(value.trim().toLowerCase())
-}
-
 /* ------------------------------------------------------------------------- */
 /* Realtime seam registration (P4)                                            */
 /* ------------------------------------------------------------------------- */

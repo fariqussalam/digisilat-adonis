@@ -24,8 +24,3 @@ export function nowStamp(date: Date = new Date()): string {
   // `sv-SE` renders ISO-like `YYYY-MM-DD HH:mm:ss`; normalise the separator.
   return formatter.format(date).replace('T', ' ')
 }
-
-/** True for the exact legacy datetime wire format. */
-export function isStamp(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)
-}

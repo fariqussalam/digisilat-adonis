@@ -17,9 +17,9 @@
  *  - Functions take an optional `database` last argument; it defaults to the
  *    shared app connection. Tests/importer pass a disposable Drizzle handle.
  */
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq } from 'drizzle-orm'
 import { config } from '../config'
-import { db as appDb, transaction as appTransaction, type Db } from './client'
+import { db as appDb, type Db } from './client'
 import {
   anggotaSeni,
   eliminasi,
@@ -67,7 +67,7 @@ import {
   loadPesilatRelations,
   type PesertaRoot,
 } from './batch'
-import { pesilatSnapshot, type PesilatSnapshot } from './snapshots'
+import { type PesilatSnapshot } from './snapshots'
 import { nowStamp } from './time'
 
 export { nowStamp }
@@ -158,10 +158,6 @@ export function activateTournament(id: number, database: Db = appDb()): void {
     tx.update(tournament).set({ is_active: 0, updated_at: nowStamp() }).where(eq(tournament.is_active, 1)).run()
     tx.update(tournament).set({ is_active: 1, updated_at: nowStamp() }).where(eq(tournament.id, id)).run()
   })
-}
-
-export function deactivateTournaments(database: Db = appDb()): void {
-  database.update(tournament).set({ is_active: 0, updated_at: nowStamp() }).where(eq(tournament.is_active, 1)).run()
 }
 
 /* ------------------------------------------------------------------------- */
@@ -718,33 +714,6 @@ export function replacePesertaUndian(
   })
 }
 
-export function addPesertaUndian(
-  input: {
-    undian_id: number
-    nomor_undian: number
-    pesilat_id?: number | null
-    pesilat_seni_id?: number | null
-  },
-  database: Db = appDb(),
-): PesertaUndian {
-  const stamp = nowStamp()
-  return database
-    .insert(pesertaUndian)
-    .values({
-      created_at: stamp,
-      updated_at: stamp,
-      ...input,
-      pesilat_id: input.pesilat_id ?? null,
-      pesilat_seni_id: input.pesilat_seni_id ?? null,
-    })
-    .returning()
-    .get()
-}
-
-export function deletePesertaUndian(id: number, database: Db = appDb()): boolean {
-  return database.delete(pesertaUndian).where(eq(pesertaUndian.id, id)).returning({ id: pesertaUndian.id }).get() !== undefined
-}
-
 /* ------------------------------------------------------------------------- */
 /* Pertandingan (tanding)                                                     */
 /* ------------------------------------------------------------------------- */
@@ -822,20 +791,6 @@ export function createPertandingan(
     .get()
 }
 
-/** `JadwalTandingController`: schedule/un-schedule a match. */
-export function updatePertandinganSchedule(
-  id: number,
-  patch: { nomor_gelanggang?: number | null; nomor_partai?: string | null; tanggal_pertandingan?: string | null },
-  database: Db = appDb(),
-): Pertandingan | undefined {
-  return database
-    .update(pertandingan)
-    .set({ ...patch, updated_at: nowStamp() })
-    .where(eq(pertandingan.id, id))
-    .returning()
-    .get()
-}
-
 export function updatePertandingan(
   id: number,
   patch: Partial<typeof pertandingan.$inferInsert>,
@@ -895,15 +850,6 @@ export function setScoringRound(id: number, ronde: number, database: Db = appDb(
   return updatePertandingan(id, { skor_ronde: clamped }, database)
 }
 
-/** `pengumumanPemenangBaru` tie-break list (`[{nomor_juri,pemenang}]`). */
-export function setHasilSeri(
-  id: number,
-  hasil: { nomor_juri: string; pemenang: 'merah' | 'biru' }[] | null,
-  database: Db = appDb(),
-): Pertandingan | undefined {
-  return updatePertandingan(id, { hasil_seri: hasil === null ? null : JSON.stringify(hasil) }, database)
-}
-
 /** Round-1 child row (`KUALIFIKASI`): red/blue are **pesilat** ids, NULL = BYE. */
 export function createKualifikasi(
   input: { pertandingan_id: number; merah_id?: number | null; biru_id?: number | null },
@@ -960,14 +906,6 @@ export function setPertandinganPeserta(
     },
     database,
   )
-}
-
-/** Drop a match's bracket child row before regenerating (transactional callers). */
-export function deleteBracketChild(pertandinganId: number, database: Db = appDb()): void {
-  database.transaction((tx) => {
-    tx.delete(kualifikasi).where(eq(kualifikasi.pertandingan_id, pertandinganId)).run()
-    tx.delete(eliminasi).where(eq(eliminasi.pertandingan_id, pertandinganId)).run()
-  })
 }
 
 export function deletePertandingan(id: number, database: Db = appDb()): boolean {
@@ -1069,43 +1007,6 @@ export function deleteLastTandingPenilaian(
     if (!row) return undefined
     tx.delete(tandingPenilaian).where(eq(tandingPenilaian.id, row.id)).run()
     return row
-  })
-}
-
-/** Replace one judge's score list (used by tests / bulk correction). */
-export function replaceTandingPenilaian(
-  pertandinganId: number,
-  juriNo: number,
-  entries: {
-    sudut: 'merah' | 'biru'
-    ronde: number
-    indikator?: '+' | '-' | null
-    nilai: number
-    nilaiString?: number | string | null
-  }[],
-  database: Db = appDb(),
-): TandingPenilaian[] {
-  return database.transaction((tx) => {
-    tx.delete(tandingPenilaian)
-      .where(and(eq(tandingPenilaian.pertandingan_id, pertandinganId), eq(tandingPenilaian.juri_no, juriNo)))
-      .run()
-    return entries.map((entry, posisi) =>
-      tx
-        .insert(tandingPenilaian)
-        .values({
-          pertandingan_id: pertandinganId,
-          juri_no: juriNo,
-          sudut: entry.sudut,
-          ronde: Math.min(3, Math.max(1, Math.trunc(entry.ronde))),
-          indikator: entry.indikator ?? null,
-          nilai: entry.nilai,
-          nilai_string:
-            entry.nilaiString === undefined || entry.nilaiString === null ? null : JSON.stringify(entry.nilaiString),
-          posisi,
-        })
-        .returning()
-        .get(),
-    )
   })
 }
 
@@ -1229,14 +1130,6 @@ export function publishSeniScore(
   )
 }
 
-export function setSeniDiskualifikasi(
-  id: number,
-  diskualifikasi: boolean,
-  database: Db = appDb(),
-): PertandinganSeni | undefined {
-  return updatePertandinganSeni(id, { diskualifikasi: diskualifikasi ? 1 : 0 }, database)
-}
-
 export function deletePertandinganSeni(id: number, database: Db = appDb()): boolean {
   return database.delete(pertandinganSeni).where(eq(pertandinganSeni.id, id)).returning({ id: pertandinganSeni.id }).get() !== undefined
 }
@@ -1282,10 +1175,6 @@ export function addSeniPenilaian(
     })
     .returning()
     .get()
-}
-
-export function deleteSeniPenilaian(id: number, database: Db = appDb()): boolean {
-  return database.delete(seniPenilaian).where(eq(seniPenilaian.id, id)).returning({ id: seniPenilaian.id }).get() !== undefined
 }
 
 /** Replace one judge's whole score tree (initialisation / reset / bulk edit). */
@@ -1804,14 +1693,6 @@ export function getLegacyRef(entity: string, rowId: number, field: string, datab
   )
 }
 
-export function setLegacyRef(entity: string, rowId: number, field: string, value: number, database: Db = appDb()): void {
-  database
-    .insert(legacyRef)
-    .values({ entity, row_id: rowId, field, value })
-    .onConflictDoUpdate({ target: [legacyRef.entity, legacyRef.row_id, legacyRef.field], set: { value } })
-    .run()
-}
-
 /** Kontingen row with the legacy `tournament_id` restored for JSON payloads. */
 export function kontingenForPayload(id: number, database: Db = appDb()): Record<string, unknown> | null {
   const row = findKontingen(id, database)
@@ -1882,7 +1763,7 @@ export function pesertaPertandingan(
  * `PertandinganService.getPertandinganStatus`: legacy `{name,value}` dictionary,
  * with an explicit fallback instead of `undefined` (audit 02 §9.15 / 03 §1.4).
  */
-export const PERTANDINGAN_STATUS_LABELS = {
+const PERTANDINGAN_STATUS_LABELS = {
   BELUM_DIMULAI: 'Belum Dimulai',
   BERJALAN: 'Sedang Berjalan',
   SELESAI: 'Selesai',
@@ -1891,17 +1772,6 @@ export const PERTANDINGAN_STATUS_LABELS = {
 export function pertandinganStatus(status: string): { name: string; value: string } {
   const name = status in PERTANDINGAN_STATUS_LABELS ? (status as keyof typeof PERTANDINGAN_STATUS_LABELS) : 'BELUM_DIMULAI'
   return { name, value: PERTANDINGAN_STATUS_LABELS[name] }
-}
-
-/** Number of matches that exist for a class (used by rekap guards). */
-export function countPertandingan(tournamentId: number, kelasId: number, database: Db = appDb()): number {
-  return (
-    database
-      .select({ n: sql<number>`count(*)` })
-      .from(pertandingan)
-      .where(and(eq(pertandingan.tournament_id, tournamentId), eq(pertandingan.kelas_id, kelasId)))
-      .get()?.n ?? 0
-  )
 }
 
 /** Re-exported schema tables for callers that need ad-hoc Drizzle queries. */
@@ -1925,25 +1795,3 @@ export {
   tournament,
   undian,
 }
-
-/** Grouped facade (handy for services that prefer `repo.tournament.find`). */
-export const repo = {
-  tournament: { findActive: findActiveTournament, list: listTournaments, find: findTournament, create: createTournament, update: updateTournament, remove: deleteTournament, activate: activateTournament },
-  kelas: { list: listKelas, find: findKelas, findByNama: findKelasByNama, create: createKelas, update: updateKelas, remove: deleteKelas },
-  kategoriSeni: { list: listKategoriSeni, find: findKategoriSeni, create: createKategoriSeni, update: updateKategoriSeni, remove: deleteKategoriSeni },
-  kontingen: { list: listKontingen, find: findKontingen, findByNama: findKontingenByNama, create: createKontingen, update: updateKontingen, remove: deleteKontingen, forPayload: kontingenForPayload },
-  jabatan: { list: listJabatan, find: findJabatan, create: createJabatan, update: updateJabatan, remove: deleteJabatan },
-  pesilat: { list: listPesilat, find: findPesilat, findWithRelations: findPesilatWithRelations, create: createPesilat, update: updatePesilat, remove: deletePesilat },
-  pesilatSeni: { list: listPesilatSeni, find: findPesilatSeni, findWithRelations: findPesilatSeniWithRelations, create: createPesilatSeni, update: updatePesilatSeni, remove: deletePesilatSeni, anggota: listAnggotaSeni, replaceAnggota: replaceAnggotaSeni },
-  officials: { list: listOfficials, find: findOfficial, listWithRelations: listOfficialsWithRelations, create: createOfficial, update: updateOfficial, remove: deleteOfficial },
-  undian: { list: listUndian, find: findUndian, findTanding: findUndianTanding, findSeni: findUndianSeni, findOrCreateTanding: findOrCreateUndianTanding, findOrCreateSeni: findOrCreateUndianSeni, create: createUndian, update: updateUndian, setLocked: setUndianLocked, remove: deleteUndian, peserta: listPesertaUndian, replacePeserta: replacePesertaUndian },
-  pertandingan: { list: listPertandingan, find: findPertandingan, create: createPertandingan, update: updatePertandingan, remove: deletePertandingan, kualifikasi: listKualifikasi, eliminasi: listEliminasi, createKualifikasi, createEliminasi, setBracketLinks, setPeserta: setPertandinganPeserta, finalists: listFeederMatches, status: setPertandinganStatus, winner: setPertandinganWinner, setScoringRound, scores: listTandingPenilaian, addScore: addTandingPenilaian, deleteScore: deleteTandingPenilaian },
-  pertandinganSeni: { list: listPertandinganSeni, find: findPertandinganSeni, findActive: findPertandinganSeniAktif, create: createPertandinganSeni, update: updatePertandinganSeni, remove: deletePertandinganSeni, status: setPertandinganSeniStatus, publish: publishSeniScore, scores: listSeniPenilaian },
-  kategori: { list: listKategori },
-  rekap: { juara: getRekapJuara },
-  settings: { list: listSettings, get: getSetting, getJson: getSettingJson, set: setSetting },
-  scores: {
-    tanding: addTandingPenilaian,
-    seni: addSeniPenilaian,
-  },
-} as const
