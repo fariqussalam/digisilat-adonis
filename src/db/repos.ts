@@ -21,7 +21,6 @@ import { and, asc, desc, eq } from 'drizzle-orm'
 import { config } from '../config'
 import { db as appDb, type Db } from './client'
 import {
-  anggotaSeni,
   eliminasi,
   jabatan,
   kategoriSeni,
@@ -40,7 +39,6 @@ import {
   tandingPenilaian,
   tournament,
   undian,
-  type AnggotaSeni,
   type Eliminasi,
   type Jabatan,
   type KategoriSeni,
@@ -468,35 +466,6 @@ export function deletePesilatSeni(id: number, database: Db = appDb()): boolean {
   return database.delete(pesilatSeni).where(eq(pesilatSeni.id, id)).returning({ id: pesilatSeni.id }).get() !== undefined
 }
 
-/** `anggota_seni` was dead in legacy; used for ganda=2 / regu=3 member names. */
-export function listAnggotaSeni(pesilatSeniId: number, database: Db = appDb()): AnggotaSeni[] {
-  return database
-    .select()
-    .from(anggotaSeni)
-    .where(eq(anggotaSeni.pesilat_seni_id, pesilatSeniId))
-    .orderBy(asc(anggotaSeni.urutan))
-    .all()
-}
-
-/** Replace a team entry's member list atomically (urutan 1..n). */
-export function replaceAnggotaSeni(
-  pesilatSeniId: number,
-  names: string[],
-  database: Db = appDb(),
-): AnggotaSeni[] {
-  const stamp = nowStamp()
-  return database.transaction((tx) => {
-    tx.delete(anggotaSeni).where(eq(anggotaSeni.pesilat_seni_id, pesilatSeniId)).run()
-    return names.map((nama, index) =>
-      tx
-        .insert(anggotaSeni)
-        .values({ pesilat_seni_id: pesilatSeniId, nama, urutan: index + 1, created_at: stamp, updated_at: stamp })
-        .returning()
-        .get(),
-    )
-  })
-}
-
 /* ------------------------------------------------------------------------- */
 /* Officials                                                                  */
 /* ------------------------------------------------------------------------- */
@@ -672,10 +641,6 @@ export function setUndianLocked(id: number, locked: boolean, database: Db = appD
   return updateUndian(id, { is_locked: locked ? 1 : 0 }, database)
 }
 
-export function deleteUndian(id: number, database: Db = appDb()): boolean {
-  return database.delete(undian).where(eq(undian.id, id)).returning({ id: undian.id }).get() !== undefined
-}
-
 export function listPesertaUndian(undianId: number, database: Db = appDb()): PesertaUndian[] {
   return database
     .select()
@@ -748,15 +713,6 @@ export function listKualifikasi(pertandinganId: number, database: Db = appDb()):
 
 export function listEliminasi(pertandinganId: number, database: Db = appDb()): Eliminasi | undefined {
   return database.select().from(eliminasi).where(eq(eliminasi.pertandingan_id, pertandinganId)).get()
-}
-
-/** All child matches feeding a bracket match (`eliminasi.pemenang_a/b_id`). */
-export function listFeederMatches(pertandinganId: number, database: Db = appDb()): Pertandingan[] {
-  const row = listEliminasi(pertandinganId, database)
-  if (!row) return []
-  return [row.pemenang_a_id, row.pemenang_b_id]
-    .map((id) => findPertandingan(id, database))
-    .filter((match): match is Pertandingan => Boolean(match))
 }
 
 export function createPertandingan(
@@ -882,36 +838,6 @@ export function createEliminasi(
     .get()
 }
 
-/** Persist bracket links on the match row (mirrors `eliminasi` for fast reads). */
-export function setBracketLinks(
-  pertandinganId: number,
-  feederAId: number | null,
-  feederBId: number | null,
-  database: Db = appDb(),
-): Pertandingan | undefined {
-  return updatePertandingan(pertandinganId, { feeder_a_id: feederAId, feeder_b_id: feederBId }, database)
-}
-
-/** Persist the resolved participants on the match row (`peserta_*` columns). */
-export function setPertandinganPeserta(
-  pertandinganId: number,
-  peserta: { merah?: number | null; biru?: number | null },
-  database: Db = appDb(),
-): Pertandingan | undefined {
-  return updatePertandingan(
-    pertandinganId,
-    {
-      peserta_merah_id: peserta.merah ?? null,
-      peserta_biru_id: peserta.biru ?? null,
-    },
-    database,
-  )
-}
-
-export function deletePertandingan(id: number, database: Db = appDb()): boolean {
-  return database.delete(pertandingan).where(eq(pertandingan.id, id)).returning({ id: pertandingan.id }).get() !== undefined
-}
-
 /* ------------------------------------------------------------------------- */
 /* Tanding scores (normalised replacement for the JSON blob write paths)      */
 /* ------------------------------------------------------------------------- */
@@ -974,10 +900,6 @@ export function addTandingPenilaian(
   })
 }
 
-export function deleteTandingPenilaian(id: number, database: Db = appDb()): boolean {
-  return database.delete(tandingPenilaian).where(eq(tandingPenilaian.id, id)).returning({ id: tandingPenilaian.id }).get() !== undefined
-}
-
 /**
  * `hapus-skor`: remove the newest entry matching (juri, sudut, ronde).
  * Legacy `findLastIndex` did exactly this on the JSON array.
@@ -1031,24 +953,6 @@ export function listPertandinganSeni(
 
 export function findPertandinganSeni(id: number, database: Db = appDb()): PertandinganSeni | undefined {
   return database.select().from(pertandinganSeni).where(eq(pertandinganSeni.id, id)).get()
-}
-
-export function findPertandinganSeniAktif(
-  nomorPool: number,
-  tournamentId: number,
-  database: Db = appDb(),
-): PertandinganSeni | undefined {
-  return database
-    .select()
-    .from(pertandinganSeni)
-    .where(
-      and(
-        eq(pertandinganSeni.tournament_id, tournamentId),
-        eq(pertandinganSeni.nomor_pool, nomorPool),
-        eq(pertandinganSeni.status, 'BERJALAN'),
-      ),
-    )
-    .get()
 }
 
 export function createPertandinganSeni(
@@ -1637,10 +1541,6 @@ export function getRekapJuara(
 /* Settings (global key/value; TEMPLATE_BAGAN / TEMPLATE_TANDING)             */
 /* ------------------------------------------------------------------------- */
 
-export function listSettings(database: Db = appDb()): Setting[] {
-  return database.select().from(settings).orderBy(asc(settings.id)).all()
-}
-
 export function getSetting(settingType: string, database: Db = appDb()): string | null {
   return database.select().from(settings).where(eq(settings.setting_type, settingType)).get()?.setting_value ?? null
 }
@@ -1776,7 +1676,6 @@ export function pertandinganStatus(status: string): { name: string; value: strin
 
 /** Re-exported schema tables for callers that need ad-hoc Drizzle queries. */
 export {
-  anggotaSeni,
   eliminasi,
   jabatan,
   kategoriSeni,
