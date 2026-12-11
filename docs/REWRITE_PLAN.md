@@ -1,5 +1,11 @@
 # DigiSilat — Full Rewrite Plan (Bun + SQLite)
 
+> **Status: historical.** This plan describes the backend rewrite, which is
+> complete (tag `v1.0.0`, 2026-12-11). Its "frozen UI" contract was retired by
+> `docs/EVOLUTION_PLAN.md` and the Edge renderer/jQuery assets were removed in
+> `docs/REACT_FULL_MIGRATION.md`. Read it for the runtime decisions (D1–D9) and
+> the parity methodology; the UI contract sections are superseded.
+
 Status: **approved plan, execution starts at Phase 0**
 Branch: `rewrite` · Base: `master` @ `5ab4049`
 Audit evidence: `docs/audit/01..08` (≈4,900 lines, 8 subsystem audits)

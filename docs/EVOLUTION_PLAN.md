@@ -1,6 +1,8 @@
 # Evolution plan — React UI, realtime v2, draw engine v2, query layer v2
 
-Status: **proposal**, 2026-12-10, branch `rewrite` @ `32a9fc6`.
+Status: **living plan** (started 2026-12-10). Phase 1 and the React cutover are
+**done** (2026-12-11, tag `v1.0.0`); realtime v2 (§5, Phase 3) is **in progress**.
+Branch `rewrite`.
 Owner: lead. Reviewers: product owner, tournament operations.
 
 This document combines four requested initiatives with the code review that was
@@ -21,8 +23,11 @@ It builds on, and in one important point supersedes, the existing docs:
 | `docs/PERFORMANCE.md` | baseline numbers and query budgets are reused as the query-layer acceptance criteria. |
 | `docs/audit/01–08` | still the reference for legacy behaviour; every legacy quirk that is *kept* or *dropped* during this evolution must be listed here first. |
 
-Nothing in this document has been implemented. It is the input for a goal, not
-a record of work.
+Implementation status lives in `docs/EXECUTION_LOG.md`. As of 2026-12-11 the
+frontend workstream (A) landed ahead of schedule: **every page is React**, the
+Edge renderer and jQuery/DataTables are gone, and `docs/REACT_FULL_MIGRATION.md`
+supersedes the per-area cutover described in Phase 2. Realtime v2 (§5) is the
+current workstream; C and D have not started.
 
 ---
 
@@ -174,7 +179,7 @@ frontend unless fixed first.
 | H11 | `noUncheckedIndexedAccess` is off while the code indexes form/query values everywhere | latent undefined bugs | Phase 1 |
 | H12 | Handler auto-discovery logs and continues on import failure | a broken module silently 501s in production | Phase 1 |
 | H13 | Edge template compile cache disabled (`src/views/index.ts`); measured **1.85 ms → 0.12 ms per render** with `configure({cache:true})` | free 15× render win for the remaining server-rendered pages | Phase 6 (production only) |
-| H14 | Doc drift: README says 478 tests (actual 489); `SECURITY.md` P0 #2 says the Basic Auth env "does nothing" | misleading operators | Phase 1 (docs touched by auth) |
+| H14 | Doc drift: README said 478 tests (actual 489); `SECURITY.md` P0 #2 said the Basic Auth env "does nothing" | misleading operators | **Resolved 2026-12-11** (docs re-synced after the React cutover) |
 | H15 | Stale live-screen states: timer lives only in the browser; reloading a `timer` page loses the clock; `refresh` is the only sync mechanism; no ack/sequence | the core reason for realtime v2 | Phase 3 |
 | H16 | the 9 state-changing GET routes are invoked from plain `<a href>` links / `$.get` in the frozen UI, so they cannot become POST forms; CSRF covers POST only | architecture constrained by the frozen markup; React removes the constraint | Phase 2 |
 | H17 | `/rekap-juara` still issues one batch per class (74 statements on the 8-class synthetic DB); socket payload path is 7–19 statements per event; `select *` drags the inert `data_*` blobs | latency and I/O at scale | Phase 6 |
@@ -915,12 +920,14 @@ green for every unmigrated route).
 
 ### Phase 2 — React admin (6–8 weeks)
 
-**Status 2026-12-10 — in progress.** `/tournament` (list) is cut over behind
-`REACT_PAGES=tournament`: route ownership (`src/http/react-manifest.ts`), CSRF
-bootstrap (`/api/v2/csrf`), React admin layout and the list page. Legacy remains
-the default. Next: tournament create/edit, then Kategori → Peserta → Undian →
-Jadwal → Rekap. Deferred on the list page: DataTables search/sort/paging, `vex`
-confirmation styling.
+**Status 2026-12-11 — done, ahead of the plan.** The whole UI is React
+(`docs/REACT_FULL_MIGRATION.md`): all 34 pages (23 admin + 11 live) are SPA
+screens at the legacy URLs, `/api/v2/screens/*` serves every read, writes still
+use the legacy POST routes, and the Edge renderer, jQuery/DataTables and the
+per-area `REACT_PAGES` cutover were removed. `REACT_PAGES` remains only as a
+development kill switch. Open items from this phase: the 501 seni medal recap
+(feature, not port), state-changing GETs still used for draw lock (S4), and the
+deferred upload hardening (H1/H2).
 
 - Tournament → Kategori → Peserta → Undian (bracket UI) → Jadwal → Rekap.
 - Each area: API endpoint(s), React screen, E2E, screenshot comparison, legacy
@@ -933,6 +940,11 @@ confirmation styling.
 screens 0-pixel vs legacy baseline.
 
 ### Phase 3 — Live screens + realtime v2 (6–8 weeks)
+
+**Status 2026-12-11 — in progress.** The live screens are already React; this
+phase now centres on realtime v2 (§5): typed/ack'd/versioned `/live` protocol,
+server-authoritative timer, idempotent scoring with replay, presence, and
+role-scoped tokens beside the frozen v1 handlers.
 
 - Realtime v2 server (namespaces, handshake auth, acks, versions, idempotency,
   timer state, presence) beside v1.
