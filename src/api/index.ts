@@ -23,9 +23,9 @@
  */
 import { apiErrorResponse, apiSuccessResponse } from '../../shared/http'
 import type { Db } from '../db/client'
-import { loadCsrfBootstrap, CSRF_PATH } from './csrf'
+import { CSRF_PATH } from './csrf'
 import { ApiError, apiErrorFromUnknown, toApiErrorBody } from './errors'
-import { TOURNAMENTS_SCREEN_PATH, loadTournamentsScreen } from './screens/tournaments'
+import { ROUTES } from './routes/index'
 
 export { CSRF_PATH } from './csrf'
 
@@ -52,24 +52,6 @@ const API_PREFIX = '/api/'
 /** Method order used for the `Allow` header on 405 responses. */
 const METHOD_ORDER: readonly ApiMethod[] = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
 
-/**
- * The versioned route table. One entry per endpoint; the handler's return value
- * is wrapped in `{ data: ... }` by `handleApi`.
- */
-const ROUTES: readonly ApiRoute[] = [
-  {
-    path: CSRF_PATH,
-    methods: {
-      GET: (deps) => loadCsrfBootstrap(deps.request),
-    },
-  },
-  {
-    path: TOURNAMENTS_SCREEN_PATH,
-    methods: {
-      GET: (deps) => loadTournamentsScreen(deps.database),
-    },
-  },
-]
 
 /**
  * Pathname of the request, or `null` when the URL cannot be parsed (which is

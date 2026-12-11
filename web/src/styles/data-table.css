@@ -1,0 +1,87 @@
+/* DigiSilat data table — react-data-table-component dressed as the legacy
+ * Bootstrap table (`.table table-striped`), so the surrounding card/header
+ * markup needs no change.
+ *
+ * RDT v8 is entirely CSS-variable driven; the block below only maps the few
+ * Bootstrap colours/spacing the admin theme already uses. Anything RDT-specific
+ * that the variables do not cover (header weight, border top, striped rows) is
+ * overridden at class level.
+ */
+
+.digisilat-datatable {
+  --rdt-font-family: inherit;
+  --rdt-font-size: 13px;
+  --rdt-font-size-header: 13px;
+  --rdt-color-bg: #ffffff;
+  --rdt-color-text-primary: #212529;
+  --rdt-color-text-secondary: #6c757d;
+  --rdt-color-divider: #dee2e6;
+  --rdt-color-header-bg: #ffffff;
+  --rdt-color-footer-bg: #ffffff;
+  --rdt-color-striped: rgba(0, 0, 0, 0.05);
+  --rdt-color-highlight: rgba(0, 0, 0, 0.075);
+  --rdt-color-primary: #2c7be5;
+  --rdt-color-btn: #6c757d;
+  --rdt-border-radius: 0;
+  --rdt-cell-padding-x: 12px;
+  --rdt-row-height: 40px;
+  --rdt-header-height: 40px;
+}
+
+.digisilat-datatable .rdt_table {
+  border: 0;
+}
+
+.digisilat-datatable .rdt_TableHeadRow {
+  border-bottom: 1px solid #dee2e6;
+  font-weight: 600;
+  color: #495057;
+  font-size: 13px;
+}
+
+.digisilat-datatable .rdt_TableCol {
+  justify-content: flex-start;
+}
+
+.digisilat-datatable .rdt_TableCol > div {
+  font-weight: 600;
+}
+
+.digisilat-datatable .rdt_TableBody .rdt_TableRow {
+  border-bottom: 1px solid #dee2e6;
+}
+
+.digisilat-datatable .rdt_TableBody .rdt_TableRow:last-child {
+  border-bottom: 0;
+}
+
+.digisilat-datatable .rdt_pagination {
+  border-top: 1px solid #dee2e6;
+  font-size: 12px;
+}
+
+/* The legacy DataTables search box: right aligned above the table. */
+.digisilat-datatable .digisilat-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+
+.digisilat-datatable .digisilat-table-toolbar .form-control {
+  max-width: 260px;
+}
+
+/* Table inside a card body should not inherit the card's padding twice. */
+.card-body > .digisilat-datatable {
+  margin-top: -4px;
+}
+
+.digisilat-datatable .rdt_TableCell {
+  white-space: normal;
+}
+
+.digisilat-datatable .btn {
+  white-space: nowrap;
+}
