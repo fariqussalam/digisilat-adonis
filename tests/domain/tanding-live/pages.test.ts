@@ -1,16 +1,10 @@
 /**
- * Tanding live pages + HTTP contract (P4).
+ * Tanding live HTTP contract (P4) after the React cutover.
  *
- * - `/tanding/gelanggang/1` is byte-compared to the legacy fixture
- *   (`legacy/fixtures/http/tanding-gelanggang-1`) after the same CSRF masking the
- *   verify harness uses.
- * - the four live screens (`dewan|display|juri|timer`) must render (the fixtures
- *   do not cover them — audit 01 §14.9 documents that legacy 500s whenever no
- *   match is running).
- * - the whitelist rejects unknown screens with 404 (plan §6 #7).
- * - every mutation keeps the legacy status codes/redirects and DB effects.
- * - the PDF export really produces a `%PDF` body and the SSRF guard rejects
- *   non-app URLs.
+ * The live screens (`/tanding/gelanggang/...`) are React now, so this suite
+ * pins the server-side contract that remains: every mutation keeps the legacy
+ * status codes/redirects and DB effects, the PDF export really produces a
+ * `%PDF` body, and the SSRF guard rejects non-app URLs.
  *
  * The real `src/server.ts` runs in a subprocess against a disposable copy of the
  * golden seed (see helpers.ts).
@@ -19,9 +13,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { resolvePrintedUrl } from '../../../src/http/handlers/tanding'
 import {
   createTempApp,
-  fixtureBody,
-  fixtureMeta,
-  normaliseHtml,
   openSession,
   postForm,
   queryOne,
@@ -52,81 +43,6 @@ function dbValue<T = Record<string, unknown>>(sql: string, ...params: (string | 
 }
 
 /* ------------------------------------------------------------------------- */
-/* Page parity and rendering                                                  */
-/* ------------------------------------------------------------------------- */
-
-describe('operator page parity', () => {
-  it('/tanding/gelanggang/1 is byte-identical to the legacy fixture', async () => {
-    const meta = fixtureMeta('tanding-gelanggang-1')
-    const response = await fetch(`${server.baseUrl}/tanding/gelanggang/1`)
-    expect(response.status).toBe(meta.status)
-    expect(response.headers.get('content-type')).toBe(meta.headers['content-type'])
-    expect(response.headers.get('x-frame-options')).toBe(meta.headers['x-frame-options'])
-    expect(response.headers.get('x-content-type-options')).toBe(meta.headers['x-content-type-options'])
-
-    const body = normaliseHtml(await response.text())
-    if (body !== fixtureBody('tanding-gelanggang-1')) {
-      throw new Error('tanding admin page differs from the legacy fixture')
-    }
-  })
-})
-
-describe('live screens render without throwing', () => {
-  const screens = [
-    { halaman: 'dewan', marker: 'js-data-pertandingan__merah-nama' },
-    { halaman: 'display', marker: 'js-tanding-display' },
-    { halaman: 'juri', marker: 'js-tanding-juri' },
-    { halaman: 'timer', marker: 'js-timer-clock' },
-  ] as const
-
-  for (const screen of screens) {
-    it(`/tanding/gelanggang/1/${screen.halaman} renders the ${screen.halaman} screen`, async () => {
-      const response = await fetch(`${server.baseUrl}/tanding/gelanggang/1/${screen.halaman}`)
-      expect(response.status).toBe(200)
-      expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
-      const html = await response.text()
-      expect(html).toContain(screen.marker)
-      expect(html).not.toContain('501 Not Implemented')
-      // The layout exposes the active match id to the socket client.
-      expect(html).toContain('name="pertandingan_id"')
-    })
-  }
-
-  it('passes the request query through to the views (request_params)', async () => {
-    const response = await fetch(
-      `${server.baseUrl}/tanding/gelanggang/1/juri?nomor_juri=3`,
-    )
-    expect(response.status).toBe(200)
-    // `tanding/juri.edge:6-8` passes the judge into the hidden `nomorJuri` input.
-    const html = await response.text()
-    expect(html).toContain('name="nomorJuri" value="3"')
-  })
-})
-
-describe('halaman whitelist / error states (plan §6 #7)', () => {
-  it('404s an unknown screen name instead of interpolating the view path', async () => {
-    for (const halaman of ['setup', 'DEWANX', '..%2F..%2Findex', 'dewan.edge']) {
-      const response = await fetch(
-        `${server.baseUrl}/tanding/gelanggang/1/${encodeURIComponent(halaman)}`,
-      )
-      expect({ halaman, status: response.status }).toEqual({ halaman, status: 404 })
-    }
-  })
-
-  it('404s a live screen when no match is running in that arena', async () => {
-    const response = await fetch(`${server.baseUrl}/tanding/gelanggang/2/dewan`)
-    expect(response.status).toBe(404)
-  })
-
-  it('renders the gelanggang page even without a running match', async () => {
-    const response = await fetch(`${server.baseUrl}/tanding/gelanggang/2`)
-    expect(response.status).toBe(200)
-    const html = await response.text()
-    expect(html).toContain('Gelanggang 2')
-  })
-})
-
-/* ------------------------------------------------------------------------- */
 /* Match lifecycle                                                            */
 /* ------------------------------------------------------------------------- */
 
@@ -145,12 +61,6 @@ describe('POST /pertandingan/jadwal/mulai-pertandingan', () => {
     expect(dbValue<{ status: string }>('SELECT status FROM pertandingan WHERE id = 18')!.status).toBe(
       'BELUM_DIMULAI',
     )
-
-    // The live screens now resolve the newly started match.
-    const dewan = await fetch(`${server.baseUrl}/tanding/gelanggang/1/dewan`)
-    expect(dewan.status).toBe(200)
-    const html = await dewan.text()
-    expect(html).toContain('name="pertandingan_id" value="14"')
   })
 
   it('Hentikan (explicit status) only touches the posted match', async () => {
@@ -163,14 +73,14 @@ describe('POST /pertandingan/jadwal/mulai-pertandingan', () => {
     expect(dbValue<{ status: string }>('SELECT status FROM pertandingan WHERE id = 14')!.status).toBe(
       'BELUM_DIMULAI',
     )
-    // Nothing is running now; the live screen 404s (legacy 500) and restarting
-    // resolves again.
-    expect((await fetch(`${server.baseUrl}/tanding/gelanggang/1/dewan`)).status).toBe(404)
+    // Restarting resolves the match again for the React screens.
     await postForm(server.baseUrl, '/pertandingan/jadwal/mulai-pertandingan', session, {
       id: '14',
       nomor_gelanggang: '1',
     })
-    expect((await fetch(`${server.baseUrl}/tanding/gelanggang/1/dewan`)).status).toBe(200)
+    expect(dbValue<{ status: string }>('SELECT status FROM pertandingan WHERE id = 14')!.status).toBe(
+      'BERJALAN',
+    )
   })
 })
 
@@ -242,11 +152,6 @@ describe('POST /tanding/pengumuman-pemenang-baru (dewan form)', () => {
       { nomor_juri: '1', pemenang: 'merah' },
       { nomor_juri: '2', pemenang: 'biru' },
     ])
-
-    // Status stays BERJALAN (legacy parity) so the redirect target still renders
-    // the dewan page with the announced winner.
-    const dewan = await fetch(`${server.baseUrl}/tanding/gelanggang/1/dewan`)
-    expect(dewan.status).toBe(200)
   })
 
   it('neutralises the open redirect: external url → /', async () => {

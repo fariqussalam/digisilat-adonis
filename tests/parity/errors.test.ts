@@ -7,12 +7,17 @@
  * never leak a stack trace — in development **or** production. Server-side
  * logging of the 500 is part of the contract (operators need the trace).
  *
+ * Pages are React now, so the server-side 500 is exercised through a mounted
+ * POST handler (`/peserta/update/tanding` with a missing row throws like legacy
+ * `findOrFail`); the former `rekap-medali` render crash lives in the API screen
+ * loader and no longer reaches the HTML error handler.
+ *
  * These tests boot the REAL `bun src/server.ts` as a subprocess because
  * `NODE_ENV` is read once at module load (`src/config.ts`), so an in-process
  * switch would not exercise the production branch faithfully. Each server gets
- * its own freshly imported copy of the golden seed DB, so the seeded
- * cross-tournament kontingen (the documented `rekap-medali` 500, audit 03 §8.4.4)
- * is reproduced deterministically and the repo's `data/` DB is never touched.
+ * its own freshly imported copy of the golden seed DB, so the active tournament
+ * the throwing POST handler needs is reproduced deterministically and the repo's
+ * `data/` DB is never touched.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -31,6 +36,39 @@ interface ServerProcess {
 }
 
 const decoder = new TextDecoder()
+
+/** `GET /api/v2/csrf` -> token + signed cookie (pages are React, no markup). */
+async function bootstrapCsrf(baseUrl: string): Promise<{ token: string; cookie: string }> {
+  const response = await fetch(`${baseUrl}/api/v2/csrf`)
+  const body = (await response.json()) as { data: { token: string } }
+  const setCookies =
+    typeof response.headers.getSetCookie === 'function'
+      ? response.headers.getSetCookie()
+      : [response.headers.get('set-cookie') ?? '']
+  const cookie = setCookies
+    .filter(Boolean)
+    .map((value) => value.split(';')[0])
+    .join('; ')
+  return { token: body.data.token, cookie }
+}
+
+/** POST a urlencoded form that reaches a mounted handler (valid CSRF). */
+async function postThrowingHandler(baseUrl: string): Promise<Response> {
+  const { token, cookie } = await bootstrapCsrf(baseUrl)
+  return fetch(`${baseUrl}/peserta/update/tanding`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', cookie },
+    body: new URLSearchParams({
+      _csrf: token,
+      type: 'tanding',
+      id: '99999',
+      nama: 'Tidak Ada',
+      kelas: '3',
+      kontingen: '7',
+    }).toString(),
+  })
+}
 
 async function startServerProcess(nodeEnv: 'production' | 'development'): Promise<ServerProcess> {
   const dir = mkdtempSync(join(tmpdir(), `digisilat-errors-${nodeEnv}-`))
@@ -141,11 +179,11 @@ describe('error pages — production mode', () => {
     expectNoStackLeak(body)
   })
 
-  it('unknown :halaman → 404 HTML (plan §6 deviation 7)', async () => {
+  it('React-owned page URLs never fall into the server 404 page', async () => {
     const response = await fetch(`${server.baseUrl}/tanding/gelanggang/1/not-a-screen`)
     const body = await response.text()
-    expect(response.status).toBe(404)
-    expect(body).toContain('<h1>404 - Not Found</h1>')
+    expect(body).not.toContain('<h1>404 - Not Found</h1>')
+    expect(response.status).not.toBe(404)
     expectNoStackLeak(body)
   })
 
@@ -159,21 +197,18 @@ describe('error pages — production mode', () => {
   })
 
   it('uncaught 500 → generic HTML page, no stack, no internal message', async () => {
-    const response = await fetch(`${server.baseUrl}/pertandingan/rekap-medali`)
+    const response = await postThrowingHandler(server.baseUrl)
     const body = await response.text()
-    // The seeded DB intentionally reproduces the legacy cross-tournament
-    // kontingen crash (fixture records status 500 only).
     expect(response.status).toBe(500)
     expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
     expectShieldHeaders(response)
     expect(body).toContain('<h1>500 - Internal Server Error</h1>')
-    expect(body).not.toContain('Sulawesi')
-    expect(body).not.toContain('kontingen')
+    expect(body).not.toContain('peserta not found')
     expectNoStackLeak(body)
   })
 
   it('logs the unhandled error server-side (operators keep the trace)', async () => {
-    const response = await fetch(`${server.baseUrl}/pertandingan/rekap-medali`)
+    const response = await postThrowingHandler(server.baseUrl)
     await response.text()
     const deadline = Date.now() + 2000
     while (!server.stderr().includes('[http] unhandled error') && Date.now() < deadline) {
@@ -196,7 +231,7 @@ describe('error pages — development mode', () => {
   })
 
   it('does not leak a stack trace either (the rewrite never renders traces)', async () => {
-    const response = await fetch(`${server.baseUrl}/pertandingan/rekap-medali`)
+    const response = await postThrowingHandler(server.baseUrl)
     const body = await response.text()
     expect(response.status).toBe(500)
     expect(body).toContain('<h1>500 - Internal Server Error</h1>')

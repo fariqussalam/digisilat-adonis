@@ -1,25 +1,18 @@
 /**
  * Admin HTTP flows — real server in a subprocess, own seeded temp database.
  *
- * Three acceptance groups (task P2):
- *  1. the seven Phase 2 pages are byte-identical to the legacy fixtures
- *     (CSRF token masked exactly like the verify harness),
- *  2. every mutation answers the legacy **302** with the exact redirect target
- *     and produces the legacy DB effects (tournament/kategori/peserta/official,
- *     bulk groups, logo upload, seed/:id, delete-data),
- *  3. after all mutations are rolled back/removed, the same seven pages still
- *     match the fixtures — proving the write paths did not corrupt read state.
+ * The GET pages are React screens now (their HTML parity is gone), so these
+ * tests pin the server-side contract that remains: every mutation answers the
+ * legacy **302** with the exact redirect target and produces the legacy DB
+ * effects (tournament/kategori/peserta/official, bulk groups, logo upload,
+ * seed/:id, delete-data), and the server-only GET actions keep working.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  ADMIN_PARITY_ROUTES,
   createTempApp,
   execWrite,
-  fixtureBody,
-  fixtureMeta,
-  normaliseHtml,
   openSession,
   PNG_BYTES,
   postForm,
@@ -47,28 +40,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await server?.stop()
   app?.close()
-})
-
-async function expectFixtureParity(): Promise<void> {
-  for (const route of ADMIN_PARITY_ROUTES) {
-    const meta = fixtureMeta(route.slug)
-    const response = await fetch(`${server.baseUrl}${route.path}`)
-    const body = normaliseHtml(await response.text())
-    expect({ slug: route.slug, status: response.status }).toEqual({ slug: route.slug, status: meta.status })
-    expect({ slug: route.slug, contentType: response.headers.get('content-type') }).toEqual({
-      slug: route.slug,
-      contentType: meta.headers['content-type'],
-    })
-    if (body !== fixtureBody(route.slug)) {
-      throw new Error(`${route.slug} differs from the legacy fixture`)
-    }
-  }
-}
-
-describe('GET parity (Phase 2 pages)', () => {
-  it('serves the seven admin pages byte-identically to the legacy fixtures', async () => {
-    await expectFixtureParity()
-  })
 })
 
 describe('TournamentController mutations', () => {
@@ -305,10 +276,6 @@ describe('KategoriController mutations', () => {
     expect(row.jenis).toBe('GANDA')
     seniId = row.id
 
-    const edit = await fetch(`${server.baseUrl}/kategori-seni/edit/${seniId}`)
-    expect(edit.status).toBe(200)
-    expect(await edit.text()).toContain('Seni HTTP')
-
     const updated = await postForm(server.baseUrl, '/kategori-seni/update', session, {
       id: String(seniId),
       nama: 'Seni HTTP Ubah',
@@ -365,10 +332,6 @@ describe('PesertaController mutations', () => {
   })
 
   it('edit GET renders the row; update and delete → 302 /peserta/tanding', async () => {
-    const edit = await fetch(`${server.baseUrl}/peserta/edit/tanding/${tandingId}`)
-    expect(edit.status).toBe(200)
-    expect(await edit.text()).toContain('Pesilat HTTP')
-
     const updated = await postForm(server.baseUrl, '/peserta/update/tanding', session, {
       id: String(tandingId),
       type: 'tanding',
@@ -523,11 +486,5 @@ describe('PesertaController bulk groups', () => {
     })
     expect(seni.status).toBe(302)
     expect(redirectPath(seni)).toBe('/peserta/create-group-seni')
-  })
-})
-
-describe('GET parity after the mutation round-trip', () => {
-  it('still serves the seven admin pages byte-identically', async () => {
-    await expectFixtureParity()
   })
 })

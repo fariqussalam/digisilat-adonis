@@ -26,7 +26,7 @@ function expectReachedHandler(status: number): void {
 }
 
 describe('CSRF', () => {
-  it('GET / renders a token and sets the signed csrf-secret cookie', async () => {
+  it('GET /api/v2/csrf returns a token and sets the signed csrf-secret cookie', async () => {
     const { token, cookie, response } = await bootstrapCsrf(server.baseUrl)
     expect(token).toMatch(/^[0-9a-f]{32}$/)
     expect(cookie).toContain('csrf-secret=')
@@ -123,10 +123,10 @@ describe('same-origin guard for GET-side-effect routes', () => {
     expectReachedHandler(legacyLink.status)
   })
 
-  it('does not apply the guard to ordinary GET pages', async () => {
-    const response = await fetch(`${server.baseUrl}/`, {
+  it('does not apply the guard to ordinary GET endpoints', async () => {
+    const response = await fetch(`${server.baseUrl}/pertandingan/bracket-info?kelas=999999`, {
       headers: { 'sec-fetch-site': 'cross-site' },
     })
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(404)
   })
 })

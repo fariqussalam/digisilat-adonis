@@ -34,9 +34,8 @@
  *
  * ## `rekap-medali-seni`
  *
- * No legacy view exists (`resources/views/rekap/` has only juara + medali). The
- * views are frozen, so the route answers the documented 501 from plan §6 #6 —
- * see the handler.
+ * The legacy app never had a working seni medal recap view; the React page and
+ * the API screen answer the documented 501 from plan §6 #6.
  */
 import { db as appDb, type Db } from '../db/client'
 import {

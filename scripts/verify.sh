@@ -2,8 +2,9 @@
 #
 # scripts/verify.sh — gate for the DigiSilat rewrite.
 #
-# Runs every parity suite that has a configured target, prints a summary table,
-# and exits non-zero if anything failed.
+# Runs the service/socket/DB parity suites that have a configured target,
+# prints a summary table, and exits non-zero if anything failed. The HTTP-HTML
+# and screenshot suites were removed with the Edge runtime.
 #
 #   BASE_URL=http://127.0.0.1:3000 DB_PATH=data/digisilat.sqlite scripts/verify.sh
 #   BASE_URL=http://127.0.0.1:3000 LEGACY_URL=http://127.0.0.1:13333 \
@@ -11,8 +12,8 @@
 #   scripts/verify.sh --legacy-url http://127.0.0.1:13333 --self-test   # oracle self-test
 #
 # Targets:
-#   BASE_URL    the new Bun app under test          (http/socket/service/visual)
-#   LEGACY_URL  the legacy oracle on :13333         (visual reference; self-test)
+#   BASE_URL    the new Bun app under test          (socket/service)
+#   LEGACY_URL  the legacy oracle on :13333         (socket self-test)
 #   DB_PATH     SQLite DB to compare to the seed    (db)
 #
 # Exit codes: 0 everything passed (skips allowed), 1 at least one failure,
@@ -33,8 +34,6 @@ LEGACY_URL="${LEGACY_URL:-}"
 DB_PATH="${DB_PATH:-}"
 ONLY=""
 SELF_TEST=0
-SWEEP_MODE=0
-SCREENSHOTS_MODE="auto"   # auto | on | off
 
 log()  { printf '%s\n' "$*"; }
 warn() { printf '%s\n' "$*" >&2; }
@@ -46,13 +45,9 @@ Options:
   --base-url <url>      App under test (default $BASE_URL)
   --legacy-url <url>    Legacy oracle (default $LEGACY_URL)
   --db <path>           SQLite DB to compare (default $DB_PATH)
-  --only <a,b,c>        Only these suites: http,service,socket,db,screenshots
-  --self-test           Force http/socket onto LEGACY_URL (oracle self-test);
+  --only <a,b,c>        Only these suites: service,socket,db
+  --self-test           Force socket onto LEGACY_URL (oracle self-test);
                         defaults DB to seed/digisilat.seed.sqlite
-  --sweep               Also run the P6 full GET sweep (http-parity --all); needs
-                        BASE_URL + LEGACY_URL. Also selectable with --only sweep.
-  --screenshots         Force single-side screenshot capture even without both URLs
-  --no-screenshots      Skip screenshots
   -h, --help            This help
 EOF
 }
@@ -64,9 +59,6 @@ while [ $# -gt 0 ]; do
     --db)          DB_PATH="${2:-}"; shift 2 ;;
     --only)        ONLY="${2:-}"; shift 2 ;;
     --self-test)   SELF_TEST=1; shift ;;
-    --sweep)       SWEEP_MODE=1; shift ;;
-    --screenshots) SCREENSHOTS_MODE="on"; shift ;;
-    --no-screenshots) SCREENSHOTS_MODE="off"; shift ;;
     -h|--help)     usage; exit 0 ;;
     *) warn "verify.sh: unknown argument: $1 (try --help)"; exit 2 ;;
   esac
@@ -83,15 +75,6 @@ LEGACY_URL="${LEGACY_URL%/}"
 
 suite_selected() {
   [ -z "$ONLY" ] && return 0
-  case ",$ONLY," in
-    *",$1,"*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-# True only when --only explicitly names the suite (used for opt-in sweep).
-only_includes() {
-  [ -n "$ONLY" ] || return 1
   case ",$ONLY," in
     *",$1,"*) return 0 ;;
     *) return 1 ;;
@@ -182,14 +165,11 @@ run_suite() {
 }
 
 # ---------------------------------------------------------------- targets --
-HTTP_TARGET=""
 SOCKET_TARGET=""
 if [ -n "$LEGACY_URL" ] && { [ "$SELF_TEST" = "1" ] || [ -z "$BASE_URL" ]; }; then
-  HTTP_TARGET="$LEGACY_URL"
   SOCKET_TARGET="$LEGACY_URL"
 fi
-if [ -z "$HTTP_TARGET" ] && [ -n "$BASE_URL" ]; then
-  HTTP_TARGET="$BASE_URL"
+if [ -z "$SOCKET_TARGET" ] && [ -n "$BASE_URL" ]; then
   SOCKET_TARGET="$BASE_URL"
 fi
 
@@ -204,27 +184,6 @@ elif [ "$SELF_TEST" = "1" ]; then
 elif [ -f "$ROOT/data/digisilat.sqlite" ]; then
   EFFECTIVE_DB="data/digisilat.sqlite"
   DB_LABEL="$EFFECTIVE_DB"
-fi
-
-# ------------------------------------------------------------------- http --
-if suite_selected http; then
-  if [ -n "$HTTP_TARGET" ]; then
-    label="$HTTP_TARGET"
-    [ "$HTTP_TARGET" = "$LEGACY_URL" ] && [ "$HTTP_TARGET" != "$BASE_URL" ] && label="$HTTP_TARGET (oracle self-test)"
-    run_suite http-parity "$label" bun "$SELF/http-parity.ts" --base-url "$HTTP_TARGET"
-  else
-    add_skip http-parity "-" "no BASE_URL/LEGACY_URL configured"
-  fi
-fi
-
-# ------------------------------------------------------------- full sweep --
-if [ "$SWEEP_MODE" = "1" ] || only_includes sweep; then
-  if [ -n "$BASE_URL" ] && [ -n "$LEGACY_URL" ]; then
-    run_suite http-parity-all "$BASE_URL vs $LEGACY_URL" bun "$SELF/http-parity.ts" \
-      --all --base-url "$BASE_URL" --legacy-url "$LEGACY_URL"
-  else
-    add_skip http-parity-all "-" "full sweep needs BASE_URL and LEGACY_URL"
-  fi
 fi
 
 # ---------------------------------------------------------------- service --
@@ -255,19 +214,6 @@ if suite_selected socket; then
     run_suite socket-parity "$label" bun "$SELF/socket-parity.ts" --base-url "$SOCKET_TARGET"
   else
     add_skip socket-parity "-" "no BASE_URL/LEGACY_URL configured"
-  fi
-fi
-
-# ------------------------------------------------------------ screenshots --
-if suite_selected screenshots && [ "$SCREENSHOTS_MODE" != "off" ]; then
-  if [ -n "$BASE_URL" ] && [ -n "$LEGACY_URL" ]; then
-    run_suite screenshots "$BASE_URL vs $LEGACY_URL" bun "$SELF/screenshots.ts" \
-      --base-url "$BASE_URL" --legacy-url "$LEGACY_URL"
-  elif [ "$SCREENSHOTS_MODE" = "on" ]; then
-    side_url="${BASE_URL:-$LEGACY_URL}"
-    run_suite screenshots "$side_url" bun "$SELF/screenshots.ts" --base-url "$side_url"
-  else
-    add_skip screenshots "-" "needs BASE_URL and LEGACY_URL (or --screenshots for capture only)"
   fi
 fi
 

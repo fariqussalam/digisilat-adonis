@@ -2,38 +2,31 @@
  * `TandingController` HTTP port (P4) — live scoring screens, match lifecycle,
  * winner announcements and PDF export.
  *
- * Routes (`src/routes/manifest.ts`, `legacy/start/routes.js:117-122`):
+ * Server-side routes (`src/routes/manifest.ts`, `legacy/start/routes.js:117-122`):
  *
  * | method | path | handler |
  * |---|---|---|
  * | POST | `/pertandingan/jadwal/mulai-pertandingan` | {@link mulaiPertandingan} |
- * | GET | `/tanding/gelanggang/:nomor_gelanggang` | {@link gelanggang} |
- * | GET | `/tanding/gelanggang/:nomor_gelanggang/:halaman` | {@link halaman} |
  * | POST | `/tanding/pengumuman-pemenang` | {@link pengumumanPemenang} |
  * | POST | `/tanding/pengumuman-pemenang-baru` | {@link pengumumanPemenangBaru} |
  * | POST | `/pertandingan/export-pdf` | {@link exportToPdf} |
  *
+ * The live screens themselves (`/tanding/gelanggang/...`) are React pages, so
+ * only the mutations remain in the server route table.
+ *
  * The domain logic lives in `src/domain/tanding-live.ts`; this file only maps
  * the HTTP context onto it and keeps the legacy response contract
  * (`docs/audit/01-http-routes.md` §10.8/§13):
- *  - page renders keep the exact locals of `TandingController.gelanggang` and
- *    `.halaman` (`nomor_gelanggang`, uppercase `halaman` list, `pertandinganList`,
- *    `pertandinganAktif`, `pertandingan`, `tournament`, `request_params`,
- *    `current_url`),
  *  - `mulai-pertandingan` and `pengumuman-pemenang-baru` answer **302**,
  *  - `pengumuman-pemenang` answers `{"success":true}` JSON,
  *  - `export-pdf` answers `application/octet-stream` with no
  *    `Content-Disposition` (legacy let the browser display it inline).
  *
  * Deviations, all on error paths:
- *  - unknown/uppercase `:halaman` ⇒ 404 instead of legacy's arbitrary view-path
- *    500 (plan §6 #7);
- *  - no running match / no active tournament ⇒ 404 / 302 instead of a 500;
+ *  - no active tournament ⇒ 302 instead of a 500;
  *  - `pengumuman-pemenang-baru`'s `url` is limited to a same-origin path (open
  *    redirect fix, plan §6 #3) and `export-pdf`'s `printed_url` to a same-origin
- *    path or the app's own origin (SSRF fix, plan §6 #2). Neither changes the
- *    form the frozen UI submits: the templates post `{{current_url}}`
- *    (path only) and `{{current_url}}?for_printed=1`.
+ *    path or the app's own origin (SSRF fix, plan §6 #2).
  *
  * The top-level {@link registerTandingRealtime} call is the P4 wiring: the server
  * auto-imports every file under `src/http/handlers/**` at boot, so the
@@ -42,11 +35,8 @@
  */
 import { registerHandler } from '../registry'
 import type { FormValue } from '../body'
-import { activeTournamentIdInteger, mergedScalar, scalar } from '../handler-helpers'
+import { mergedScalar, scalar } from '../handler-helpers'
 import {
-  TANDING_HALAMAN_NAMES,
-  getTandingGelanggangPage,
-  getTandingHalamanData,
   mulaiPertandingan as mulaiPertandinganDomain,
   pengumumanPemenang as pengumumanPemenangDomain,
   pengumumanPemenangBaru as pengumumanPemenangBaruDomain,
@@ -107,20 +97,6 @@ export function resolvePrintedUrl(raw: FormValue | undefined, requestOrigin: str
 /* ------------------------------------------------------------------------- */
 
 /** `TandingController.gelanggang` (`:48-63`) — `/tanding/gelanggang/:n`. */
-registerHandler('TandingController.gelanggang', async (ctx) => {
-  const tournamentId = activeTournamentIdInteger(ctx)
-  if (tournamentId === null) return ctx.redirect('/tournament')
-
-  const nomorGelanggang = ctx.params.nomor_gelanggang ?? ''
-  const page = getTandingGelanggangPage(nomorGelanggang, tournamentId)
-  return ctx.render('tanding.admin', {
-    nomor_gelanggang: page.nomor_gelanggang,
-    halaman: page.halaman,
-    pertandinganList: page.pertandinganList,
-    pertandinganAktif: page.pertandinganAktif,
-  })
-})
-
 /**
  * `TandingController.halaman` (`:65-78`) — `/tanding/gelanggang/:n/:halaman`.
  *
@@ -129,29 +105,6 @@ registerHandler('TandingController.gelanggang', async (ctx) => {
  * running match is a 404 instead of the legacy template null-dereference 500
  * (plan §6 #7).
  */
-registerHandler('TandingController.halaman', async (ctx) => {
-  const tournamentId = activeTournamentIdInteger(ctx)
-  if (tournamentId === null) return ctx.redirect('/tournament')
-
-  const halaman = (ctx.params.halaman ?? '').trim().toLowerCase()
-  if (!TANDING_HALAMAN_NAMES.has(halaman)) return ctx.notFound()
-
-  const nomorGelanggang = ctx.params.nomor_gelanggang ?? ''
-  const pertandingan = getTandingHalamanData(nomorGelanggang, tournamentId)
-  if (!pertandingan) return ctx.notFound()
-
-  return ctx.render(`tanding.${halaman}`, {
-    nomor_gelanggang: nomorGelanggang,
-    pertandingan,
-    tournament: ctx.activeTournament,
-    request_params: ctx.query,
-    // Legacy `request.url()` (path + query). The dewan PDF form appends
-    // `?for_printed=1` to it; the PDF route resolves the path against its own
-    // origin, so no absolute URL ever reaches the renderer.
-    current_url: ctx.url,
-  })
-})
-
 /* ------------------------------------------------------------------------- */
 /* Match lifecycle                                                            */
 /* ------------------------------------------------------------------------- */

@@ -1,7 +1,10 @@
 /**
- * Full-cutover ownership contract: `REACT_PAGES` -> area patterns served by the
- * SPA, plus the `serveWebApp` interception rules that keep server-only GETs
- * (downloads/prints) on the legacy side.
+ * React ownership contract: `REACT_PAGES` -> page patterns served by the SPA,
+ * plus the `serveWebApp` interception rules that keep server-only GETs
+ * (downloads/prints) on the server side.
+ *
+ * The production default is every page pattern (the flag unset); an explicit
+ * empty string is the tests/dev kill switch.
  *
  * The manifest is pure, so most tests call it directly. The `serveWebApp`
  * tests use the real `web/dist` build (the production handler) and degrade to
@@ -82,11 +85,11 @@ describe('react-manifest — area table', () => {
 })
 
 describe('parseReactPages — REACT_PAGES parsing', () => {
-  it('treats empty / blank / absent values as "no pages"', () => {
+  it('defaults an unset flag to all pages but treats empty/blank as none', () => {
+    expect(parseReactPages(undefined)).toEqual(['all'])
     expect(parseReactPages('')).toEqual([])
     expect(parseReactPages('   ')).toEqual([])
     expect(parseReactPages('\t,\n,')).toEqual([])
-    expect(parseReactPages(undefined)).toEqual([])
   })
 
   it('parses known keys and trims whitespace', () => {
@@ -181,14 +184,18 @@ describe('isReactOwnedPath — pattern matching', () => {
     }
   })
 
-  it('returns false for everything when the flag is empty or unset', () => {
+  it('returns false for everything when the flag is explicitly empty', () => {
     expect(isReactOwnedPath('/tournament', '')).toBe(false)
     expect(isReactOwnedPath('/tournament', '   ')).toBe(false)
     expect(isReactOwnedPath('/tournament', 'nope')).toBe(false)
   })
 
-  it('reads process.env.REACT_PAGES by default', () => {
+  it('reads process.env.REACT_PAGES by default and owns pages when it is unset', () => {
     setReactPages(undefined)
+    expect(isReactOwnedPath('/tournament')).toBe(true)
+    expect(isReactOwnedPath('/file/download')).toBe(false)
+
+    setReactPages('')
     expect(isReactOwnedPath('/tournament')).toBe(false)
 
     setReactPages('tournament')
@@ -205,6 +212,24 @@ describe('serveWebApp — React-owned legacy paths', () => {
     for (const path of ['/tournament', '/tournament/create', '/tournament/edit/5']) {
       await expectSpaShell(await serveWebApp(appRequest(path), { pages: ['tournament'] }))
     }
+  })
+
+  it('serves every page path by default when no options are passed (production)', async () => {
+    setReactPages(undefined)
+    for (const path of [
+      '/',
+      '/tournament',
+      '/kategori',
+      '/peserta/tanding',
+      '/undian/bagan',
+      '/pertandingan/jadwal/tanding',
+      '/tanding/gelanggang/1',
+      '/seni/pool/1/juri',
+    ]) {
+      await expectSpaShell(await serveWebApp(appRequest(path)))
+    }
+    expect(await serveWebApp(appRequest('/file/download'))).toBeNull()
+    expect(await serveWebApp(appRequest('/api/v2/csrf'))).toBeNull()
   })
 
   it('honours REACT_PAGES when no options are passed (production call site)', async () => {

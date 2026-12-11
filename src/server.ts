@@ -4,7 +4,8 @@
  *   legacy client bundle (`public/pertandingan/socket.io.min.js`) keeps working
  *   on the same origin (plan D3),
  * - everything else goes through Elysia (`src/app.ts`), which serves static
- *   assets first and then the frozen 73-route table.
+ *   assets first and then the server-side slice of the frozen route table (page
+ *   GETs belong to the React SPA).
  *
  * The realtime module is imported defensively: it is owned by another agent and
  * may still be in flight, and a broken/missing realtime module must not stop the
@@ -121,12 +122,14 @@ export async function startServer(options: StartServerOptions = {}): Promise<Sta
 
   // Boot diagnostics: makes a stale process / missing build obvious immediately.
   const distReady = existsSync(join(WEB_DIST, 'index.html'))
-  const reactPages = (process.env.REACT_PAGES ?? '').trim()
+  const reactPages = process.env.REACT_PAGES
+  const reactPagesLabel =
+    reactPages === undefined ? 'all page patterns (default)' : reactPages.trim() === '' ? 'none (kill switch)' : reactPages
   console.log(`[api] /api/v2 mounted (csrf + screens)`)
   console.log(
     `[web] SPA dist ${distReady ? 'ready' : `MISSING — run: bun run web:build (${WEB_DIST})`}`,
   )
-  console.log(`[web] React pages: ${reactPages === '' ? 'none (legacy UI)' : reactPages}`)
+  console.log(`[web] React pages: ${reactPagesLabel}`)
 
   let stopped = false
   const stop = async (): Promise<void> => {

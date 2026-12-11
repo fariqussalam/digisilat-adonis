@@ -162,7 +162,8 @@ describe('static resolution', () => {
       resolve(config.paths.uploads, 'logo_1_Pra_Porda_2021.png'),
     )
     expect(resolveStaticFile('/template-bagan.json')).not.toBeNull()
-    expect(resolveStaticFile('/js/app.js')).not.toBeNull()
+    expect(resolveStaticFile('/fonts/Inter-Bold.woff2')).not.toBeNull()
+    expect(resolveStaticFile('/pertandingan/lib/bootstrap.min.css')).not.toBeNull()
   })
 
   it('blocks traversal, dotfiles, encoded separators and /favicon.ico', () => {
@@ -189,7 +190,7 @@ describe('static resolution', () => {
 
   it('uses mime@1.4.1 content types with lowercase charsets', () => {
     expect(contentTypeFor('app.css')).toBe('text/css; charset=utf-8')
-    expect(contentTypeFor('app.js')).toBe('application/javascript; charset=utf-8')
+    expect(contentTypeFor('Inter-Bold.woff2')).toBe('application/font-woff2')
     expect(contentTypeFor('template-bagan.json')).toBe('application/json; charset=utf-8')
     expect(contentTypeFor('icon.png')).toBe('image/png')
     expect(contentTypeFor('font.woff2')).toBe('application/font-woff2')

@@ -58,7 +58,6 @@ export const config = {
 
   paths: {
     root,
-    views: join(root, 'resources', 'views'),
     public: join(root, 'public'),
     uploads: join(root, 'public', 'uploads'),
     templates: join(root, 'templates'),
