@@ -410,8 +410,3 @@ export function seniPayloadForMatch(match: PertandinganSeni, database: Db = appD
     dewanJuri,
   }
 }
-
-/** Alias matching the legacy service-method name. */
-export const getSeniPertandinganData = seniPayload
-/** Descriptive alias used by the rewrite plan / payload registry. */
-export const composeSeniPayload = seniPayload

@@ -5,9 +5,9 @@
  * `resources/views/**` depend on that. The manifest is generated from
  * `legacy/start/routes.js`; this module only resolves names to URL patterns.
  */
-import { routePaths, routes, type RouteDef, type RouteMethod } from './routes/manifest'
+import { routePaths, type RouteDef, type RouteMethod } from './routes/manifest'
 
-export { routePaths, routes }
+export { routePaths }
 export type { RouteDef, RouteMethod }
 
 export type RouteParams = Record<string, string | number | boolean | null | undefined>
@@ -27,9 +27,4 @@ export function routeUrl(name: string, params: RouteParams = {}): string | null 
     if (value === undefined || value === null) return placeholder
     return encodeURIComponent(String(value))
   })
-}
-
-/** The path pattern for a handler name, or null when unknown. */
-export function pathFor(name: string): string | null {
-  return routePaths.get(name) ?? null
 }

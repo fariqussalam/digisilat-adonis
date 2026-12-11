@@ -87,9 +87,3 @@ export function getActiveTournament(): TournamentRow | null {
     return null
   }
 }
-
-/** Close the cached connection (tests / shutdown). */
-export function closeActiveTournamentConnection(): void {
-  closeConnection()
-  lastLoggedError = null
-}

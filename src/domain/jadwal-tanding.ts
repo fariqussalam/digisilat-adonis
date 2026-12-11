@@ -68,7 +68,6 @@ import {
   listPertandingan,
   listTandingPenilaian,
   listUndian,
-  PERTANDINGAN_STATUS_LABELS,
   pertandinganStatus,
   updatePertandingan,
   updateTournament,
@@ -94,7 +93,7 @@ import { jadwalTandingAllFilename, jadwalTandingGelanggangFilename } from '../ex
 /* ------------------------------------------------------------------------- */
 
 /** Re-exported for callers that print the status dictionary. */
-export { PERTANDINGAN_STATUS_LABELS, pertandinganStatus }
+export { pertandinganStatus }
 
 /** Participant cell of the enriched match: full snapshot, bye sentinel or null. */
 export type PerMatchPeserta = PesilatSnapshot | { isBye: true } | null
