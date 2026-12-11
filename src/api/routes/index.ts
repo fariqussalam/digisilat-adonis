@@ -6,6 +6,7 @@ import type { ApiRoute } from '../index'
 import { csrfRoutes } from './csrf'
 import { jadwalRoutes } from './jadwal'
 import { kategoriRoutes } from './kategori'
+import { liveRoutes } from './live'
 import { liveSeniRoutes } from './live-seni'
 import { liveTandingRoutes } from './live-tanding'
 import { pesertaRoutes } from './peserta'
@@ -21,6 +22,7 @@ export const ROUTES: readonly ApiRoute[] = [
   ...undianRoutes,
   ...jadwalRoutes,
   ...rekapRoutes,
+  ...liveRoutes,
   ...liveTandingRoutes,
   ...liveSeniRoutes,
 ]

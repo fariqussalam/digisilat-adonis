@@ -30,6 +30,7 @@
  */
 import { Server as Engine } from '@socket.io/bun-engine'
 import { Server } from 'socket.io'
+import type { Db } from '../db/client'
 import type {
   ClientToServerEvents,
   InterServerEvents,
@@ -39,6 +40,7 @@ import type {
   SocketData,
 } from './contract'
 import { registerSocketHandlers } from './handlers'
+import { registerLiveNamespace, type LiveV2Options } from './v2/index'
 
 export interface CreateRealtimeOptions {
   /**
@@ -46,6 +48,17 @@ export interface CreateRealtimeOptions {
    * the socket.io default `/socket.io/` (audit 05 §5).
    */
   path?: string
+  /**
+   * Database handle for the v2 `/live` namespace. Leave unset in production (the
+   * shared app connection is used); tests pass a disposable seeded DB.
+   */
+  database?: Db
+  /**
+   * Realtime v2 protocol overrides (rate limits, dedupe TTL, clock). Tests use
+   * these to exercise `RATE_LIMITED` without firing 40 events; production keeps
+   * the shared defaults from `shared/live-v2.ts`.
+   */
+  live?: LiveV2Options
 }
 
 /**
@@ -68,6 +81,12 @@ export interface Realtime {
   /** Socket.IO server (untyped facade; handlers use the typed instance internally). */
   io: Server
   handler: RealtimeHandler
+  /**
+   * Planned-shutdown notification for `/live` clients (`server:shutdown`). The
+   * process owner calls it before stopping the Bun server; it does not close
+   * sockets itself.
+   */
+  shutdown(): void
 }
 
 /** Normalise a legacy handshake query value (`string | string[] | undefined`). */
@@ -92,6 +111,13 @@ export function createRealtime(opts: CreateRealtimeOptions = {}): Realtime {
 
   const engine = new Engine({ path: opts.path ?? '/socket.io/' })
   io.bind(engine)
+
+  // v2 lives in its own namespace, so the v1 connection handler below (and its
+  // `<type>-<id>` rooms) is untouched; a v1 client never reaches `/live`.
+  const liveV2 = registerLiveNamespace(io, {
+    ...opts.live,
+    database: opts.live?.database ?? opts.database,
+  })
 
   io.on('connection', (socket: RealtimeSocket) => {
     const query = socket.handshake.query
@@ -124,6 +150,9 @@ export function createRealtime(opts: CreateRealtimeOptions = {}): Realtime {
       idleTimeout: handler.idleTimeout,
       maxRequestBodySize: handler.maxRequestBodySize,
     },
+    shutdown() {
+      liveV2.shutdown()
+    },
   }
 }
 
@@ -148,3 +177,15 @@ export {
   registerSocketHandlers,
   resetRealtimeServices,
 } from './handlers'
+
+// Realtime v2 protocol surface (token minting/verification and namespace
+// registration). `createRealtime()` already wires the namespace; these exports
+// exist for the token route and diagnostics.
+export type { LiveNamespaceHandle, LiveV2Options } from './v2/index'
+export { broadcastMatchState, registerLiveNamespace } from './v2/index'
+export {
+  mintLiveToken,
+  verifyLiveToken,
+  type MintedLiveToken,
+  type MintLiveTokenInput,
+} from './v2/token'

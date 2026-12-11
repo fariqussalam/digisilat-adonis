@@ -386,6 +386,13 @@ export const pertandingan = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     created_at: text('created_at'),
     updated_at: text('updated_at'),
+    /**
+     * Realtime v2 state version (docs/REALTIME_V2.md §5). Monotonically bumped
+     * in the same transaction as every accepted mutation; 0 for rows that
+     * predate v2. Clients drop frames with `version <= known` and `sync` on a
+     * gap. Integer because the wire contract carries a JS number.
+     */
+    version: integer('version').notNull().default(0),
     tanggal_pertandingan: text('tanggal_pertandingan'),
     skor_merah: integer('skor_merah'),
     skor_biru: integer('skor_biru'),
@@ -553,6 +560,8 @@ export const pertandinganSeni = sqliteTable(
     id: integer('id').primaryKey({ autoIncrement: true }),
     created_at: text('created_at'),
     updated_at: text('updated_at'),
+    /** Realtime v2 state version — see `pertandingan.version`. */
+    version: integer('version').notNull().default(0),
     tanggal_pertandingan: text('tanggal_pertandingan'),
     /** Scalar published total (legacy wrote a number into a varchar). */
     skor_akhir: integer('skor_akhir'),
@@ -698,6 +707,53 @@ export const seniPenilaian = sqliteTable(
 )
 
 /* ------------------------------------------------------------------------- */
+/* Realtime v2 — server-authoritative timer                                   */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Persisted live timer (docs/REALTIME_V2.md §6). One row per match at most.
+ *
+ * `match_type` is part of the primary key because `pertandingan` and
+ * `pertandingan_seni` have independent AUTOINCREMENT id sequences: match 13
+ * can exist in both tables and they are unrelated matches.
+ *
+ * Deliberately **FK-free**: the row points at one of two different match
+ * tables (a polymorphic reference), which SQLite cannot express as a single
+ * FOREIGN KEY, and a trigger-maintained copy would add a write to every match
+ * mutation. The trade-off is that deleting/regenerating a match must call
+ * `clearMatchTimer()` (`src/db/live-repos.ts`); a stale row is otherwise
+ * harmless because reads are always keyed by `(match_type, pertandingan_id)`
+ * and ids are AUTOINCREMENT (never reused in practice).
+ *
+ * `updated_at` is the opaque timestamp of the last write (part of
+ * `LiveTimer`); it intentionally has no format CHECK so the protocol layer can
+ * store whatever clock the timer command produced.
+ */
+export const matchTimer = sqliteTable(
+  'match_timer',
+  {
+    /** Which match table `pertandingan_id` points into: 'tanding' | 'seni'. */
+    match_type: text('match_type', { enum: ['tanding', 'seni'] }).notNull(),
+    pertandingan_id: integer('pertandingan_id').notNull(),
+    mode: text('mode', { enum: ['countdown', 'countup'] }).notNull(),
+    running: integer('running').notNull().default(0),
+    /** Epoch ms when the current run started; 0 when stopped. */
+    started_at: integer('started_at').notNull().default(0),
+    /** Countdown length (tanding) or accumulated elapsed seconds (seni). */
+    duration_seconds: integer('duration_seconds').notNull().default(0),
+    updated_at: text('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.match_type, t.pertandingan_id] }),
+    enumCheck('ck_match_timer_match_type', t.match_type, ['tanding', 'seni']),
+    enumCheck('ck_match_timer_mode', t.mode, ['countdown', 'countup']),
+    boolCheck('ck_match_timer_running', t.running),
+    check('ck_match_timer_started_at', sql`${t.started_at} >= 0`),
+    check('ck_match_timer_duration', sql`${t.duration_seconds} >= 0`),
+  ],
+)
+
+/* ------------------------------------------------------------------------- */
 /* Legacy reference salvage                                                   */
 /* ------------------------------------------------------------------------- */
 
@@ -739,6 +795,7 @@ export type Eliminasi = typeof eliminasi.$inferSelect
 export type PertandinganSeni = typeof pertandinganSeni.$inferSelect
 export type TandingPenilaian = typeof tandingPenilaian.$inferSelect
 export type SeniPenilaian = typeof seniPenilaian.$inferSelect
+export type MatchTimerRow = typeof matchTimer.$inferSelect
 export type LegacyRef = typeof legacyRef.$inferSelect
 
 /** Full schema object for `drizzle(client, { schema })`. */
@@ -761,6 +818,7 @@ export const schema = {
   pertandinganSeni,
   tandingPenilaian,
   seniPenilaian,
+  matchTimer,
   legacyRef,
 }
 
