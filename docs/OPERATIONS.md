@@ -44,7 +44,7 @@ docker run -d --name digisilat \
 
 | Variable | Default (Docker) | Notes |
 |---|---|---|
-| `APP_KEY` | dev default in image | **Required.** HMAC key for the signed CSRF cookie. Use 32+ random characters; changing it invalidates cookies (users just get a new CSRF token). |
+| `APP_KEY` | dev default in image | **Required.** HMAC key for the signed CSRF cookie and the realtime v2 capability tokens. Use 32+ random characters; changing it invalidates cookies and live-screen tokens (screens simply mint a new token / get a new CSRF token). |
 | `HOST` | `0.0.0.0` | Bind address. |
 | `PORT` | `3333` | HTTP port inside the container; publish with `-p`. |
 | `DB_PATH` | `/app/data/digisilat.sqlite` | Absolute path strongly recommended in containers. |
@@ -83,6 +83,9 @@ entrypoint (`/usr/local/bin/docker-entrypoint.sh`) does:
    `/app/seed/digisilat.sqlite`;
 3. run `bun src/db/import.ts --from <seed> --out "$DB_PATH" --report <dir>/migration_report.json`;
 4. `exec` the container command (`bun src/server.ts`).
+
+The importer creates the schema at the latest revision; on every later start the
+server applies any pending migrations at boot (§5) before accepting requests.
 
 If no seed exists and the DB is missing, the container exits with instructions.
 To start from a real legacy database instead, import it before/at deploy time:
@@ -240,14 +243,56 @@ bun run db:migrate
 docker exec -u bun digisilat bun src/db/migrate.ts
 ```
 
+### Boot migrations (automatic)
+
+`bun src/server.ts` applies pending Drizzle migrations **at startup**, before
+loading handlers and accepting requests (`startServer()` calls `openDb()` then
+`runMigrations(db())`). The runner is idempotent (Drizzle's ledger), and the
+changes are additive, so starting a newer image against an existing `data/`
+volume upgrades the schema automatically — including a bare `bun src/server.ts`
+run outside Docker. A migration failure aborts boot (the process exits with the
+error), which is preferable to serving against a half-migrated DB.
+
+`bun run db:migrate` / `docker exec … bun src/db/migrate.ts` remain useful for
+pre-flighting an upgrade, inspecting the ledger, or booting the app through a
+wrapper that does not go through `src/server.ts`.
+
+### Realtime v2 token endpoint
+
+React live screens fetch a capability token before opening the `/live` Socket.IO
+namespace:
+
+```
+GET /api/v2/live/token?type=tanding&matchId=13&role=juri&judgeNo=3
+→ 200 { "data": { "token": "…", "expiresAt": 1797000000,
+                  "claims": { "matchId": 13, "type": "tanding",
+                              "role": "juri", "judgeNo": 3 } } }
+```
+
+- `type` is `tanding`, `tunggal`, `ganda`, `regu` or `seni` (operator page);
+  `role` is `admin`, `dewan`, `juri`, `timer` or `display`; `judgeNo` (1–5) is
+  required for `juri`.
+- The token is HMAC-SHA256-signed with `APP_KEY`, valid for 8 h, and bound to
+  the match/type/role/judge. It is a **capability, not authentication** — see
+  `docs/SECURITY.md`.
+- `400 INVALID_PAYLOAD` for a bad/missing query parameter, `404 UNKNOWN_MATCH`
+  when the row does not exist. No extra configuration is needed beyond
+  `APP_KEY`; the app itself fetches and refreshes tokens, so operators do not
+  call this endpoint by hand.
+- If token minting fails, the live screen shows a realtime error banner and
+  stays offline (it does not fall back to an unauthenticated connection).
+
 Upgrade procedure:
 
 1. Take a backup (cold or `VACUUM INTO`).
 2. Stop the old container.
 3. Pull/build the new image (`docker build -t digisilat-bun:<version> .`).
 4. Start the new image against the **same** `data/` volume (the entrypoint only
-   imports when the DB is missing, so an existing DB is left alone).
-5. Run `bun src/db/migrate.ts` if the release notes say the schema changed.
+   imports when the DB is missing, so an existing DB is left alone). Boot then
+   applies any pending Drizzle migrations automatically.
+5. Migrations are applied on boot; run `bun src/db/migrate.ts` only if you want
+   to pre-flight the schema change before starting the app (or if your wrapper
+   bypasses `src/server.ts`).
 6. Verify `GET /` and the versioned parity smoke
    (`IMAGE=digisilat-bun:<version> scripts/docker-smoke.sh` uses its own volume
    and is safe).
@@ -255,7 +300,8 @@ Upgrade procedure:
 
 Rollback: stop the container, restore the pre-upgrade backup (and its matching
 image tag), start. There are no down-migrations — the backup is the rollback
-path.
+path. Boot migrations are additive but never reversed, so rolling back to an
+older image without restoring the matching backup is unsupported.
 
 Imported legacy data and migrations are separate: `db:import` always recreates
 the schema from `drizzle/`.

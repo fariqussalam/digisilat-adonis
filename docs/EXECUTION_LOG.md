@@ -245,3 +245,56 @@ removed instead of retained. Details and deviations:
 
 Still open after this cutover: auth, H1–H5 hardening, CI/lint, realtime v2,
 draw engine v2, query layer v2, retiring `legacy/`.
+
+## 2026-12-11 — Realtime v2 delivered (`/live`, tokens, timer, chaos suite)
+
+Realtime v2 shipped on branch `rewrite` beside the untouched v1 handlers.
+Protocol/design reference: `docs/REALTIME_V2.md`; contract `shared/live-v2.ts`;
+state machine `shared/match-state.ts`.
+
+- **Persistence:** `version` columns on `pertandingan` / `pertandingan_seni` plus
+  a STRICT `match_timer` table (`drizzle/0002_legal_rocket_racer.sql`,
+  `src/db/live-repos.ts`). `startServer()` now applies Drizzle migrations at boot
+  (`openDb(); runMigrations(db())`) before serving, so a bare `bun src/server.ts`
+  run and the container can never use a DB missing the v2 schema.
+- **Server:** `/live` namespace (`src/realtime/v2/`) — HMAC token handshake,
+  typed mutations with acks, atomic version bump (`UPDATE … RETURNING`) on every
+  mutation path, `state`/`timer:state`/`presence`/`server:shutdown`, 10-minute
+  in-memory dedupe, 20 mutations/s burst-40 per socket, `shared/match-state.ts`
+  transitions. Tanding `match:start` runs the legacy venue reset (peers bumped +
+  rebroadcast); tanding `match:finish` deliberately keeps the match `BERJALAN`
+  (deviation V4), seni publish sets `SELESAI` (V1). Legacy HTTP start/announce
+  handlers now call the best-effort out-of-band `broadcastMatchState()`.
+- **Token endpoint:** `GET /api/v2/live/token?type&matchId&role&judgeNo` →
+  `{ "data": { token, expiresAt, claims } }`; `base64url(claims).HMAC-SHA256(
+  APP_KEY)`, 8 h, role + match + judge binding, `timingSafeEqual`; protocol
+  errors `INVALID_PAYLOAD` (400) / `UNKNOWN_MATCH` (404). The client unwraps the
+  `{ data }` envelope (the token-response envelope bug is fixed).
+- **Client:** `web/src/lib/live/v2/` token cache (5-minute refresh margin),
+  socket, outbox (4 s ack timeout, 250 ms → 2 s backoff, max 8 attempts, protocol
+  errors never retried, reconnect replay), version-gap reducer with server-timer
+  re-anchor, and the `useLiveMatch` hook.
+- **Adoption:** all five tanding screens (`admin`/`dewan`/`juri`/`timer`/
+  `display`) and every seni discipline + admin screen (through
+  `web/src/screens/live/seni/hooks.ts`) run on v2; no live screen imports a v1
+  hook or `socket.io-client` directly. The legacy adapter stays available but is
+  unused.
+- **H19 fixed:** root devDependency `socket.io-client` 4.1.3 → 4.8.4, matching
+  the web workspace and the server.
+- **Verification (re-run for this entry):** `bun test` **631 pass / 0 fail**
+  (49 files, 5 699 assertions, 47.6 s); `bun test
+  tests/realtime/v2-chaos.test.ts` **11 pass / 0 fail** (deterministic 3×) —
+  exactly-once after a lost ack, duplicate concurrent delivery, version-gap
+  recovery, timer authority/drift, 10 sockets × 10 scores, the real client outbox
+  against the server, role/token boundaries, and a 1000-event load smoke (10
+  sockets × 100; ack p95 89 ms on that run — correctness-only assertions). The
+  typecheck/`web:build` gates and the Docker build + boot smoke were green at
+  hand-off and were not re-run for this docs-only update.
+- **Remains:** delete v1 handlers/rooms/`socket.io.min.js` (Phase 7); durable
+  idempotency (dedupe is in-memory and lost on restart); real auth/RBAC (v2
+  tokens are capabilities and `/live` + `/socket.io/*` still bypass
+  `APP_BASIC_AUTH` — H3); peer fan-out for the legacy HTTP `mulai-pertandingan`
+  venue reset; multi-instance Socket.IO adapter if the deployment ever scales.
+
+Docs synced: `REALTIME_V2.md`, `EVOLUTION_PLAN.md` (§5, Phase 3, H15/H19),
+`README.md`, `SECURITY.md`, `OPERATIONS.md`.

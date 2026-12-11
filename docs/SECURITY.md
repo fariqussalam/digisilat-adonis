@@ -21,7 +21,9 @@ system audit [`audit/01-http-routes.md`](audit/01-http-routes.md),
 - Scoring tablets/phones and admin browsers are on the same origin as the app
   (no CORS was ever enabled: legacy `origin:false`).
 - The `users` table exists in the schema but is empty; there is **no login, no
-  roles, no per-user attribution** (legacy parity).
+  roles, no per-user attribution** (legacy parity). Realtime v2 mints
+  role/match/judge capability tokens for the live screens — capabilities, not
+  identities (T15).
 - Exports (`XLSX`/`DOCX`/`PDF`) are generated in-process; PDF uses a local
   Chromium.
 
@@ -38,7 +40,7 @@ LAN), apply §6 first.
 | Live score screens (juri/dewan/timer/display) | Accept scores over Socket.IO without per-user auth. |
 | Admin routes (CRUD, draw generation, schedule resets, tournament deletion) | Destructive, unauthenticated. |
 | `exported/` + `public/uploads/` files | Generated documents and user logos; must not become an arbitrary file-read surface. |
-| `APP_KEY` | Signs the CSRF cookie (HMAC-SHA256). Leakage lets an attacker forge the CSRF secret cookie. |
+| `APP_KEY` | Signs the CSRF cookie and the realtime v2 capability tokens (HMAC-SHA256). Leakage lets an attacker forge the CSRF secret cookie and mint `/live` tokens. |
 | Chromium subprocess (PDF export) | Loads a URL; must not become an SSRF pivot. |
 
 Trust boundaries: the browser ↔ Bun HTTP/Socket.IO listener; Bun ↔ SQLite file;
@@ -64,6 +66,7 @@ Bun ↔ filesystem; Bun ↔ Chromium (for PDF).
 | T12 | Attacker with filesystem write or `APP_KEY` | Forged CSRF cookie / DB tampering | Filesystem permissions (Docker non-root UID 1000, DB on a private volume); APP_KEY supplied at runtime. | No encryption at rest; host/volume compromise is game over. |
 | T13 | MITM on the LAN | Sniffing cookies/traffic (HTTP) | None in the app; no `Secure` cookie flag because LAN deployment is HTTP. | Credentials/CSRF token observable on plain HTTP. **P1** (TLS + Secure). |
 | T14 | Malicious document consumer | XLSX/DOCX/PDF content injection | Templates are fixed and data is written through the export libraries; filenames are legacy-shaped. | Formula/CSV-style injection not applicable to XLSX cells here; review if free-text exports are added. |
+| T15 | Any client on the LAN | Forged or mis-scoped realtime writes (score/round/timer/announcement) | Realtime v2 `/live` requires a signed capability token: `base64url(claims).HMAC-SHA256(APP_KEY)`, 8 h expiry, verified with `timingSafeEqual`; claims bind `matchId` + `type` + `role` (+ `judgeNo` for `juri`). Role rights, judge binding and token-vs-payload match binding are enforced server-side; mutations are versioned, deduped by `eventId` and rate-limited (20/s, burst 40). `src/realtime/v2/token.ts`, `router.ts`, `src/api/routes/live.ts`. | **Not authentication:** `GET /api/v2/live/token` has no identity check of its own (only the optional Basic Auth gate covers `/api/v2`), and `/socket.io/*` — including `/live` — bypasses that gate (H3). With the gate off (the default) anyone on the LAN can mint a token for any role/match; no identity/attribution. **P0 — auth workstream** |
 
 ---
 
@@ -107,6 +110,18 @@ Bun ↔ filesystem; Bun ↔ Chromium (for PDF).
     constant-time `401 + WWW-Authenticate` gate before static files, `/api/v2`
     and the route table: `src/http/basic-auth.ts`, `src/app.ts`. It is off by
     default and does not cover Socket.IO (H3).
+12. **Realtime v2 capability tokens** — `GET /api/v2/live/token` mints
+    `base64url(claims).HMAC-SHA256(APP_KEY)` (8 h) binding `matchId`/`type`/
+    `role` (+ `judgeNo` for `juri`); the `/live` handshake verifies it with
+    `crypto.timingSafeEqual`, and role rights, judge binding and
+    token-vs-payload match binding are enforced from the signed claims, never
+    from event data (`src/realtime/v2/token.ts`, `router.ts`,
+    `src/api/routes/live.ts`). These are **capabilities, not login** (T15).
+13. **Realtime protocol integrity** — atomic per-match `version` (stale-frame
+    drop + gap resync), in-memory 10-minute `eventId` dedupe, per-socket token
+    bucket (20/s, burst 40), an explicit match state machine, and a persisted
+    `match_timer` so reloads/reconnects cannot reset the clock: `shared/live-v2.ts`,
+    `shared/match-state.ts`, `src/realtime/v2/`, `src/db/live-repos.ts`.
 
 ---
 
@@ -116,6 +131,10 @@ Bun ↔ filesystem; Bun ↔ Chromium (for PDF).
   empty and its auth middleware was commented out. Adding login/RBAC is a
   product change (React would make it possible, but it is not scheduled) —
   explicitly out of scope. Use a network ACL or an authenticating reverse proxy.
+- **Realtime v2 tokens are capabilities, not sessions.** They bind a screen to
+  a role/match/judge and stop accidental cross-match/cross-role writes, but they
+  carry no identity and the minting endpoint is unauthenticated. Do not treat a
+  valid `/live` token as proof of who the user is.
 - **State-changing GET routes remain GET.** 9 routes from the legacy UI
   (`undian/lock`, resets, generate-jadwal*, category delete, tournament seed,
   delete-data) are kept because the React draw screens still render them as
@@ -147,11 +166,15 @@ Bun ↔ filesystem; Bun ↔ Chromium (for PDF).
    and the route table), but it does **not** cover `/socket.io/*`
    (`src/server.ts` hands those requests to the engine first — H3), and the
    Docker `HEALTHCHECK` still calls `/` and treats the resulting 401 as
-   unhealthy (H4). Fix both before relying on the gate for an exposed
-   deployment.
+   unhealthy (H4). Realtime v2 `/live` handshakes are capability-token-checked,
+   but with the gate off (default) anyone on the LAN can mint a token from
+   `/api/v2/live/token`; and the socket branch still bypasses the gate. Fix both
+   before relying on the gate for an exposed deployment.
 3. **Rate limiting / abuse control** per IP and per CSRF cookie on POST,
    `/file/download`, export endpoints and Socket.IO events (`input-skor`,
-   timer commands). Consider an allowlist of scoring-device IPs for socket auth.
+   timer commands). Realtime v2 already enforces a per-socket token bucket
+   (20/s, burst 40), but connection and token-minting volume is unthrottled.
+   Consider an allowlist of scoring-device IPs for socket auth.
 4. **Audit log** (who/what/when, append-only) for destructive operations
    (tournament delete/seed, draw generation, score overrides, winner
    announcements). No per-user identity exists yet, so start with IP + event.
