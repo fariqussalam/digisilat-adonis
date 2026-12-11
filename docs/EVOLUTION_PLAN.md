@@ -1,7 +1,8 @@
 # Evolution plan — React UI, realtime v2, draw engine v2, query layer v2
 
 Status: **living plan** (started 2026-12-10). Phase 1 and the React cutover are
-**done** (2026-12-11, tag `v1.0.0`); realtime v2 (§5, Phase 3) is **in progress**.
+**done** (2026-12-11, tag `v1.0.0`); realtime v2 (§5, Phase 3) is **delivered**
+(2026-12-11). Draw engine v2 (C) and query layer v2 (D) have **not started**.
 Branch `rewrite`.
 Owner: lead. Reviewers: product owner, tournament operations.
 
@@ -26,8 +27,8 @@ It builds on, and in one important point supersedes, the existing docs:
 Implementation status lives in `docs/EXECUTION_LOG.md`. As of 2026-12-11 the
 frontend workstream (A) landed ahead of schedule: **every page is React**, the
 Edge renderer and jQuery/DataTables are gone, and `docs/REACT_FULL_MIGRATION.md`
-supersedes the per-area cutover described in Phase 2. Realtime v2 (§5) is the
-current workstream; C and D have not started.
+supersedes the per-area cutover described in Phase 2. Realtime v2 (§5, Phase 3)
+landed 2026-12-11 ([`REALTIME_V2.md`](REALTIME_V2.md)); C and D have not started.
 
 ---
 
@@ -45,7 +46,7 @@ Four workstreams, one shared foundation:
 | # | Workstream | Outcome | Rough effort* |
 |---|---|---|---|
 | A | **React frontend** | Vite + React + TypeScript SPA over a JSON API; same URLs, same screens, same workflows; jQuery/Bootstrap bundles retired | 10–14 weeks |
-| B | **Realtime v2** | authenticated, typed, ack'd, versioned protocol; server-authoritative match + timer state; legacy events mapped during transition | 5–7 weeks |
+| B | **Realtime v2** | typed, ack'd, versioned protocol; server-authoritative match + timer state; role/match/judge-capability tokens (real auth still deferred); legacy events mapped during transition | 5–7 weeks |
 | C | **Draw & schedule engine v2** | explicit draw → lock → generate state machine, deterministic/replayable draws, unified bracket algorithm, auto pool/gelanggang assignment | 4–6 weeks |
 | D | **Query layer v2** | aggregate-scoped query modules, projections, settings cache, query-plan gate, no `select *` on hot paths | 4–6 weeks |
 | — | **Foundations** (Phase 1) | API seam + shared contracts + SPA pilot + handler hygiene. **Auth deferred** (for now); CI/lint/hardening deferred (local app) | 3–4 weeks |
@@ -180,11 +181,11 @@ frontend unless fixed first.
 | H12 | Handler auto-discovery logs and continues on import failure | a broken module silently 501s in production | Phase 1 |
 | H13 | Edge template compile cache disabled (`src/views/index.ts`); measured **1.85 ms → 0.12 ms per render** with `configure({cache:true})` | free 15× render win for the remaining server-rendered pages | Phase 6 (production only) |
 | H14 | Doc drift: README said 478 tests (actual 489); `SECURITY.md` P0 #2 said the Basic Auth env "does nothing" | misleading operators | **Resolved 2026-12-11** (docs re-synced after the React cutover) |
-| H15 | Stale live-screen states: timer lives only in the browser; reloading a `timer` page loses the clock; `refresh` is the only sync mechanism; no ack/sequence | the core reason for realtime v2 | Phase 3 |
+| H15 | Stale live-screen states: timer lives only in the browser; reloading a `timer` page loses the clock; `refresh` is the only sync mechanism; no ack/sequence | the core reason for realtime v2 | **Fixed 2026-12-11** — realtime v2: `match_timer` + server clock, versioned `state`, `sync` on reconnect/gap, outbox acks |
 | H16 | the 9 state-changing GET routes are invoked from plain `<a href>` links / `$.get` in the frozen UI, so they cannot become POST forms; CSRF covers POST only | architecture constrained by the frozen markup; React removes the constraint | Phase 2 |
 | H17 | `/rekap-juara` still issues one batch per class (74 statements on the 8-class synthetic DB); socket payload path is 7–19 statements per event; `select *` drags the inert `data_*` blobs | latency and I/O at scale | Phase 6 |
 | H18 | Dead config: `limits.imageTypes`, `config.isDev`, `paths.legacyDb`, `session.cookieName` | confusion | Phase 6 |
-| H19 | `socket.io-client@4.1.3` in devDeps vs server 4.8.4 | test client skew | Phase 3 |
+| H19 | `socket.io-client@4.1.3` in devDeps vs server 4.8.4 | test client skew | **Fixed 2026-12-11** — root devDependency bumped to `socket.io-client@4.8.4`, matching the web workspace and the server |
 
 ---
 
@@ -376,7 +377,26 @@ the functional migration, or the screenshot gate becomes meaningless.
 
 ## 5. Workstream B — realtime v2
 
-### 5.1 Current implementation
+Status 2026-12-11 — **delivered** (implementation reference:
+[`REALTIME_V2.md`](REALTIME_V2.md)). Shipped: `base64url(claims).HMAC-SHA256
+(APP_KEY)` capability tokens (8 h, role + match + judge binding) minted by
+`GET /api/v2/live/token`; the `/live` namespace (`sync`, typed mutations with
+acks, in-memory 10-minute dedupe, 20/s burst-40 per socket, presence, persisted
+timer in `match_timer`, `version` on both match tables); the React client core
+(`web/src/lib/live/v2/`: token cache, socket, outbox, version-aware reducer); all
+five tanding screens and every seni discipline/admin screen on v2; the chaos
+suite 11/11. v1 handlers stay mounted for the parity fixtures until Phase 7.
+
+Deviations from the target sketch below (the implementation is authoritative):
+rooms are `v2:match:<id>` / `v2:match:<id>:role:<role>`; the token endpoint is
+`/api/v2/live/token` (not `/:matchId/token`) and returns the standard `{ data }`
+envelope; there is no `announcement` S→C event (`match:finish` carries
+winner + reason and screens read `state`); `match:finish` omits a `scores`
+field (the legacy payload still carries the scores); the durable
+`scoring_event` table and `audit_log` are **not** implemented (in-memory dedupe
+only); tokens are capabilities, not authentication (decision 12.1.3 stands).
+
+### 5.1 Current implementation (v1, frozen)
 
 - `src/realtime/index.ts`: Socket.IO 4.8 bound to `@socket.io/bun-engine`;
   handshake reads `?type=&pertandinganId=` and joins `${type}-${id}`.
@@ -501,6 +521,12 @@ announcement does not — deviations V1/V4) once the jQuery screens are retired.
   `payload`, `created_at` — for announcements, draw lock/redraw, generation,
   deletions.
 
+**Delivered 2026-12-11:** `version` on both match tables and `match_timer`
+(migration `0002_legal_rocket_racer.sql`, `src/db/live-repos.ts`); migrations are
+applied at boot in `src/server.ts`. **Not implemented:** the durable
+`scoring_event` table and `audit_log` — the 10-minute in-memory dedupe covers
+retries for one process (tracked in `docs/SECURITY.md` / Phase 7).
+
 ### 5.6 Rooms, presence, resilience
 
 - Rooms: `match:<id>` (all roles), `match:<id>:dewan`, `match:<id>:juri:<n>`,
@@ -525,6 +551,10 @@ announcement does not — deviations V1/V4) once the jQuery screens are retired.
    frozen `socket.io.min.js`; then `/socket.io/` can become v2-only (or stay on
    the same path — decide in Phase 3; the client is ours by then).
 
+**Status 2026-12-11:** steps 1–3 are done (v2 beside v1, all screens on v2, v1
+handlers intact). Step 4 is the Phase 7 deletion; until then v1 exists only to
+keep the socket parity fixtures green.
+
 ### 5.8 Testing
 
 - **Contract tests:** shared zod schema round-trips, malformed payloads rejected
@@ -536,6 +566,13 @@ announcement does not — deviations V1/V4) once the jQuery screens are retired.
 - **Authorization matrix:** each role × each event → allowed/denied.
 - **Load:** 50 sockets × 1 match, 20 events/s, p95 ack < 50 ms on the LAN.
 - **Timer:** drift test (client-derived countdown vs server state over 10 min).
+
+**Delivered 2026-12-11:** `bun test` 631 pass / 0 fail (49 files);
+`bun test tests/realtime/v2-chaos.test.ts` 11 pass / 0 fail — exactly-once after a
+lost ack, duplicate concurrent delivery, version-gap recovery, timer
+authority/drift, 10 sockets × 10 scores, the real client outbox against the
+server, role/token boundaries, and a 1000-event load smoke (p95 ack 89 ms on that
+run; correctness asserted, not timing).
 
 ### 5.9 Risks
 
@@ -941,10 +978,18 @@ screens 0-pixel vs legacy baseline.
 
 ### Phase 3 — Live screens + realtime v2 (6–8 weeks)
 
-**Status 2026-12-11 — in progress.** The live screens are already React; this
-phase now centres on realtime v2 (§5): typed/ack'd/versioned `/live` protocol,
-server-authoritative timer, idempotent scoring with replay, presence, and
-role-scoped tokens beside the frozen v1 handlers.
+**Status 2026-12-11 — done.** The live screens were already React; this phase
+delivered realtime v2 (§5, [`REALTIME_V2.md`](REALTIME_V2.md)): the typed,
+ack'd, versioned `/live` protocol, server-authoritative timer, idempotent
+scoring with replay, presence, capability tokens, and the React client core
+(outbox + reducer + token cache). All five tanding screens and every seni
+discipline/admin screen run on v2; v1 handlers remain only for the parity
+fixtures. Verification: `bun test` 631 pass / 0 fail, chaos suite 11/11, typecheck
+and `web:build` green.
+
+Remaining follow-ups (tracked in `docs/REALTIME_V2.md` §10): delete v1 handlers
+(Phase 7), durable idempotency, real auth/RBAC, and peer fan-out for the legacy
+HTTP `mulai-pertandingan` venue reset.
 
 - Realtime v2 server (namespaces, handshake auth, acks, versions, idempotency,
   timer state, presence) beside v1.
@@ -953,7 +998,7 @@ role-scoped tokens beside the frozen v1 handlers.
 - Chaos + load tests; dual-protocol window monitored.
 
 **Exit:** a full tanding and seni match can be run entirely on React screens with
-no lost/duplicate scores and a server-authoritative timer.
+no lost/duplicate scores and a server-authoritative timer. **Met 2026-12-11.**
 
 ### Phase 4 — Print, PDF and exports (2–3 weeks)
 
@@ -1027,7 +1072,10 @@ tests; existing tournaments unaffected.
    (the XLSX export template's `D_2..D_50` sheets). Seeding policy for v2
    remains open.
 6. **Realtime protocol:** v1 stays frozen until every live screen is React; v2
-   runs beside it on the same domain services.
+   runs beside it on the same domain services. **Status 2026-12-11:** v2 is
+   delivered and every live screen is on it; v1 is retained only for the parity
+   suite and is removed in Phase 7. The tokens v2 mints are capabilities, not
+   authentication — decision 3 above still stands.
 
 ### 12.2 Still open (needed before the phase that depends on them)
 
