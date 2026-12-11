@@ -1,4 +1,6 @@
 import { useParams, useSearch } from '@tanstack/react-router'
+import type { SeniJadwalRow } from '@shared/jadwal'
+import { DataTable, type TableColumn } from '../../../components/DataTable'
 import { useSeniJadwalQuery } from './hooks'
 
 /**
@@ -12,8 +14,10 @@ import { useSeniJadwalQuery } from './hooks'
  * - `/seni/jadwal` (arena layout, no pool segment): pages-jadwal's loader returns
  *   the unfiltered list; `?pool=2` narrows it without adding a React-only route.
  *
- * No socket, no DataTables — the rows are already sorted by the domain builder
- * (category id, then the *string* `nomor_penampil`).
+ * No socket: the rows are already sorted by the domain builder (category id,
+ * then the *string* `nomor_penampil`). The grid uses the shared `DataTable`
+ * (legacy `ordering:false` / `lengthChange:false` ⇒ non-sortable columns and no
+ * rows-per-page selector); the score grids elsewhere stay plain tables.
  */
 export function SeniJadwal() {
   const params = useParams({ strict: false }) as { nomorPool?: string }
@@ -23,6 +27,38 @@ export function SeniJadwal() {
   const nomorPool = params.nomorPool ?? searchPool
   const query = useSeniJadwalQuery(nomorPool)
   const page = query.data?.data
+  const rows = page?.pertandinganList ?? []
+
+  const columns: TableColumn<SeniJadwalRow>[] = [
+    {
+      id: 'kategori',
+      name: 'Kategori',
+      sortable: false,
+      selector: (row) => row.kategori,
+      cell: (row) => row.kategori,
+    },
+    {
+      id: 'nama',
+      name: 'Nama',
+      sortable: false,
+      selector: (row) => row.pesilat,
+      cell: (row) => row.pesilat,
+    },
+    {
+      id: 'kontingen',
+      name: 'Kontingen',
+      sortable: false,
+      selector: (row) => row.kontingen,
+      cell: (row) => row.kontingen,
+    },
+    {
+      id: 'nomor_penampil',
+      name: 'Nomor Penampil',
+      sortable: false,
+      selector: (row) => row.nomor_penampil ?? '',
+      cell: (row) => row.nomor_penampil,
+    },
+  ]
 
   if (query.isError) {
     return (
@@ -59,43 +95,19 @@ export function SeniJadwal() {
           <h5 style={{ marginLeft: '30px' }}>
             {page?.nomor_pool ? `Pool ${page.nomor_pool}` : 'Jadwal Seni'}
           </h5>
-          <table
-            className="table table-bordered"
-            style={{ fontSize: '10px', tableLayout: 'fixed', width: '100%' }}
-          >
-            <thead>
-              <tr className="text-center f-13">
-                <th>Kategori</th>
-                <th>Nama</th>
-                <th>Kontingen</th>
-                <th>Nomor Penampil</th>
-              </tr>
-            </thead>
-            <tbody>
-              {query.isPending ? (
-                <tr className="f-13">
-                  <td colSpan={4} className="text-center">
-                    Memuat…
-                  </td>
-                </tr>
-              ) : (page?.pertandinganList.length ?? 0) === 0 ? (
-                <tr className="f-13">
-                  <td colSpan={4} className="text-center">
-                    Tidak ada data.
-                  </td>
-                </tr>
-              ) : (
-                (page?.pertandinganList ?? []).map((row) => (
-                  <tr className="f-13" key={row.id}>
-                    <td>{row.kategori}</td>
-                    <td>{row.pesilat}</td>
-                    <td>{row.kontingen}</td>
-                    <td>{row.nomor_penampil}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          <div style={{ fontSize: '10px' }}>
+            <DataTable<SeniJadwalRow>
+              columns={columns}
+              data={rows}
+              keyField="id"
+              searchable={false}
+              showRowsPerPage={false}
+              striped={false}
+              dense
+              paginationPerPage={Math.max(rows.length, 10)}
+              noDataText={query.isPending ? 'Memuat…' : 'Tidak ada data.'}
+            />
+          </div>
         </div>
       </div>
     </div>
