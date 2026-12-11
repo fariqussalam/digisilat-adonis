@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
-import type { SeniScheduleRow } from '@shared/live-seni'
+import type { SeniHalamanLink, SeniScheduleRow } from '@shared/live-seni'
 import { DataTable, type TableColumn } from '../../../components/DataTable'
 import { useSeniPoolQuery, useSeniSocket, mulaiPertandinganSeni } from './hooks'
 
@@ -100,45 +100,45 @@ export function SeniAdmin() {
     {
       id: 'kategori',
       name: 'Kategori',
+      sortable: false,
       selector: (row) => row.kategori?.nama ?? '',
       cell: (row) => row.kategori?.nama ?? '',
-      sortable: true,
       width: '14%',
     },
     {
       id: 'nama',
       name: 'Nama',
+      sortable: false,
       selector: (row) => row.pesilat?.nama ?? '',
       cell: (row) => row.pesilat?.nama ?? '',
-      sortable: true,
     },
     {
       id: 'kontingen',
       name: 'Kontingen',
+      sortable: false,
       selector: (row) => row.kontingen?.nama ?? '',
       cell: (row) => row.kontingen?.nama ?? '',
-      sortable: true,
     },
     {
       id: 'nomor_penampil',
       name: 'Nomor Penampil',
+      sortable: false,
       selector: (row) => row.nomor_penampil ?? '',
       cell: (row) => (row.nomor_penampil ? row.nomor_penampil : '-'),
-      sortable: true,
     },
     {
       id: 'status',
       name: 'Status',
+      sortable: false,
       selector: (row) => row.status.value,
       cell: (row) => row.status.value,
-      sortable: true,
     },
     {
       id: 'nilai_akhir',
       name: 'Nilai Akhir',
+      sortable: false,
       selector: (row) => row.skor_akhir ?? '',
       cell: (row) => (row.skor_akhir ? row.skor_akhir : '-'),
-      sortable: true,
     },
     {
       id: 'aksi',
@@ -146,6 +146,23 @@ export function SeniAdmin() {
       cell: (row) => actionCell(row),
       button: true,
       width: '170px',
+    },
+  ]
+
+  const halamanColumns: TableColumn<SeniHalamanLink>[] = [
+    {
+      id: 'halaman',
+      name: 'Halaman',
+      sortable: false,
+      cell: (entry) => (
+        <a
+          target="_blank"
+          rel="noreferrer"
+          href={`/seni/pool/${nomorPool}/${entry.name.toLowerCase()}`}
+        >
+          {entry.label}
+        </a>
+      ),
     },
   ]
 
@@ -199,6 +216,7 @@ export function SeniAdmin() {
                 data={list}
                 keyField="id"
                 searchPlaceholder="Cari kategori / nama / kontingen…"
+                showRowsPerPage={false}
                 searchText={(row) =>
                   [
                     row.kategori?.nama ?? '',
@@ -221,52 +239,22 @@ export function SeniAdmin() {
             <div className="card">
               <div className="card-body">
                 <h4>Pertandingan Berjalan</h4>
-                <table className="table table-striped" style={{ width: '100%' }}>
-                  <thead>
-                    <tr>
-                      <th style={{ width: '5%' }}>Kategori</th>
-                      <th>Nama</th>
-                      <th>Kontingen</th>
-                      <th>Nomor Penampil</th>
-                      <th>Status</th>
-                      <th>Nilai Akhir</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>{active.kategori?.nama ?? ''}</td>
-                      <td>{active.pesilat?.nama ?? ''}</td>
-                      <td>{active.kontingen?.nama ?? ''}</td>
-                      <td>{active.nomor_penampil ? active.nomor_penampil : '-'}</td>
-                      <td>{active.status.value}</td>
-                      <td>{active.skor_akhir ? active.skor_akhir : '-'}</td>
-                      <td>{actionCell(active)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-                <table className="table table-striped" style={{ width: '100%' }}>
-                  <thead>
-                    <tr>
-                      <th>Halaman</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(data?.halaman ?? []).map((entry) => (
-                      <tr key={entry.name}>
-                        <td>
-                          <a
-                            target="_blank"
-                            rel="noreferrer"
-                            href={`/seni/pool/${nomorPool}/${entry.name.toLowerCase()}`}
-                          >
-                            {entry.label}
-                          </a>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <DataTable<SeniScheduleRow>
+                  columns={columns}
+                  data={[active]}
+                  keyField="id"
+                  searchable={false}
+                  showRowsPerPage={false}
+                  noDataText="Tidak ada pertandingan berjalan."
+                />
+                <DataTable<SeniHalamanLink>
+                  columns={halamanColumns}
+                  data={data?.halaman ?? []}
+                  keyField="name"
+                  searchable={false}
+                  showRowsPerPage={false}
+                  noDataText="Tidak ada halaman."
+                />
               </div>
             </div>
           </div>

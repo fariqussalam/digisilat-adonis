@@ -106,24 +106,28 @@ export function TandingAdmin() {
       id: 'nomor_partai',
       name: 'No Partai',
       width: '120px',
+      sortable: false,
       selector: (row) => row.nomor_partai ?? '-',
       cell: (row) => row.nomor_partai ?? '-',
     },
     {
       id: 'kelas',
       name: 'Kelas',
+      sortable: false,
       selector: (row) => kelasNama(row),
       cell: (row) => kelasNama(row),
     },
     {
       id: 'merah',
       name: 'Sudut Merah',
+      sortable: false,
       selector: (row) => pesertaLabel(row.merah),
       cell: (row) => pesertaLabel(row.merah),
     },
     {
       id: 'biru',
       name: 'Sudut Biru',
+      sortable: false,
       selector: (row) => pesertaLabel(row.biru),
       cell: (row) => pesertaLabel(row.biru),
     },
@@ -199,6 +203,10 @@ export function TandingAdmin() {
                 data={[...data.pertandinganList]}
                 keyField="id"
                 searchPlaceholder="Cari pertandingan…"
+                // Legacy DataTables config: ordering:false, lengthChange:false,
+                // page length default 10.
+                paginationPerPage={10}
+                showRowsPerPage={false}
                 searchText={(row) =>
                   [row.nomor_partai ?? '', kelasNama(row), pesertaLabel(row.merah), pesertaLabel(row.biru)].join(
                     ' ',
