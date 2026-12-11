@@ -39,3 +39,44 @@ export type TournamentList = z.infer<typeof tournamentListSchema>
 export const tournamentListResponseSchema = apiResponseSchema(tournamentListSchema)
 
 export type TournamentListResponse = z.infer<typeof tournamentListResponseSchema>
+
+/* ------------------------------------------------------------------------- */
+/* Edit screen                                                                */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * `GET /api/v2/screens/tournament/form/:id` (Edge `/tournament/edit/:id`).
+ *
+ * The edit form needs the current values plus the two logo URLs; the handler
+ * treats a missing `url_logo_n` as "replace", so the screen has to know which
+ * logos exist before it can render the hidden keep-logo inputs.
+ */
+export const TOURNAMENT_EDIT_SCREEN_PATH = '/api/v2/screens/tournament/form/:id'
+
+/** Build the edit-screen URL (`:id` substituted, URI-encoded). */
+export function tournamentEditScreenPath(id: string | number): string {
+  return TOURNAMENT_EDIT_SCREEN_PATH.replace(':id', encodeURIComponent(String(id)))
+}
+
+export const tournamentEditRowSchema = z.strictObject({
+  id: z.number().int(),
+  nama: z.string(),
+  tempat: z.string().nullable(),
+  waktu: z.string().nullable(),
+  logo_1: z.string().nullable(),
+  logo_2: z.string().nullable(),
+})
+
+export type TournamentEditRow = z.infer<typeof tournamentEditRowSchema>
+
+/** Data payload: the row the edit screen pre-fills from. */
+export const tournamentEditPayloadSchema = z.strictObject({
+  tournament: tournamentEditRowSchema,
+})
+
+export type TournamentEditPayload = z.infer<typeof tournamentEditPayloadSchema>
+
+/** Full success envelope for `GET /api/v2/screens/tournament/form/:id`. */
+export const tournamentEditResponseSchema = apiResponseSchema(tournamentEditPayloadSchema)
+
+export type TournamentEditResponse = z.infer<typeof tournamentEditResponseSchema>
