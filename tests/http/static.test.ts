@@ -1,9 +1,10 @@
 /**
  * Static asset contract (docs/audit/07-assets-io-ops.md §6.1).
  *
- * The UI is frozen, so the URL space and content types are load-bearing:
- * `/css/app.css`, `/js/app.js`, `/lib/...`, `/pertandingan/...`, `/uploads/...`,
- * `/template-bagan.json`, `/img/...` must keep working with legacy headers.
+ * The server keeps serving the CSS/fonts/images the React app uses. The jQuery/
+ * Edge JS bundles were removed with the client cleanup, so this suite asserts
+ * the kept asset families: `/css/...`, `/fonts/...`, `/pertandingan/**.css`,
+ * `/uploads/...`, `/template-bagan.json`, `/img/...`.
  * `/favicon.ico` must keep 404ing (it never existed at the public root).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
@@ -30,19 +31,20 @@ describe('static assets', () => {
     expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(1000)
   })
 
-  it('serves /js/app.js as application/javascript (mime@1.4.1, not text/javascript)', async () => {
-    const response = await fetch(`${server.baseUrl}/js/app.js`)
+  it('serves fonts with the mime@1.4.1 content type', async () => {
+    const response = await fetch(`${server.baseUrl}/fonts/Inter-Bold.woff2`)
     expect(response.status).toBe(200)
-    expect(response.headers.get('content-type')).toMatch(/^application\/javascript/)
+    expect(response.headers.get('content-type')).toBe('application/font-woff2')
     expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(1000)
   })
 
-  it('serves the live-scoring /pertandingan tree, lib, json and img assets', async () => {
+  it('serves the kept /pertandingan CSS, json and image assets', async () => {
     const expectations: Array<[string, string]> = [
-      ['/pertandingan/socket.io.min.js', 'application/javascript'],
-      ['/lib/jquery-3.5.1.min.js', 'application/javascript'],
+      ['/pertandingan/starter-template.css', 'text/css'],
+      ['/pertandingan/lib/bootstrap.min.css', 'text/css'],
       ['/template-bagan.json', 'application/json'],
       ['/img/icons/icon-48x48.png', 'image/png'],
+      ['/pertandingan/logo_gowa.jpg', 'image/jpeg'],
     ]
     for (const [path, contentType] of expectations) {
       const response = await fetch(`${server.baseUrl}${path}`)

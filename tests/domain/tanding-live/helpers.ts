@@ -8,14 +8,12 @@
  * and Bun shares the module registry across test files.
  */
 import { Database } from 'bun:sqlite'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { importDatabase } from '../../../src/db/import'
 
 export const REPO_ROOT = join(import.meta.dir, '..', '..', '..')
-export const FIXTURES_ROOT = join(REPO_ROOT, 'legacy', 'fixtures')
-export const HTTP_FIXTURES = join(FIXTURES_ROOT, 'http')
 export const SEED_DB = join(REPO_ROOT, 'seed', 'digisilat.seed.sqlite')
 export const APP_KEY = 'test-only-digisilat-bun-rewrite-0123456789abcdef'
 
@@ -61,37 +59,6 @@ export function queryOne<T = Record<string, unknown>>(
 }
 
 /* ------------------------------------------------------------------------- */
-/* HTTP fixtures                                                              */
-/* ------------------------------------------------------------------------- */
-
-export function fixtureBody(slug: string): string {
-  return readFileSync(join(HTTP_FIXTURES, slug, 'body.html'), 'utf8')
-}
-
-export function fixtureMeta(slug: string): {
-  path: string
-  status: number
-  kind: string
-  headers: Record<string, string>
-} {
-  return JSON.parse(readFileSync(join(HTTP_FIXTURES, slug, 'meta.json'), 'utf8')) as never
-}
-
-/** The four Shield CSRF markup forms, masked exactly like the verify harness. */
-const CSRF_RULES: readonly [RegExp, string][] = [
-  [/data-csrf="[^"]*"/g, 'data-csrf="__CSRF_TOKEN__"'],
-  [/(name="_csrf" value=")[^"]*"/g, '$1__CSRF_TOKEN__"'],
-  [/(name="csrf" value=")[^"]*"/g, '$1__CSRF_TOKEN__"'],
-  [/(name="csrf-token" content=")[^"]*"/g, '$1__CSRF_TOKEN__"'],
-]
-
-export function normaliseHtml(html: string): string {
-  let out = html
-  for (const [pattern, replacement] of CSRF_RULES) out = out.replace(pattern, replacement)
-  return out
-}
-
-/* ------------------------------------------------------------------------- */
 /* Subprocess server + session                                                */
 /* ------------------------------------------------------------------------- */
 
@@ -129,7 +96,8 @@ export async function startTandingServer(dbFile: string): Promise<RunningServer>
     for (let poll = 0; poll < 120; poll++) {
       if (exited) break
       try {
-        const response = await fetch(`${baseUrl}/tanding/gelanggang/1`)
+        // The API bootstrap is always available; page GETs need the SPA build.
+        const response = await fetch(`${baseUrl}/api/v2/csrf`)
         if (response.status === 200) {
           return {
             baseUrl,
@@ -158,12 +126,12 @@ export interface Session {
   cookie: string
 }
 
-/** GET `/` and pick up the CSRF token + signed cookie. */
+/** Ask `GET /api/v2/csrf` for the CSRF token + signed cookie. */
 export async function openSession(baseUrl: string): Promise<Session> {
-  const response = await fetch(`${baseUrl}/`)
-  const html = await response.text()
-  const token = /data-csrf="([^"]+)"/.exec(html)?.[1]
-  if (!token) throw new Error('CSRF token not rendered')
+  const response = await fetch(`${baseUrl}/api/v2/csrf`)
+  const body = (await response.json()) as { data: { token: string } }
+  const token = body.data.token
+  if (!token) throw new Error('CSRF token not returned')
 
   const cookies =
     typeof response.headers.getSetCookie === 'function'

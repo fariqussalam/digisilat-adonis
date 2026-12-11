@@ -1,6 +1,12 @@
 /**
- * Elysia application: static-first request pipeline, the 73-route legacy table
- * mounted from `src/routes/manifest.ts`, and the handler registry seam.
+ * Elysia application: static-first request pipeline, the frozen legacy route
+ * table from `src/routes/manifest.ts`, and the handler registry seam.
+ *
+ * Only server-side routes are mounted: every POST action plus the server-only
+ * GETs (downloads, prints, JSON actions, state-changing GETs). Page GETs belong
+ * to the React SPA (`src/web-serve.ts`), so mounting them would only keep a dead
+ * Edge-rendering dispatch path around. `src/routes/manifest.ts` stays the full
+ * frozen name/path table used by `ctx.route('Controller.action')`.
  *
  * Pipeline (mirrors the Adonis chain in docs/audit/01-http-routes.md §2):
  *
@@ -10,7 +16,7 @@
  *   Shield (CSRF POST / same-origin guarded GETs) -> dispatch()
  *   ConvertEmptyStringsToNull                     -> body.ts
  *   TournamentHelper (active tournament)          -> dispatch() -> ctx.activeTournament
- *   Route action / Edge view                      -> handler registry / view:*
+ *   Route action                                  -> handler registry
  *
  * Handlers are auto-discovered from `src/http/handlers/**` so later phases only
  * add files (their write scopes exclude this module). A route whose handler has
@@ -21,6 +27,7 @@ import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Elysia } from 'elysia'
 import { routes, type RouteDef } from './routes/manifest'
+import { isReactOwnedPath } from './http/react-manifest'
 import { handleStatic } from './static/index'
 import { isParsedBody, parseRequestBody, type ParsedBody } from './http/body'
 import {
@@ -57,6 +64,23 @@ import { getActiveTournament } from './http/tournament'
 
 export type { Handler, HandlerContext, HandlerResult }
 export { registerHandler, getHandler, hasHandler, listHandlers, clearHandlers }
+
+/** Fill `:param` segments with a representative value for ownership checks. */
+function samplePath(path: string): string {
+  return path.replace(/:([A-Za-z_][A-Za-z0-9_]*)/g, '1')
+}
+
+/**
+ * Is this manifest route mounted on the server?
+ *
+ * False for a GET whose sample path is owned by the React SPA (page URLs); all
+ * POST routes and the server-only GETs (downloads/prints/JSON/state-changing
+ * actions) are mounted.
+ */
+export function isMountedRoute(route: RouteDef): boolean {
+  if (route.method !== 'GET') return true
+  return !isReactOwnedPath(samplePath(route.path), 'all')
+}
 
 const EMPTY_PARSED: ParsedBody = {
   __digisilatParsed: true,
@@ -114,20 +138,13 @@ async function dispatch(
     pendingCookies,
   })
 
-  let result: HandlerResult
-  if (route.handler.startsWith('view:')) {
-    // `Route.on('/').render('index')` — the only manifest entry without a
-    // controller action.
-    result = await context.render(route.handler.slice('view:'.length), {})
-  } else {
-    const handler = getHandler(route.handler)
-    if (!handler) {
-      console.warn(`[http] 501 Not Implemented: ${route.handler} (${method} ${route.path})`)
-      return finalizeResponse(notImplementedResponse(route.handler), pendingCookies)
-    }
-    // Errors intentionally bubble to Elysia's onError (500 HTML + server log).
-    result = await handler(context)
+  const handler = getHandler(route.handler)
+  if (!handler) {
+    console.warn(`[http] 501 Not Implemented: ${route.handler} (${method} ${route.path})`)
+    return finalizeResponse(notImplementedResponse(route.handler), pendingCookies)
   }
+  // Errors intentionally bubble to Elysia's onError (500 HTML + server log).
+  const result = await handler(context)
 
   return finalizeResponse(await resolveHandlerResult(result, context), pendingCookies)
 }
@@ -159,8 +176,10 @@ const app = new Elysia()
     return internalServerErrorResponse()
   })
 
-// Mount the frozen route table (method/path/handler from the legacy app).
+// Mount the server-side slice of the frozen route table (method/path/handler
+// from the legacy app). React-owned page GETs are served by `serveWebApp`.
 for (const route of routes) {
+  if (!isMountedRoute(route)) continue
   const handler = (elysiaContext: {
     request: Request
     params?: Record<string, string | undefined>
@@ -254,8 +273,9 @@ export async function handle(request: Request): Promise<Response> {
   const apiResponse = await handleApi(request)
   if (apiResponse) return finalizeResponse(apiResponse)
 
-  // React SPA pilot (Phase 1): only the `/app` prefix, so legacy URLs are
-  // untouched. Returns null outside that prefix (or for non-GET requests).
+  // React SPA: serves `/app/*` plus every React-owned page URL (all page
+  // patterns unless REACT_PAGES narrows them). Returns null for everything else
+  // so the server-side route table keeps handling downloads/prints/POSTs.
   const webResponse = await serveWebApp(request)
   if (webResponse) return finalizeResponse(webResponse)
 

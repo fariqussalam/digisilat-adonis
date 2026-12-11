@@ -1,12 +1,37 @@
 /**
- * Elysia app surface: manifest mounting, view rendering for `/`, 404s, the
- * shield headers and the handler-registry seam (501 until a phase lands).
+ * Elysia app surface: server-side manifest mounting, the React SPA shell for
+ * page GETs, 404s, the shield headers and the handler-registry seam.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { registerHandler } from '../../src/app'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { isMountedRoute, registerHandler } from '../../src/app'
+import { isReactOwnedPath } from '../../src/http/react-manifest'
 import { SECURITY_HEADERS } from '../../src/http/response'
 import { routes } from '../../src/routes/manifest'
+import { WEB_DIST } from '../../src/web-serve'
 import { bootstrapCsrf, formPost, startTestServer, type TestServer } from './helpers'
+
+const INDEX_HTML = join(WEB_DIST, 'index.html')
+
+/** Fill `:param` segments with a representative value. */
+function samplePath(path: string): string {
+  return path.replace(/:([A-Za-z_][A-Za-z0-9_]*)/g, '1')
+}
+
+/** Missing build is a documented 503; a built SPA returns the shell bytes. */
+async function expectSpaShell(response: Response): Promise<void> {
+  if (!existsSync(INDEX_HTML)) {
+    expect(response.status).toBe(503)
+    expect(await response.text()).toContain('React app not built')
+    return
+  }
+  expect(response.status).toBe(200)
+  expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
+  expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+    new Uint8Array(await Bun.file(INDEX_HTML).arrayBuffer()),
+  )
+}
 
 let server: TestServer
 
@@ -18,31 +43,19 @@ afterAll(async () => {
   await server.started.stop()
 })
 
-describe('GET /', () => {
-  it('renders the index view through the Edge adapter as text/html', async () => {
-    const response = await fetch(`${server.baseUrl}/`)
-    expect(response.status).toBe(200)
-    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
-
-    const html = await response.text()
-    // Legacy chrome markers shared by both the tournament / no-tournament
-    // captures (the DB may not be imported in a unit-test run).
-    expect(html).toContain('<!DOCTYPE html>')
-    expect(html).toContain('DigiSilat - Administrasi Pertandingan')
-    expect(html).toContain('class="wrapper"')
-    expect(html).toContain('/css/app.css')
-    expect(html).toContain('/js/digisilat-admin.js')
-    expect(html).toMatch(/data-csrf="[0-9a-f]{32}"/)
-  })
-
-  it('exposes the CSRF token/locals the templates read', async () => {
-    const response = await fetch(`${server.baseUrl}/`)
-    const html = await response.text()
-    const token = /data-csrf="([^"]+)"/.exec(html)?.[1]
-    expect(token).toBeTruthy()
-    // Hidden fields rendered via csrfField() carry the same token.
-    if (html.includes('name="_csrf"')) {
-      expect(html).toContain('name="_csrf" value="' + token + '"')
+describe('GET page routes', () => {
+  it('serves the React SPA shell for every page URL', async () => {
+    for (const path of [
+      '/',
+      '/tournament',
+      '/kategori',
+      '/peserta/tanding',
+      '/undian/bagan',
+      '/pertandingan/jadwal/tanding',
+      '/tanding/gelanggang/1',
+      '/seni/pool/1/juri',
+    ]) {
+      await expectSpaShell(await fetch(`${server.baseUrl}${path}`))
     }
   })
 })
@@ -92,8 +105,15 @@ describe('startServer', () => {
 })
 
 describe('route table', () => {
-  it('mounts all 73 legacy routes', () => {
+  it('keeps all 73 manifest routes but mounts only the server-side ones', () => {
     expect(routes.length).toBe(73)
+
+    const reactPages = routes.filter(
+      (route) => route.method === 'GET' && isReactOwnedPath(samplePath(route.path), 'all'),
+    )
+    expect(reactPages.length).toBeGreaterThanOrEqual(25)
+    expect(routes.filter(isMountedRoute).length).toBe(routes.length - reactPages.length)
+    for (const route of reactPages) expect(isMountedRoute(route)).toBe(false)
   })
 
   it('404s unknown routes with the legacy HTML content type', async () => {

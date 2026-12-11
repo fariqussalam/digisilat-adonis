@@ -1,19 +1,24 @@
 # HTTP core — handler integration guide
 
-`src/app.ts` mounts the frozen 73-route table from `src/routes/manifest.ts` and
-dispatches each request to a handler registered under the legacy
-`Controller.action` name. **Phases add files under `src/http/handlers/` only**;
-`src/app.ts` auto-discovers every `*.ts` file there at boot (recursively) and
-imports it, so no wiring change is needed and write scopes stay disjoint.
+`src/app.ts` mounts the **server-side slice** of the frozen route table from
+`src/routes/manifest.ts` and dispatches each request to a handler registered
+under the legacy `Controller.action` name. Page GETs are served by the React SPA
+(all page patterns by default, see `src/http/react-manifest.ts`), so only POST
+actions and the server-only GETs (downloads, prints, JSON actions, state-changing
+GETs) are mounted. The manifest itself stays the frozen name/path table used by
+`ctx.route('Controller.action')` redirects. **Add files under
+`src/http/handlers/` only**; `src/app.ts` auto-discovers every `*.ts` file there
+at boot (recursively) and imports it, so no wiring change is needed and write
+scopes stay disjoint.
 
 ```ts
 // src/http/handlers/tournament.ts
 import { registerHandler } from '../registry'
 
-registerHandler('TournamentController.index', async (ctx) => {
+registerHandler('TournamentController.save', async (ctx) => {
   if (!ctx.activeTournament) return ctx.redirect('/tournament')
-  const tournamentList = await listTournaments()
-  return ctx.render('tournament.index', { tournamentList })
+  createTournament(...)
+  return ctx.route('TournamentController.index')
 })
 ```
 
@@ -33,19 +38,17 @@ server-side log line) — never a 500. Tests may replace a handler by calling
 | `ctx.files` + `ctx.file(name, {types, size})` | `request.file(name, {types:['image'], size:'10mb'})` → `UploadedFile` or `null` |
 | `ctx.input(name)` / `ctx.get(name)` / `ctx.only([...])` / `ctx.all()` | `request.input/get/only/all` (only/all merge query + body, body wins — audit 01 risk 30) |
 | `ctx.cookies`, `ctx.cookie(name)` | parsed `Cookie` header |
-| `ctx.csrfToken`, `ctx.csrfField()` | shield token / `csrfField()` (views also receive both) |
+| `ctx.csrfToken`, `ctx.csrfField()` | shield token / `csrfField()` |
 | `ctx.activeTournament` | `TournamentHelper` result — **may be `null`**; never dereference `.id` unguarded |
 | `ctx.flash` | legacy flash bag, always `{message:null,error:null}` (never written) |
 | `ctx.setCookie(name, value, opts)` | queue a `Set-Cookie` on the final response |
-| `ctx.render(name, locals)` / `ctx.view(...)` | `view.render('a.b', ...)`; injects `activeTournament`, `csrfToken`, `csrfField()`, `url`, empty `flash` |
 
 Response helpers: `ctx.html`, `ctx.json`, `ctx.text`, `ctx.redirect(location)` /
 `ctx.route(name, params)` (both **302**, Adonis parity), `ctx.notFound`,
 `ctx.forbidden`, `ctx.download(data, {filename})`, `ctx.streamFile(path, {...})`.
 
 Handler return values may also be a `Response`, a string (HTML), or one of
-`{json}`, `{redirect}`, `{html}`, `{text}`, `{render, locals}`; `void` is an empty
-200.
+`{json}`, `{redirect}`, `{html}`, `{text}`; `void` is an empty 200.
 
 ## Middleware the dispatcher already applies
 
@@ -62,5 +65,6 @@ Handler return values may also be a `Response`, a string (HTML), or one of
   served before routes with legacy content types + ETag/304
   (`src/static/index.ts`).
 
-Keep URLs, field names, redirect targets and content types exactly as legacy —
-the UI is frozen. Run `bun test tests/http` and `bun run typecheck`.
+Keep URLs, field names, redirect targets and content types exactly as legacy for
+the mounted server-side routes. Run `bun test tests/http` and
+`bun run typecheck`.

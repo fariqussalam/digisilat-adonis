@@ -2,20 +2,21 @@
  * React SPA hosting (Phase 1 pilot + Phase 2 page cutover).
  *
  * The Vite app lives in `web/`, builds to `web/dist/` with `base: '/app/'`, and
- * is served by the same Bun process. The `/app/*` prefix always belongs to the
- * SPA (Phase 1). Phase 2 additionally lets the SPA take over *exact legacy
- * paths* listed in `REACT_PAGES` (`src/http/react-manifest.ts`), one area at a
- * time; every other legacy URL is untouched, so the frozen route table keeps
- * owning `/tournament/create`, `/tournament/save`, etc.
+ * is served by the same Bun process. All page URLs are served by the SPA by
+ * default (the server no longer renders Edge pages); `REACT_PAGES`
+ * (`src/http/react-manifest.ts`) can narrow the owned areas to specific keys,
+ * or disable ownership with an explicit empty string. Server-only GETs
+ * (downloads/prints/JSON actions) never match the manifest, so they still fall
+ * through to the route table.
  *
  * Behaviour:
  * - `GET /app` and `GET /app/<anything>` -> `dist/index.html` (client-side
  *   routing; TanStack Router owns the sub-paths),
  * - `GET /app/assets/...` (and any real file under `dist/`) -> the file with
  *   its mime type; hashed assets are immutable, `index.html` is no-cache,
- * - `GET <react-owned exact path>` (e.g. `/tournament` when
- *   `REACT_PAGES=tournament`) -> `dist/index.html`; those paths never map to a
- *   file, they are always the SPA shell,
+ * - `GET <react-owned page path>` (every page pattern by default) ->
+ *   `dist/index.html`; those paths never map to a file, they are always the SPA
+ *   shell,
  * - traversal/dotfiles/absolute paths are rejected (falls through to the legacy
  *   404),
  * - a missing build answers `503` with a build hint instead of a 404, so a
@@ -69,9 +70,10 @@ function requestPathname(request: Request): string | null {
 
 export interface ServeWebAppOptions {
   /**
-   * React area keys whose exact paths this handler owns. Omitted -> read
-   * `process.env.REACT_PAGES` (the production call site); an explicit empty
-   * array disables the Phase 2 cutover regardless of the environment.
+   * React area keys whose page paths this handler owns. Omitted -> read
+   * `process.env.REACT_PAGES` (the production call site; unset means every page
+   * is owned). An explicit empty array disables the cutover regardless of the
+   * environment.
    */
   readonly pages?: readonly string[]
 }

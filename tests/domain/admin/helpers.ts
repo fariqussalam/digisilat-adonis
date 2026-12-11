@@ -12,7 +12,7 @@
  *    files.
  */
 import { Database } from 'bun:sqlite'
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { importDatabase, type ImportResult } from '../../../src/db/import'
@@ -20,7 +20,6 @@ import { openDatabase, type DatabaseHandle } from '../../../src/db/client'
 
 export const REPO_ROOT = join(import.meta.dir, '..', '..', '..')
 export const FIXTURES_ROOT = join(REPO_ROOT, 'legacy', 'fixtures')
-export const HTTP_FIXTURES = join(FIXTURES_ROOT, 'http')
 export const SEED_DB = join(REPO_ROOT, 'seed', 'digisilat.seed.sqlite')
 
 export interface TempApp {
@@ -96,49 +95,6 @@ export function execWrite(dbFile: string, sql: string, ...params: (string | numb
 }
 
 /* ------------------------------------------------------------------------- */
-/* HTTP fixtures                                                              */
-/* ------------------------------------------------------------------------- */
-
-export function fixtureBody(slug: string): string {
-  return readFileSync(join(HTTP_FIXTURES, slug, 'body.html'), 'utf8')
-}
-
-export function fixtureMeta(slug: string): {
-  path: string
-  status: number
-  kind: string
-  headers: Record<string, string>
-  bytes: number | null
-} {
-  return JSON.parse(readFileSync(join(HTTP_FIXTURES, slug, 'meta.json'), 'utf8')) as never
-}
-
-/** The four Shield CSRF markup forms, masked exactly like the verify harness. */
-const CSRF_RULES: readonly [RegExp, string][] = [
-  [/data-csrf="[^"]*"/g, 'data-csrf="__CSRF_TOKEN__"'],
-  [/(name="_csrf" value=")[^"]*"/g, '$1__CSRF_TOKEN__"'],
-  [/(name="csrf" value=")[^"]*"/g, '$1__CSRF_TOKEN__"'],
-  [/(name="csrf-token" content=")[^"]*"/g, '$1__CSRF_TOKEN__"'],
-]
-
-export function normaliseHtml(html: string): string {
-  let out = html
-  for (const [pattern, replacement] of CSRF_RULES) out = out.replace(pattern, replacement)
-  return out
-}
-
-/** Admin pages in the Phase 2 parity set. */
-export const ADMIN_PARITY_ROUTES: readonly { slug: string; path: string }[] = [
-  { slug: 'tournament-index', path: '/tournament' },
-  { slug: 'tournament-create', path: '/tournament/create' },
-  { slug: 'kategori-index', path: '/kategori' },
-  { slug: 'kategori-seni-create', path: '/kategori-seni/create' },
-  { slug: 'peserta-tanding', path: '/peserta/tanding' },
-  { slug: 'peserta-seni', path: '/peserta/seni' },
-  { slug: 'peserta-official', path: '/peserta/official' },
-]
-
-/* ------------------------------------------------------------------------- */
 /* Subprocess server + session                                                */
 /* ------------------------------------------------------------------------- */
 
@@ -181,7 +137,8 @@ export async function startAdminServer(dbFile: string): Promise<AdminServer> {
     for (let poll = 0; poll < 100; poll++) {
       if (exited) break
       try {
-        const response = await fetch(`${baseUrl}/tournament`)
+        // The API bootstrap is always available; page GETs need the SPA build.
+        const response = await fetch(`${baseUrl}/api/v2/csrf`)
         if (response.status === 200) {
           return {
             baseUrl,
@@ -210,12 +167,12 @@ export interface Session {
   cookie: string
 }
 
-/** GET `/tournament` and pick up the CSRF token + signed cookie (`csrf-secret`). */
+/** Ask `GET /api/v2/csrf` for the CSRF token + signed cookie (`csrf-secret`). */
 export async function openSession(baseUrl: string): Promise<Session> {
-  const response = await fetch(`${baseUrl}/tournament`)
-  const html = await response.text()
-  const token = /data-csrf="([^"]+)"/.exec(html)?.[1]
-  if (!token) throw new Error('CSRF token not rendered')
+  const response = await fetch(`${baseUrl}/api/v2/csrf`)
+  const body = (await response.json()) as { data: { token: string } }
+  const token = body.data.token
+  if (!token) throw new Error('CSRF token not returned')
 
   const cookies =
     typeof response.headers.getSetCookie === 'function'

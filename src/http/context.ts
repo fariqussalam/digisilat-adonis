@@ -6,30 +6,28 @@
  * port keeps the useful parts under explicit names:
  *
  * ```ts
- * registerHandler('TournamentController.index', async (ctx) => {
- *   const tournamentList = await listTournaments()
- *   return ctx.render('tournament.index', { tournamentList })
+ * registerHandler('PesertaController.save', async (ctx) => {
+ *   createPeserta(...)
+ *   return ctx.route('PesertaController.tanding')
  * })
  * ```
  *
  * Handler conventions:
- * - return a `Response` (helpers below), a string (rendered HTML), or a plain
- *   descriptor `{json}`, `{redirect}`, `{html}`, `{text}`, `{render}`; `void`
- *   becomes an empty 200 like an Adonis action that returns nothing,
+ * - return a `Response` (helpers below), a string (HTML), or a plain
+ *   descriptor `{json}`, `{redirect}`, `{html}`, `{text}`; `void` becomes an
+ *   empty 200 like an Adonis action that returns nothing,
  * - `ctx.body`/`ctx.form` hold the **normalised** form values
  *   (`''` -> `null`, repeated/`x[]` fields -> arrays), `ctx.rawBody` the values
  *   as submitted (CSRF middleware uses it), `ctx.files` the multipart uploads,
  * - `ctx.activeTournament` is the current `tournament` row or `null`; handlers
  *   must not assume it exists (legacy crashed, see plan §6 deviation 7),
- * - `ctx.render()` injects the legacy globals: `activeTournament`, `csrfToken`,
- *   `csrfField()`, `url`, and an empty `flash` object (the legacy app never
+ * - `ctx.flash` is the legacy flash bag, always empty (the legacy app never
  *   wrote flash messages).
  */
 import { config } from '../config'
 import { routeUrl, type RouteParams } from '../routes'
 import type { RouteDef } from '../routes/manifest'
 import { contentTypeFor } from '../static/index'
-import { renderView } from '../views/index'
 import {
   formValuesFrom,
   selectFile,
@@ -67,7 +65,6 @@ export type HandlerResult =
   | { redirect: string; status?: number }
   | { html: string; status?: number }
   | { text: string; status?: number }
-  | { render: string; locals?: Record<string, unknown>; status?: number }
 
 export type Handler = (context: HandlerContext) => HandlerResult | Promise<HandlerResult>
 
@@ -129,10 +126,6 @@ export interface HandlerContext {
   redirect(location: string, status?: number): Response
   /** Adonis `response.route(name, params)` -> 302. */
   route(name: string, params?: RouteParams): Response
-  /** Render a frozen Edge template (view name with dots, like legacy). */
-  render(viewName: string, locals?: Record<string, unknown>): Promise<Response>
-  /** `ctx.view` alias used by some controller ports. */
-  view(viewName: string, locals?: Record<string, unknown>): Promise<Response>
   notFound(message?: string): Response
   forbidden(message?: string): Response
   /** Download helper: `Content-Disposition` quoted + RFC 5987 `filename*`. */
@@ -268,26 +261,6 @@ export function createContext(options: CreateContextOptions): HandlerContext {
       const target = routeUrl(name, routeParams)
       return redirectResponse(target ?? '/', 302)
     },
-    async render(viewName, locals = {}) {
-      const markup = await renderView(
-        viewName,
-        { flash, ...locals },
-        {
-          csrfToken: options.csrfToken,
-          // The legacy `url` view global is the PATHNAME ONLY (Adonis
-          // AppProvider shares `request.url()` whose query string is stripped):
-          // the sidebar uses `url.includes(...)`, and passing `?kategori=…`
-          // would light up the "Kategori" item on /undian/seni. Verified against
-          // the oracle: /undian/seni?kategori=1 has exactly one active item.
-          url: url.pathname,
-          activeTournament: options.activeTournament,
-        },
-      )
-      return htmlResponse(markup)
-    },
-    async view(viewName, locals = {}) {
-      return context.render(viewName, locals)
-    },
     notFound(message) {
       return notFoundResponse(message)
     },
@@ -328,12 +301,11 @@ function fileDownloadResponse(
 /**
  * Normalise a handler return value into a `Response`.
  *
- * `{render: ...}` is the only asynchronous descriptor; everything else maps
- * directly through the helper above.
+ * Every supported descriptor maps directly through a response helper.
  */
 export async function resolveHandlerResult(
   result: HandlerResult,
-  context: HandlerContext,
+  _context: HandlerContext,
 ): Promise<Response> {
   if (result instanceof Response) return result
   if (typeof result === 'string') return htmlResponse(result)
@@ -342,10 +314,6 @@ export async function resolveHandlerResult(
 
   if ('redirect' in result) return redirectResponse(String(result.redirect), result.status ?? 302)
   if ('json' in result) return jsonResponse(result.json, result.status ?? 200)
-  if ('render' in result) {
-    const response = await context.render(String(result.render), result.locals ?? {})
-    return result.status === undefined ? response : new Response(response.body, { status: result.status, headers: response.headers })
-  }
   if ('html' in result) return htmlResponse(String(result.html), result.status ?? 200)
   if ('text' in result) return textResponse(String(result.text), result.status ?? 200)
 

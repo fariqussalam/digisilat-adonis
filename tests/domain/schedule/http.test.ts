@@ -1,7 +1,7 @@
 /**
- * Handler wiring for the P3 routes: every `Controller.action` the frozen route
- * manifest dispatches to must be registered when the two handler modules load
- * (no 501 on a shipped route).
+ * Handler wiring for the P3 routes: every `Controller.action` the server mounts
+ * (POST mutations plus server-only GETs) must be registered when the two handler
+ * modules load. React-owned page GETs no longer have handlers.
  */
 import { describe, expect, it } from 'bun:test'
 import { hasHandler } from '../../../src/http/registry'
@@ -9,10 +9,7 @@ import '../../../src/http/handlers/undian'
 import '../../../src/http/handlers/jadwal-tanding'
 
 const UNDIAN_HANDLERS = [
-  'UndianController.tanding',
-  'UndianController.seni',
   'UndianController.undi',
-  'UndianController.bagan',
   'UndianController.exportExcel',
   'UndianController.kunciUndian',
   'FileController.download',
@@ -20,7 +17,6 @@ const UNDIAN_HANDLERS = [
 
 const JADWAL_HANDLERS = [
   'JadwalTandingController.generateJadwal',
-  'JadwalTandingController.jadwalTanding',
   'JadwalTandingController.updateGelanggang',
   'JadwalTandingController.updatePartai',
   'JadwalTandingController.resetGelanggang',

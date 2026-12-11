@@ -2,17 +2,16 @@
  * Seni HTTP handlers (P5) — `SeniController` + `JadwalSeniController`
  * (`docs/audit/01-http-routes.md` §10.7/§10.9, audit 04).
  *
- * Registered under the exact legacy `Controller.action` route names, so the
- * frozen `route(...)` call sites in `resources/views/**` resolve unchanged. The
- * heavy lifting lives in `src/domain/jadwal-seni.ts` (scheduling/print) and
- * `src/domain/seni-live.ts` (scoring/publish); this module only maps the HTTP
- * context (params/query/form) onto those services and keeps the legacy redirect
- * targets.
+ * Registered under the exact legacy `Controller.action` route names, so
+ * `ctx.route('Controller.action')` redirects keep resolving through the frozen
+ * manifest. The live/admin seni pages are React screens; only the mutations and
+ * the DOCX print endpoints are registered here. The heavy lifting lives in
+ * `src/domain/jadwal-seni.ts` (scheduling/print) and `src/domain/seni-live.ts`
+ * (scoring/publish); this module only maps the HTTP context (params/query/form)
+ * onto those services and keeps the legacy redirect targets.
  *
- * Deviations that touch an error path only (plan §6 deviation 7/9):
+ * Deviations that touch an error path only (plan §6 deviation 7):
  * - no active tournament ⇒ 302 `/tournament` instead of a 500;
- * - unknown `:halaman` or a pool with no running/published match ⇒ 404 instead
- *   of a 500 / arbitrary view path;
  * - schedule/pool resets and generation are transactional (domain layer).
  *
  * The top-level `registerSeniRealtime()` call attaches the socket services: the
@@ -24,13 +23,8 @@ import { activeTournamentIdInteger } from '../handler-helpers'
 import type { HandlerContext } from '../context'
 import type { FormValue } from '../body'
 import {
-  SENI_HALAMAN_LIST,
-  SENI_HALAMAN_NAMES,
-  buildJadwalSeniLocals,
   buildSeniPrintList,
   generateJadwalSeni,
-  getSeniPageData,
-  getSeniPoolData,
   groupSeniPoolRows,
   mulaiPertandinganSeni,
   resetNomorPenampil,
@@ -69,13 +63,6 @@ registerHandler('JadwalSeniController.generateJadwalSeni', async (ctx) => {
     return ctx.route('TournamentController.index')
   }
   return backToJadwalSeni(ctx)
-})
-
-registerHandler('JadwalSeniController.jadwalSeni', async (ctx) => {
-  const tournamentId = activeTournamentIdInteger(ctx)
-  if (tournamentId === null) return ctx.redirect('/tournament')
-  const locals = buildJadwalSeniLocals(tournamentId, ctx.get('kategori'))
-  return ctx.render('jadwal.seni', locals as unknown as Record<string, unknown>)
 })
 
 registerHandler('JadwalSeniController.updatePool', async (ctx) => {
@@ -129,15 +116,6 @@ registerHandler('JadwalSeniController.cetakJadwal', async (ctx) => {
   })
 })
 
-registerHandler('JadwalSeniController.lihatJadwal', async (ctx) => {
-  const tournamentId = activeTournamentIdInteger(ctx)
-  if (tournamentId === null) return ctx.redirect('/tournament')
-
-  const nomorPool = ctx.params.nomor_pool ?? ''
-  const pertandinganList = buildSeniPrintList(tournamentId, { nomorPool })
-  return ctx.render('seni.jadwal', { nomor_pool: nomorPool, pertandinganList })
-})
-
 registerHandler('JadwalSeniController.cetakSemuaJadwal', async (ctx) => {
   const tournamentId = activeTournamentIdInteger(ctx)
   if (tournamentId === null) return ctx.redirect('/tournament')
@@ -157,43 +135,6 @@ registerHandler('JadwalSeniController.cetakSemuaJadwal', async (ctx) => {
 /* ------------------------------------------------------------------------- */
 /* SeniController                                                             */
 /* ------------------------------------------------------------------------- */
-
-registerHandler('SeniController.pool', async (ctx) => {
-  const tournamentId = activeTournamentIdInteger(ctx)
-  if (tournamentId === null) return ctx.redirect('/tournament')
-
-  const nomorPool = ctx.params.nomor_pool ?? ''
-  const { pertandinganList, pertandinganAktif } = getSeniPoolData(nomorPool, tournamentId)
-  return ctx.render('seni.admin', {
-    nomor_pool: nomorPool,
-    halaman: SENI_HALAMAN_LIST,
-    pertandinganList,
-    pertandinganAktif,
-  })
-})
-
-registerHandler('SeniController.halaman', async (ctx) => {
-  const tournamentId = activeTournamentIdInteger(ctx)
-  if (tournamentId === null) return ctx.redirect('/tournament')
-
-  const halaman = (ctx.params.halaman ?? '').toLowerCase()
-  if (!SENI_HALAMAN_NAMES.has(halaman)) return ctx.notFound()
-
-  const nomorPool = ctx.params.nomor_pool ?? ''
-  const page = getSeniPageData(nomorPool, tournamentId)
-  if (!page) return ctx.notFound()
-
-  return ctx.render(`seni.${page.tipe}.${halaman}`, {
-    nomor_pool: nomorPool,
-    pertandingan: page.pertandingan,
-    tournament: ctx.activeTournament,
-    request_params: ctx.query,
-    // Legacy omitted `current_url`, which left the dewan pages' `printed_url`
-    // hidden field empty and broke their PDF export (audit 01 §14.8). The value
-    // is additive: no frozen template reads it except the hidden input.
-    current_url: ctx.url,
-  })
-})
 
 registerHandler('SeniController.mulaiPertandingan', async (ctx) => {
   const tournamentId = activeTournamentIdInteger(ctx)

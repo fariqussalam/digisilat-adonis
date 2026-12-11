@@ -22,15 +22,19 @@ export interface CsrfBootstrap {
   token: string
   /** `Cookie` header value carrying the signed `csrf-secret` cookie. */
   cookie: string
-  html: string
   response: Response
 }
 
-/** GET `/` and extract the server-rendered token + signed cookie. */
+/**
+ * Ask the SPA CSRF bootstrap (`GET /api/v2/csrf`) for the token + signed cookie.
+ *
+ * Pages are React now, so there is no server-rendered `data-csrf` markup to
+ * scrape; this is the same cookie/token pair the SPA uses for form POSTs.
+ */
 export async function bootstrapCsrf(baseUrl: string): Promise<CsrfBootstrap> {
-  const response = await fetch(`${baseUrl}/`)
-  const html = await response.text()
-  const token = /data-csrf="([^"]+)"/.exec(html)?.[1] ?? ''
+  const response = await fetch(`${baseUrl}/api/v2/csrf`)
+  const body = (await response.json()) as { data: { token: string } }
+  const token = body.data.token
 
   const setCookies =
     typeof response.headers.getSetCookie === 'function'
@@ -41,7 +45,7 @@ export async function bootstrapCsrf(baseUrl: string): Promise<CsrfBootstrap> {
     .map((value) => value.split(';')[0])
     .join('; ')
 
-  return { token, cookie, html, response }
+  return { token, cookie, response }
 }
 
 /** POST an urlencoded form (the shape all legacy forms/jQuery calls use). */

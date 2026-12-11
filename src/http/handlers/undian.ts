@@ -14,28 +14,11 @@ import {
   downloadBasename,
   drawUndian,
   exportUndianXlsx,
-  getUndianSeniPage,
-  getUndianTandingPage,
   lockUndian,
   resolveDownloadTarget,
   UndianError,
 } from '../../domain/undian'
-import { getSetting } from '../../db/repos'
 import { BracketExportError } from '../../exports/xlsx'
-
-registerHandler('UndianController.tanding', async (ctx) => {
-  const activeId = activeTournamentId(ctx)
-  if (activeId === null) return ctx.redirect('/tournament')
-  const locals = getUndianTandingPage(activeId, scalar(ctx.query.kelas))
-  return ctx.render('undian.tanding', locals as unknown as Record<string, unknown>)
-})
-
-registerHandler('UndianController.seni', async (ctx) => {
-  const activeId = activeTournamentId(ctx)
-  if (activeId === null) return ctx.redirect('/tournament')
-  const locals = getUndianSeniPage(activeId, scalar(ctx.query.kategori))
-  return ctx.render('undian.seni', locals as unknown as Record<string, unknown>)
-})
 
 registerHandler('UndianController.undi', async (ctx) => {
   const activeId = activeTournamentId(ctx)
@@ -61,12 +44,6 @@ registerHandler('UndianController.undi', async (ctx) => {
   // Legacy always redirects to the tanding page, even for `type=seni`
   // (`UndianController.js:139`); the client reloads in place so it is invisible.
   return ctx.route('UndianController.tanding')
-})
-
-registerHandler('UndianController.bagan', async (ctx) => {
-  if (!ctx.activeTournament) return ctx.redirect('/tournament')
-  const templateBagan = getSetting('TEMPLATE_BAGAN')
-  return ctx.render('undian.bagan', { templateBagan })
 })
 
 registerHandler('UndianController.exportExcel', async (ctx) => {
