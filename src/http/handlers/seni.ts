@@ -33,6 +33,7 @@ import {
   updatePool,
 } from '../../domain/jadwal-seni'
 import { registerSeniRealtime } from '../../domain/seni-live'
+import { broadcastMatchState } from '../../realtime/v2/broadcast'
 import { renderDocx } from '../../exports/docx'
 import { jadwalSeniAllPoolFilename, jadwalSeniPoolFilename } from '../../exports/filenames'
 
@@ -142,7 +143,7 @@ registerHandler('SeniController.mulaiPertandingan', async (ctx) => {
 
   const id = Number(onlyValue(ctx, 'id'))
   if (Number.isInteger(id)) {
-    mulaiPertandinganSeni(
+    const applied = mulaiPertandinganSeni(
       {
         id,
         nomor_pool: onlyValue(ctx, 'nomor_pool'),
@@ -150,6 +151,10 @@ registerHandler('SeniController.mulaiPertandingan', async (ctx) => {
       },
       tournamentId,
     )
+    // Best-effort: seni start/stop are legacy HTTP POSTs, so `/live` screens
+    // only learn about the new status through this broadcast (never fails the
+    // request; no-op when the realtime engine is not mounted).
+    if (applied) broadcastMatchState(id, 'seni')
   }
   return backToJadwalSeni(ctx)
 })

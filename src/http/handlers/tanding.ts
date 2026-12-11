@@ -42,6 +42,7 @@ import {
   pengumumanPemenangBaru as pengumumanPemenangBaruDomain,
   registerTandingRealtime,
 } from '../../domain/tanding-live'
+import { broadcastMatchState } from '../../realtime/v2/broadcast'
 import { renderPdf } from '../../exports/pdf'
 
 // P4 realtime wiring: attach getTandingMatchData/inputSkor/hapusSkor/kontrolRonde.
@@ -115,11 +116,15 @@ export function resolvePrintedUrl(raw: FormValue | undefined, requestOrigin: str
  */
 registerHandler('TandingController.mulaiPertandingan', async (ctx) => {
   const fields = ctx.only(['id', 'nomor_gelanggang', 'status'])
-  mulaiPertandinganDomain(
-    Number(scalar(fields.id)),
+  const id = Number(scalar(fields.id))
+  const applied = mulaiPertandinganDomain(
+    id,
     scalar(fields.nomor_gelanggang),
     scalar(fields.status),
   )
+  // Best-effort: the v2 screens must repaint after the legacy HTTP start/stop
+  // (never fails the request; no-op when the realtime engine is not mounted).
+  if (applied !== null) broadcastMatchState(id, 'tanding')
   return ctx.route('JadwalTandingController.jadwalTanding')
 })
 
@@ -157,6 +162,10 @@ registerHandler('TandingController.pengumumanPemenangBaru', async (ctx) => {
     values,
   })
   if (!result.ok) return ctx.json({ success: false, error: result.error }, result.status)
+  // Best-effort: announcement stays a legacy HTTP POST and keeps the match
+  // BERJALAN (deviation V4), so open display/dewan/admin screens are repainted
+  // through the v2 broadcast instead of a reload. Never fails the request.
+  broadcastMatchState(result.pertandingan.id, 'tanding')
   return ctx.redirect(result.redirect)
 })
 

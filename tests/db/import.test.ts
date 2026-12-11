@@ -117,7 +117,8 @@ describe('db:import — integrity', () => {
         "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%STRICT%' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle%'",
       )
       .all()
-    expect(strict.length).toBe(19)
+    // 19 legacy tables + `match_timer` (realtime v2, STRICT).
+    expect(strict.length).toBe(20)
 
     expect(() =>
       imported.handle.client.exec("INSERT INTO pertandingan (tournament_id, kelas_id, ronde, jenis) VALUES (5, 3, 1, 'NOPE')"),
