@@ -45,6 +45,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="wrapper">
+      <link rel="stylesheet" href="/css/app.css" precedence="admin-app" />
+      <link rel="stylesheet" href="/css/digisilat-admin.css" precedence="admin-extra" />
       <nav id="sidebar" className={sidebarCollapsed ? 'sidebar collapsed' : 'sidebar'}>
         <div className="sidebar-content js-simplebar">
           <a className="sidebar-brand" href="/tournament">

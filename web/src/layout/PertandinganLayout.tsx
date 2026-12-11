@@ -13,11 +13,12 @@ import type { ReactNode } from 'react'
 export function PertandinganLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <link rel="stylesheet" href="/pertandingan/lib/bootstrap.min.css" />
-      <link rel="stylesheet" href="/pertandingan/assets/css/application.css" />
-      <link rel="stylesheet" href="/pertandingan/assets/css/helper.css" />
-      <link rel="stylesheet" href="/pertandingan/sticky-footer-navbar.css" />
-      <link rel="stylesheet" href="/pertandingan/dist/css/custom.css" />
+      <link rel="stylesheet" href="/pertandingan/lib/bootstrap.min.css" precedence="arena-1" />
+      <link rel="stylesheet" href="/pertandingan/assets/css/application.css" precedence="arena-2" />
+      <link rel="stylesheet" href="/pertandingan/assets/css/helper.css" precedence="arena-3" />
+      <link rel="stylesheet" href="/pertandingan/sticky-footer-navbar.css" precedence="arena-4" />
+      <link rel="stylesheet" href="/pertandingan/dist/css/custom.css" precedence="arena-5" />
+      <link rel="stylesheet" href="/css/digisilat-admin.css" precedence="arena-6" />
       {children}
     </>
   )

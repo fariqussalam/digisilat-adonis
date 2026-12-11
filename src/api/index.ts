@@ -27,6 +27,8 @@ import { CSRF_PATH } from './csrf'
 import { ApiError, apiErrorFromUnknown, toApiErrorBody } from './errors'
 import { ROUTES } from './routes/index'
 
+export { ROUTES }
+
 export { CSRF_PATH } from './csrf'
 
 /** Methods the seam can route. Anything else on a known path is a 405. */
@@ -38,6 +40,8 @@ export interface ApiDeps {
   readonly database?: Db
   /** The request being handled (available to handlers that need headers/cookies). */
   readonly request?: Request
+  /** Decoded `:param` segments from a parameterised route (e.g. `$nomor`). */
+  readonly params?: Readonly<Record<string, string>>
 }
 
 export type ApiHandler = (deps: ApiDeps) => unknown | Promise<unknown>
@@ -70,8 +74,57 @@ function normalizePath(pathname: string): string {
   return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
 }
 
-function findRoute(pathname: string): ApiRoute | undefined {
-  return ROUTES.find((route) => route.path === pathname)
+export interface ApiRouteMatch {
+  readonly route: ApiRoute
+  readonly params: Readonly<Record<string, string>>
+}
+
+/**
+ * Match one pathname against a route table.
+ *
+ * Static segments match literally; `:name` captures one segment (decoded);
+ * a trailing `*` would match the rest but is not used today. The first match in
+ * table order wins, so route modules must list static paths before dynamic
+ * ones (the per-area tables already do).
+ */
+export function matchApiPath(
+  pathname: string,
+  table: readonly ApiRoute[] = ROUTES,
+): ApiRouteMatch | null {
+  const have = pathname.split('/').filter(Boolean)
+
+  for (const route of table) {
+    const want = route.path.split('/').filter(Boolean)
+    if (want.length !== have.length) continue
+
+    const params: Record<string, string> = {}
+    let matched = true
+    for (let i = 0; i < want.length; i += 1) {
+      const segment = want[i]!
+      const value = have[i]!
+      if (segment.startsWith(':')) {
+        try {
+          params[segment.slice(1)] = decodeURIComponent(value)
+        } catch {
+          matched = false
+          break
+        }
+        continue
+      }
+      if (segment !== value) {
+        matched = false
+        break
+      }
+    }
+
+    if (matched) return { route, params }
+  }
+
+  return null
+}
+
+function findRoute(pathname: string): ApiRouteMatch | null {
+  return matchApiPath(pathname)
 }
 
 function allowedMethods(route: ApiRoute): ApiMethod[] {
@@ -90,10 +143,11 @@ export async function handleApi(request: Request, deps: ApiDeps = {}): Promise<R
 
   const routePath = normalizePath(pathname)
   try {
-    const route = findRoute(routePath)
-    if (!route) {
+    const match = findRoute(routePath)
+    if (!match) {
       throw new ApiError('NOT_FOUND', `API route not found: ${routePath}`)
     }
+    const route = match.route
 
     const method = request.method.toUpperCase() as ApiMethod
     const handler = route.methods[method]
@@ -107,7 +161,7 @@ export async function handleApi(request: Request, deps: ApiDeps = {}): Promise<R
       })
     }
 
-    const result = await handler({ ...deps, request })
+    const result = await handler({ ...deps, request, params: match.params })
     // A handler that writes its own headers (e.g. `set-cookie` for the CSRF
     // bootstrap) returns the final Response; everything else is a data payload
     // and gets the standard `{ data }` envelope.
