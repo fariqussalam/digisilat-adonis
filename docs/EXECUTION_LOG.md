@@ -211,3 +211,37 @@ default; nothing changes unless `REACT_PAGES=tournament` is set.
 - Deferred in this page: DataTables search/sort/paging, `vex` confirmation
   styling (native `confirm`), create/edit pages (still legacy full-page
   navigation), sidebar "Buat Jadwal" CTAs.
+
+## 2026-12-11 — Full React cutover, legacy renderer deleted, v1.0.0
+
+The per-area `REACT_PAGES` cutover was completed early and the legacy frontend was
+removed instead of retained. Details and deviations:
+`docs/REACT_FULL_MIGRATION.md`.
+
+- **Pages:** 34/34 (23 admin + 11 live) are React screens at the legacy URLs.
+  Read API `/api/v2/screens/*` with dynamic `:param` matching; writes keep the
+  legacy POST routes + CSRF (`web/src/lib/mutations.ts`).
+- **Removed:** `edge.js`, 46 `.edge` templates, `src/views/`, page GET handlers,
+  `view:*` dispatch, and 110 client files (5.15 MB) — `public/` now has **zero**
+  `.js` files. CSS/fonts/images and `templates/` kept.
+- **Client:** React 19 + Vite 7 SPA, TanStack Router/Query,
+  `react-data-table-component` replacing DataTables, bundled `socket.io-client`
+  4.8.4 replacing the frozen 4.1.2 bundle, React bracket instead of
+  `jquery.bracket`, React timers instead of `easytimer`.
+- **Server surface:** 73 manifest routes stay in `src/routes/manifest.ts`; 46 are
+  still mounted (29 POST + 17 server-only GETs: downloads, prints, PDF,
+  bracket-info, lock/generate/reset, announcements). React-owned GETs serve the
+  SPA shell.
+- **Deliberate gaps:** `/pertandingan/rekap-medali-seni` stays the documented
+  501 (the legacy view never existed); prints/PDF stay server-rendered; the 9
+  state-changing GETs remain GET links (draw lock is still `<a href>`).
+- **Verification:** `bun test` **511 pass / 0 fail** (41 files, 5 188 assertions),
+  `bun run typecheck` clean, `bun run web:build` green (~1 MB JS),
+  `docker build` + boot + route/API/static smoke green; headless-Chrome
+  screenshots of admin and live screens show the legacy UI preserved.
+- **Release:** branch `rewrite` pushed (`origin/rewrite`), tag **`v1.0.0`**.
+  Docs synced: this log, `EVOLUTION_PLAN.md` status, `DEVIATIONS.md`
+  (post-React contract), `SECURITY.md` (Basic Auth status).
+
+Still open after this cutover: auth, H1–H5 hardening, CI/lint, realtime v2,
+draw engine v2, query layer v2, retiring `legacy/`.

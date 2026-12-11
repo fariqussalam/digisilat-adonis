@@ -1,13 +1,15 @@
 # Deviation register — Bun rewrite vs legacy AdonisJS app
 
 Every intentional difference between the rewrite and the frozen legacy behaviour,
-with rationale, observable impact and the verification that pins it. The rule
-throughout: **happy-path rendered bytes and wire payloads are unchanged**; the
-entries below are either security fixes, documented legacy bug fixes, or
-error-state improvements. `scripts/verify.sh` is the arbiter — it compares every
-page/route/payload against the captures from the live legacy app
-(`legacy/fixtures/`), and accepted deviations are explicitly masked and labelled
-in the sweep report.
+with rationale, observable impact and the verification that pins it. This register
+was written while the legacy UI was still rendered by Edge; after the 2026-12-11
+React cutover (`docs/REACT_FULL_MIGRATION.md`) **rendered DOM is no longer
+byte-identical** and the HTTP-HTML/screenshot parity suites are retired. The
+behavioural contract below — URLs, form field names, redirects, JSON/socket
+payloads, export filenames — is still frozen and is what
+`scripts/verify.sh` (service/socket/DB parity) plus `bun test` pin today.
+Entries are either security fixes, documented legacy bug fixes, or error-state
+improvements.
 
 Legend: **[S]** security · **[D]** data integrity · **[B]** legacy bug fix ·
 **[E]** error-state · **[V]** visible behaviour change · **[O]** operational.
@@ -21,8 +23,8 @@ Legend: **[S]** security · **[D]** data integrity · **[B]** legacy bug fix ·
 | S1 | `GET /file/download?filename=…` streamed **any file on disk** (`.env`, the SQLite DB, absolute paths). | Only basenames inside `exported/` and `public/uploads/` are served; traversal/absolute/`.`-segments → 404. Same URL, same query parameter, same download flow. | [S] |
 | S2 | PDF export loaded a **client-supplied absolute URL** into Chromium (SSRF, metadata IPs, `file:`, `javascript:`). | `printed_url` must be a same-origin path or the app's own origin; anything else → 400. The scoring screens' own URLs still work. | [S] |
 | S3 | Winner announcement redirected to the client-supplied `url` form field (open redirect). | Same-origin relative paths only; otherwise `/`. | [S] |
-| S4 | GET is unprotected by CSRF while 9 GET routes mutate state (links in the UI). | The same 9 routes still work from plain `<a href>` (frozen markup), but a same-origin guard (`Sec-Fetch-Site` / `Origin` / `Referer`) rejects cross-site requests with 403. | [S] |
-| S5 | No authentication anywhere. | Unchanged by default (adding login pages would change the UI). An optional `APP_BASIC_AUTH=user:pass` gate is enforced when set (401 + `WWW-Authenticate`, constant-time compare, no markup change). Backlog in `docs/SECURITY.md`. | [V] off |
+| S4 | GET is unprotected by CSRF while 9 GET routes mutate state (links in the UI). | The same 9 routes still work from plain `<a href>` (the React draw screens still link to `/undian/lock`), but a same-origin guard (`Sec-Fetch-Site` / `Origin` / `Referer`) rejects cross-site requests with 403. Converting them to POST+CSRF is tracked as remaining work. | [S] |
+| S5 | No authentication anywhere. | Unchanged by default (the product has no login). An optional `APP_BASIC_AUTH=user:pass` gate is enforced when set (401 + `WWW-Authenticate`, constant-time compare, no markup change); it covers pages, static files and `/api/v2`, but **not** `/socket.io/*` (H3). Backlog in `docs/SECURITY.md`. | [V] off |
 
 ## 2. Data integrity
 
@@ -68,7 +70,7 @@ Legend: **[S]** security · **[D]** data integrity · **[B]** legacy bug fix ·
 | V3 | Seni pages never passed `current_url`, so `printed_url` was empty and **Export to PDF was broken**. | `current_url` is passed (full path+query), so seni PDF export works. | Hidden-input value change only; the sweep masks and labels it `accepted-deviation: seni-current-url`. |
 | V4 | Tanding winner announcement did **not** set `SELESAI`. | Deliberately preserved (no change). | The gelanggang/dewan screen resolves only `BERJALAN` matches; setting `SELESAI` would 404 the page right after submitting the announcement. |
 | V5 | `Content-Disposition` was unquoted and malformed for filenames containing spaces. | Quoted filename + RFC 5987 `filename*`; the visible filename is the same. | Correctness; no consumer depended on the broken header. |
-| V6 | The `url` view global was path-only (query string excluded) — confirmed against the oracle. | Unchanged; the rewrite passes the pathname only and exposes the full path+query separately as `current_url`. | Regression test `tests/views/url-global.test.ts` pins both. |
+| V6 | The `url` view global was path-only (query string excluded) — confirmed against the oracle. | The Edge `url` global no longer exists; the rewrite passes the printed page's full path+query as `current_url` (needed by PDF export) and the SPA builds its own same-origin URLs. The old `tests/views/url-global.test.ts` was retired with the renderer. |
 
 ## 6. Operational deviations
 
@@ -76,17 +78,22 @@ Legend: **[S]** security · **[D]** data integrity · **[B]** legacy bug fix ·
 |---|---|---|
 | O1 | Node 14 / AdonisJS 4.1 (EOL), `npm install` builds native `sqlite3`, downloads Chromium for puppeteer, and depends on the typosquat `pupeteer@0.0.1`. | Bun 1.4 + `bun:sqlite` (no native build), `puppeteer-core` against a Chromium supplied by the image/env; the typosquat dependency is gone. |
 | O2 | Assets served by Adonis static middleware with `mime@1.4.1`. | Same URLs, same content types (`text/javascript` for `.js` as legacy emitted `application/javascript`), ETag/304, `Cache-Control: max-age=0`; dotfiles and traversal are refused. |
-| O3 | `public/` 16.3 MiB of prebuilt, source-less bundles (`app.js`, `datatables.js`, `app.css`) served verbatim. | Unchanged — byte-identical, never rebuilt. |
+| O3 | `public/` 16.3 MiB of prebuilt, source-less bundles (`app.js`, `datatables.js`, `app.css`) served verbatim. | The CSS/font/image trees are still served verbatim from `public/`; the jQuery/DataTables/select2/live-screen **JavaScript** (110 files, 5.15 MB) was deleted at the React cutover and `web/dist` is built by Vite (`bun run web:build`). |
 | O4 | Migrations via `node ace migration:run` against a committed DB that was one migration behind. | Drizzle migrations + an importer that always produces the current schema; the committed legacy DB and the golden migrated seed both import identically. |
 
 ---
 
 ## Not deviations (verified identical)
 
-* All 46 Edge templates, every form field, URL, route name, redirect target
-  (302, never 303), JSON response shape, socket event name/payload/room, export
-  filename, and the entire `public/` tree.
+* Every URL, route name, redirect target (302, never 303), form field name, JSON
+  response shape, socket event name/payload/room, export filename, and the CSS /
+  font / image bytes under `public/`.
 * Timestamps are written/rendered as `YYYY-MM-DD HH:mm:ss` in Asia/Jakarta.
 * The dead `flash` UI stays dead; no new alerts appear.
-* The legacy `Turnamen : undefined` badge quirk (no active tournament) is
-  preserved and pinned by `tests/views/index-parity.test.ts`.
+* The legacy "no active tournament" state is preserved as a client-side notice
+  (the Edge `Turnamen : undefined` badge quirk was retired with the renderer).
+
+After the React cutover the following legacy expectations no longer apply and
+are **not** deviations to chase: byte-identical HTML, the 46 Edge templates,
+the prebuilt `app.js`/`datatables.js` bundles, and the `tests/views/*` parity
+suite (all removed in `docs/REACT_FULL_MIGRATION.md`).

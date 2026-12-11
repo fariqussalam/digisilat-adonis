@@ -103,24 +103,29 @@ Bun ↔ filesystem; Bun ↔ Chromium (for PDF).
 10. **Container hardening** — non-root `bun` user (UID 1000), production
     dependency install from the committed lockfile, only `data/`, `exported/`,
     `public/uploads/` writable: `Dockerfile`.
+11. **Optional Basic Auth gate** — `APP_BASIC_AUTH=user:pass` enables a
+    constant-time `401 + WWW-Authenticate` gate before static files, `/api/v2`
+    and the route table: `src/http/basic-auth.ts`, `src/app.ts`. It is off by
+    default and does not cover Socket.IO (H3).
 
 ---
 
 ## 5. Deliberately unchanged (accepted legacy behaviour)
 
 - **No authentication / authorisation / audit trail.** Legacy's `users` table is
-  empty and its auth middleware was commented out. Adding login/RBAC requires new
-  pages, which would change the frozen UI — explicitly out of scope. Use a
-  network ACL or an authenticating reverse proxy.
+  empty and its auth middleware was commented out. Adding login/RBAC is a
+  product change (React would make it possible, but it is not scheduled) —
+  explicitly out of scope. Use a network ACL or an authenticating reverse proxy.
 - **State-changing GET routes remain GET.** 9 routes from the legacy UI
   (`undian/lock`, resets, generate-jadwal*, category delete, tournament seed,
-  delete-data) are kept because they are plain `<a href>` links in the frozen
-  templates. They get no CSRF token; the same-origin guard is the only protection.
+  delete-data) are kept because the React draw screens still render them as
+  plain `<a href>` links. They get no CSRF token; the same-origin guard is the
+  only protection. Converting the UI to POST+CSRF is tracked as remaining work.
 - **CSRF is double-submit, not server-side sessions.** The legacy session was
   never written; the cookie is a signed CSRF secret, readable by JS because the
-  frozen UI embeds the token in markup anyway.
-- **No CSP.** Legacy shield shipped empty CSP directives; adding a policy would
-  require auditing the 1.6 MB source-less `app.js` and inline scripts.
+  SPA fetches the token from `GET /api/v2/csrf` and must send it back.
+- **No CSP.** Legacy shield shipped empty CSP directives; a policy would still
+  need an audit of the SPA bundle, the kept legacy CSS and the print pages.
 - **No `Secure`/`HttpOnly` CSRF cookie, no HSTS.** LAN deployment is HTTP; set
   these at the reverse proxy once TLS exists.
 - **No CORS headers.** Legacy had `origin:false`; keeping it avoids exposing the
@@ -137,10 +142,13 @@ Bun ↔ filesystem; Bun ↔ Chromium (for PDF).
 1. **Authentication + RBAC** using the existing `users` table (login, session,
    role separation: admin vs juri/dewan). This is a UI/product change; scope it
    separately from parity work.
-2. **Enforce `APP_BASIC_AUTH`** (or remove the config knob): add a middleware that
-   checks `Authorization: Basic …` with a constant-time compare and answers
-   `401 + WWW-Authenticate`, before static/route handling. Until then the env var
-   does nothing (the README/SECURITY docs say so).
+2. **`APP_BASIC_AUTH` coverage** — the gate is implemented
+   (`src/http/basic-auth.ts`, applied in `src/app.ts` before static, `/api/v2`
+   and the route table), but it does **not** cover `/socket.io/*`
+   (`src/server.ts` hands those requests to the engine first — H3), and the
+   Docker `HEALTHCHECK` still calls `/` and treats the resulting 401 as
+   unhealthy (H4). Fix both before relying on the gate for an exposed
+   deployment.
 3. **Rate limiting / abuse control** per IP and per CSRF cookie on POST,
    `/file/download`, export endpoints and Socket.IO events (`input-skor`,
    timer commands). Consider an allowlist of scoring-device IPs for socket auth.
