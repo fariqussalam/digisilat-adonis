@@ -312,7 +312,7 @@ export function deleteJabatan(id: number, database: Db = appDb()): boolean {
 
 /**
  * `KategoriService.getKategoriList` — the aggregated shape the legacy
- * `KategoriController.index` rendered (`fixtures/legacy/services/kategori-list.json`).
+ * `KategoriController.index` rendered (`legacy/fixtures/services/kategori-list.json`).
  * Only KONTINGEN + KELAS are included (seni is listed separately by the view).
  */
 export interface KategoriGroup<T> {
@@ -1482,7 +1482,7 @@ export interface RekapJuaraBatch {
  * (`TandingGraph`, ~9 statements) and then reproduces the legacy algorithm
  * purely in memory. The per-class result is byte-identical — verified by
  * `tests/domain/schedule/rekap.test.ts` against
- * `fixtures/legacy/services/rekap-juara-kelas-3.json` and the HTML gate.
+ * `legacy/fixtures/services/rekap-juara-kelas-3.json` and the HTML gate.
  */
 export function getRekapJuaraBatch(
   kelasIds: readonly number[],

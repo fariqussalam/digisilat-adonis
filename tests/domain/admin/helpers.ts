@@ -19,9 +19,9 @@ import { importDatabase, type ImportResult } from '../../../src/db/import'
 import { openDatabase, type DatabaseHandle } from '../../../src/db/client'
 
 export const REPO_ROOT = join(import.meta.dir, '..', '..', '..')
-export const FIXTURES_ROOT = join(REPO_ROOT, 'fixtures', 'legacy')
+export const FIXTURES_ROOT = join(REPO_ROOT, 'legacy', 'fixtures')
 export const HTTP_FIXTURES = join(FIXTURES_ROOT, 'http')
-export const SEED_DB = join(FIXTURES_ROOT, 'db', 'digisilat.seed.sqlite')
+export const SEED_DB = join(REPO_ROOT, 'seed', 'digisilat.seed.sqlite')
 
 export interface TempApp {
   dir: string

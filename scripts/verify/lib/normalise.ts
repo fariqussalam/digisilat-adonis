@@ -1,7 +1,7 @@
 /**
  * Response normalisation for HTTP parity.
  *
- * The golden fixtures were produced by scripts/legacy-harness/capture-routes.js,
+ * The golden fixtures were produced by legacy/harness/capture-routes.js,
  * which masks the only genuinely per-request bytes of a legacy page: the Shield
  * CSRF token (four markup forms).  The same four substitutions are applied to
  * the live response before diffing, nothing else.

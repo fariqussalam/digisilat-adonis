@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import { importDatabase } from '../../src/db/import'
 
 const repoRoot = join(import.meta.dir, '..', '..')
-const seedDb = join(repoRoot, 'fixtures', 'legacy', 'db', 'digisilat.seed.sqlite')
+const seedDb = join(repoRoot, 'seed', 'digisilat.seed.sqlite')
 
 interface ServerProcess {
   baseUrl: string

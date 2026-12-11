@@ -48,7 +48,7 @@ Options:
   --db <path>           SQLite DB to compare (default $DB_PATH)
   --only <a,b,c>        Only these suites: http,service,socket,db,screenshots
   --self-test           Force http/socket onto LEGACY_URL (oracle self-test);
-                        defaults DB to fixtures/legacy/db/digisilat.seed.sqlite
+                        defaults DB to seed/digisilat.seed.sqlite
   --sweep               Also run the P6 full GET sweep (http-parity --all); needs
                         BASE_URL + LEGACY_URL. Also selectable with --only sweep.
   --screenshots         Force single-side screenshot capture even without both URLs
@@ -199,7 +199,7 @@ if [ -n "$DB_PATH" ]; then
   EFFECTIVE_DB="$DB_PATH"
   DB_LABEL="$DB_PATH"
 elif [ "$SELF_TEST" = "1" ]; then
-  EFFECTIVE_DB="fixtures/legacy/db/digisilat.seed.sqlite"
+  EFFECTIVE_DB="seed/digisilat.seed.sqlite"
   DB_LABEL="$EFFECTIVE_DB"
 elif [ -f "$ROOT/data/digisilat.sqlite" ]; then
   EFFECTIVE_DB="data/digisilat.sqlite"

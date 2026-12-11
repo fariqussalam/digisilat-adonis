@@ -688,5 +688,5 @@ Edge 1.1.4 quirks that a naive replacement (Handlebars/Nunjucks/EJS/JSX) will ge
 2. Keep the 46 templates as-is; only change `{{ }}`-producing helpers (`route`, `style`, `script`, `csrfToken/csrfField`, `url`, `range`, `lowerCase`) to Bun-native implementations with identical output.
 3. Keep `public/js/digisilat-admin.js` and all `public/pertandingan/assets/js/modul/*.js` byte-identical; if rewritten, re-implement §3.8 selector/data contract exactly, including the no-op selectors.
 4. Serve all assets at their current URLs, in the current `<script>` order, without fingerprints.
-5. Golden-HTML tests: render each of the 46 views with fixture data (see `fixtures/legacy/**`) and diff against the Adonis output; normalize only the tolerances in §6.2.
+5. Golden-HTML tests: render each of the 46 views with fixture data (see `legacy/fixtures/**`) and diff against the Adonis output; normalize only the tolerances in §6.2.
 6. Keep the broken bits in §7 verbatim (they are “visible behavior”): dead flash partial, unguarded `undefined` chains, duplicate ids, stray tags, 404 asset refs, dead `js-` selectors.

@@ -30,24 +30,24 @@ Node on the host is **irrelevant** (Node 26 will not run this app — see below)
 
 ```bash
 # build image if needed + start a fresh container (host port 13333 -> 3333)
-scripts/legacy-harness/run.sh
+legacy/harness/run.sh
 
 # start without rebuilding the image
-scripts/legacy-harness/run.sh --no-build
+legacy/harness/run.sh --no-build
 
 # stop / inspect
-scripts/legacy-harness/stop.sh          # or: run.sh --stop
-scripts/legacy-harness/run.sh --status
-scripts/legacy-harness/run.sh --logs
+legacy/harness/stop.sh          # or: run.sh --stop
+legacy/harness/run.sh --status
+legacy/harness/run.sh --logs
 
 # rebuild the image from scratch (no cache)
-scripts/legacy-harness/run.sh --rebuild
+legacy/harness/run.sh --rebuild
 
 # regenerate EVERY golden fixture (fresh container + fresh throwaway DB)
-scripts/legacy-harness/capture.sh
+legacy/harness/capture.sh
 
-# only regenerate the seed DB fixture (fixtures/legacy/db/)
-scripts/legacy-harness/seed-db.sh
+# only regenerate the seed DB fixture (legacy/fixtures/db/)
+legacy/harness/seed-db.sh
 ```
 
 Useful overrides:
@@ -69,8 +69,8 @@ Then, e.g. `curl -sS http://127.0.0.1:13333/tournament`.
 2. `docker build` using `Dockerfile`: `node:14-buster`, `npm ci --production`
    with `PUPPETEER_SKIP_DOWNLOAD=1`, plus `socket.io-client@4.1.3` in
    `/opt/harness-deps` (kept out of the app's dependency tree).
-3. Starts the container with `scripts/legacy-harness/` mounted read-only at
-   `/harness` and `fixtures/legacy/` mounted at `/out`.
+3. Starts the container with `legacy/harness/` mounted read-only at
+   `/harness` and `legacy/fixtures/` mounted at `/out`.
 4. Waits for `GET /` to return 200 (fails with logs on timeout).
 
 Inside the container, `entrypoint.sh` copies the baked app to `/work`, runs
@@ -79,10 +79,10 @@ The committed DB at `/app/database/digisilat.sqlite` is never written to.
 
 ## What capture.sh produces
 
-All output is under `fixtures/legacy/` (committed to git):
+All output is under `legacy/fixtures/` (committed to git):
 
 ```text
-fixtures/legacy/
+legacy/fixtures/
 ├── meta.json                    provenance: git sha, node, dependency versions, DB hashes
 ├── .capture.json                capture timestamp (gitignored; the only volatile file)
 ├── http/<slug>/
@@ -99,7 +99,7 @@ fixtures/legacy/
     └── meta.json                    hashes, row counts, migration list
 ```
 
-Route list lives in `scripts/legacy-harness/routes.txt` (19 routes recorded:
+Route list lives in `legacy/harness/routes.txt` (19 routes recorded:
 16 rendered HTML pages, 1 non-HTML export recorded status-only, and 2 known-500
 status records).
 
@@ -111,9 +111,9 @@ bytes for every file except `.capture.json` (timestamp, gitignored). Verified
 with:
 
 ```bash
-find fixtures/legacy -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/a
-scripts/legacy-harness/capture.sh --no-build
-find fixtures/legacy -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/b
+find legacy/fixtures -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/a
+legacy/harness/capture.sh --no-build
+find legacy/fixtures -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/b
 diff /tmp/a /tmp/b        # no output
 ```
 
@@ -185,7 +185,7 @@ copies the DB to `/work/database/digisilat-services.sqlite`, selects it with
 ## Files
 
 ```text
-scripts/legacy-harness/
+legacy/harness/
 ├── Dockerfile            node:14-buster, prod deps, socket.io-client for the harness
 ├── run.sh                stage + build + start + health check (--rebuild/--stop/--logs/--status/--build-only)
 ├── stop.sh               alias for run.sh --stop
@@ -202,5 +202,5 @@ scripts/legacy-harness/
 └── README.md             this file
 ```
 
-`fixtures/legacy/.capture.json` and `.legacy-harness/` are gitignored; the rest
-of `fixtures/legacy/` is intended to be committed.
+`legacy/fixtures/.capture.json` and `.legacy-harness/` are gitignored; the rest
+of `legacy/fixtures/` is intended to be committed.

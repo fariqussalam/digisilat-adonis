@@ -2,17 +2,17 @@
 #
 # capture.sh - regenerate ALL golden fixtures from the legacy app.
 #
-#   scripts/legacy-harness/capture.sh              # build if needed, fresh container, capture
-#   scripts/legacy-harness/capture.sh --rebuild    # force docker build --no-cache
+#   legacy/harness/capture.sh              # build if needed, fresh container, capture
+#   legacy/harness/capture.sh --rebuild    # force docker build --no-cache
 #
 # What it does (idempotent; every run starts from a pristine image + DB):
 #   1. run.sh stages a clean repo copy, builds the Node 14 image and starts a
 #      container whose SQLite DB is a throwaway copy of database/digisilat.sqlite
-#   2. capture-routes.js  -> fixtures/legacy/http/<slug>/{body.html,meta.json}
-#   3. capture-sockets.js -> fixtures/legacy/socket/<scenario>.json
-#   4. capture-services.js-> fixtures/legacy/services/<name>.json
-#   5. seed-db.sh         -> fixtures/legacy/db/ (seed DB copy + schema + rows)
-#   6. capture-meta.js    -> fixtures/legacy/meta.json
+#   2. capture-routes.js  -> legacy/fixtures/http/<slug>/{body.html,meta.json}
+#   3. capture-sockets.js -> legacy/fixtures/socket/<scenario>.json
+#   4. capture-services.js-> legacy/fixtures/services/<name>.json
+#   5. seed-db.sh         -> seed/ + legacy/fixtures/db/ (DB, schema, rows, meta)
+#   6. capture-meta.js    -> legacy/fixtures/meta.json
 #
 # NOTE: capture-sockets mutates the throwaway DB (kontrol-ronde/input-skor).
 # Routes and services are captured against the pristine seed; sockets run last
@@ -21,7 +21,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-FIXTURES="$REPO_ROOT/fixtures/legacy"
+FIXTURES="$REPO_ROOT/legacy/fixtures"
 CONTAINER="${LEGACY_CONTAINER:-digisilat-legacy-harness}"
 IMAGE="${LEGACY_IMAGE:-digisilat-legacy:node14}"
 

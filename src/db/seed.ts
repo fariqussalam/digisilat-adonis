@@ -1,7 +1,7 @@
 /**
  * `bun run db:seed [--force]` — reset the runtime DB from the golden seed.
  *
- * The golden seed is `fixtures/legacy/db/digisilat.seed.sqlite` (26 migrations
+ * The golden seed is `seed/digisilat.seed.sqlite` (26 migrations
  * applied, deterministic). Seeding is just the importer with the documented
  * default source/target, so tests, the oracle and a fresh checkout always get
  * exactly the same cleaned DB (row ids included).
@@ -24,7 +24,7 @@ interface SeedOptions {
 export function parseSeedArgs(argv: string[]): SeedOptions {
   const options: SeedOptions = {
     force: false,
-    from: resolve(config.paths.fixtures, 'db', 'digisilat.seed.sqlite'),
+    from: config.paths.seed,
     out: config.paths.dbFile,
     report: resolve(config.paths.data, 'migration_report.json'),
   }

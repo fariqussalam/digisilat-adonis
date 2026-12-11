@@ -50,7 +50,7 @@ function deepEqual(actual: unknown, expected: unknown): void {
   deepStrictEqual(actual, expected)
 }
 
-describe('tanding payload — fixtures/legacy/services/tanding-pertandingan-data-13.json', () => {
+describe('tanding payload — legacy/fixtures/services/tanding-pertandingan-data-13.json', () => {
   it('matches the pristine socket capture before the replay mutations', () => {
     const payload = tandingPayload(13, handle.db)
     const fixture = (socketFixture('tanding-get-data') as { receive: { payload: unknown } }).receive.payload
@@ -99,7 +99,7 @@ describe('tanding payload — fixtures/legacy/services/tanding-pertandingan-data
   })
 })
 
-describe('seni payload — fixtures/legacy/services/seni-pertandingan-data-5.json', () => {
+describe('seni payload — legacy/fixtures/services/seni-pertandingan-data-5.json', () => {
   it('reproduces the known-broken uninitialised match exactly', () => {
     const payload = seniPayload(5, handle.db)
     deepEqual(payload, serviceFixture('seni-pertandingan-data-5'))

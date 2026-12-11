@@ -13,11 +13,11 @@
  * `input-skor` then observes ronde=2 with an extra penilaian entry. Replaying
  * `input-skor` before `kontrol-ronde` (e.g. in alphabetical order) can never
  * match. The order below is the capture order from
- * scripts/legacy-harness/capture-sockets.js.
+ * legacy/harness/capture-sockets.js.
  *
  * STATE: run this suite against a FRESH app/DB. Mutating scenarios are not
  * idempotent; a second run against the same instance will differ. Restart the
- * oracle (`scripts/legacy-harness/run.sh`) or reseed the new app
+ * oracle (`legacy/harness/run.sh`) or reseed the new app
  * (`bun run db:seed`) before this suite. `--skip-mutating` runs read-only
  * scenarios only.
  *
@@ -60,7 +60,7 @@ function usage(): string {
 
 Options:
   --base-url <url>       Target app (also BASE_URL env)
-  --fixtures-dir <dir>   Socket fixtures (default fixtures/legacy/socket)
+  --fixtures-dir <dir>   Socket fixtures (default legacy/fixtures/socket)
   --scenarios <a,b,c>    Only these scenario names
   --concurrency <n>      Lost-update test: n parallel input-skor emits (off by default)
   --concurrency-only     Skip the recorded scenarios, run only --concurrency

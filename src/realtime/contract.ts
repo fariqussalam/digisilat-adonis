@@ -71,7 +71,7 @@ export type Ronde = 1 | 2 | 3
  * The production client always sends `indikator` and `nilaiString`
  * (`nilaiString` is a number for plain points and a string such as `"1+3"` for
  * combos). Both are optional here because the transport never validates them and
- * the legacy parity fixture (`fixtures/legacy/socket/tanding-input-skor.json`)
+ * the legacy parity fixture (`legacy/fixtures/socket/tanding-input-skor.json`)
  * omits them.
  */
 export interface Nilai {

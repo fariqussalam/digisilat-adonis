@@ -24,7 +24,7 @@
  * unknown route, unreachable target).
  *
  * Normalisation: the four Shield CSRF token markup forms are masked exactly as
- * `scripts/legacy-harness/capture-routes.js` did.  Additional masks are only
+ * `legacy/harness/capture-routes.js` did.  Additional masks are only
  * allowed through `--normalisations <file>` (documented in lib/normalise.ts).
  */
 
@@ -79,7 +79,7 @@ function usage(): string {
 
 Options:
   --base-url <url>        Target app (also BASE_URL env)
-  --fixtures-dir <dir>    HTTP fixtures (default fixtures/legacy/http)
+  --fixtures-dir <dir>    HTTP fixtures (default legacy/fixtures/http)
   --routes <a,b,c>        Fixture mode: fixture slugs or exact paths
                           --all mode: manifest path filters (exact or trailing *)
   --all                   Sweep every read-only GET route from src/routes/manifest.ts
@@ -416,7 +416,7 @@ async function runSweep(options: {
     }
   }
   notes.push(
-    `sweep ids derived from fixtures/legacy/db/seed.json + LEGACY_CLEANUP (${cleanupSource}): ` +
+    `sweep ids derived from legacy/fixtures/db/seed.json + LEGACY_CLEANUP (${cleanupSource}): ` +
       `tournament=${ids.tournamentId} kelas=${ids.kelasId} kategori_seni=${ids.kategoriSeniId} ` +
       `pesilat=${ids.pesilatId} pesilat_seni=${ids.pesilatSeniId} officials=${ids.officialsId} ` +
       `pertandingan=${ids.pertandinganId} undian=${ids.undianId} ` +

@@ -56,7 +56,7 @@ function usage(): string {
 Options:
   --base-url <url>        App under test (also BASE_URL env)
   --legacy-url <url>      Reference server to compare with (also LEGACY_URL env)
-  --fixtures-dir <dir>    HTTP fixtures (default fixtures/legacy/http)
+  --fixtures-dir <dir>    HTTP fixtures (default legacy/fixtures/http)
   --routes <a,b,c>        Only these fixture slugs
   --out <dir>             Artefact dir (default scripts/verify/.artifacts/screenshots)
   --chromium <path>       Chromium executable (also CHROMIUM_PATH)

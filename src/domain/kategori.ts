@@ -6,7 +6,7 @@
  * The index page is driven by `KategoriService.getKategoriList`, which — unlike
  * `TournamentService.getKategoriTypes` — lists **only** KONTINGEN and KELAS
  * (`kategoriSeniList` is rendered from a separate query). The JSON shape is
- * pinned by `fixtures/legacy/services/kategori-list.json`.
+ * pinned by `legacy/fixtures/services/kategori-list.json`.
  *
  * `save`/`update`/`delete` pick the table from the posted `type`
  * (`KONTINGEN|KELAS|SENI|JABATAN`); an unknown type crashes in legacy
@@ -56,7 +56,7 @@ export interface KategoriTypeGroup {
 
 /**
  * `KategoriService.getKategoriList(tournament_id)` — the page's `typeList`
- * local, byte-compatible with `fixtures/legacy/services/kategori-list.json`.
+ * local, byte-compatible with `legacy/fixtures/services/kategori-list.json`.
  */
 export function getKategoriList(
   tournamentId: number,

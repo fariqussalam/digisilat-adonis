@@ -20,8 +20,8 @@
  *   - `alasan_kemenangan` is the raw label legacy stored (`"Menang Teknk"`),
  *     while the DB also keeps a canonical enum column.
  *
- * Captured reference: `fixtures/legacy/services/tanding-pertandingan-data-13.json`
- * (and `fixtures/legacy/socket/tanding-get-data.json` for the pre-mutation
+ * Captured reference: `legacy/fixtures/services/tanding-pertandingan-data-13.json`
+ * (and `legacy/fixtures/socket/tanding-get-data.json` for the pre-mutation
  * state). See `tests/db/payloads.test.ts` for the parity assertion.
  */
 import type { Db } from '../../db/client'

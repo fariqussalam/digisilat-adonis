@@ -9,12 +9,12 @@
 # container against a throwaway copy of the SQLite database.
 #
 # Usage:
-#   scripts/legacy-harness/run.sh                 # build if needed + start
-#   scripts/legacy-harness/run.sh --build-only    # stage + build image only
-#   scripts/legacy-harness/run.sh --rebuild       # docker build --no-cache
-#   scripts/legacy-harness/run.sh --stop          # stop and remove container
-#   scripts/legacy-harness/run.sh --logs          # tail container logs
-#   scripts/legacy-harness/run.sh --status        # print status
+#   legacy/harness/run.sh                 # build if needed + start
+#   legacy/harness/run.sh --build-only    # stage + build image only
+#   legacy/harness/run.sh --rebuild       # docker build --no-cache
+#   legacy/harness/run.sh --stop          # stop and remove container
+#   legacy/harness/run.sh --logs          # tail container logs
+#   legacy/harness/run.sh --status        # print status
 #
 # Environment overrides:
 #   LEGACY_PORT       host port published for the app      (default 13333)
@@ -78,7 +78,8 @@ stage_buildroot() {
     --exclude='node_modules' \
     --exclude='.legacy-harness' \
     --exclude='.idea' \
-    --exclude='fixtures' \
+    --exclude='legacy/fixtures' \
+    --exclude='legacy/samples' \
     --exclude='docs' \
     "$REPO_ROOT"/ "$BUILDROOT"/
   # Never ship a node_modules that may have leaked into the working tree.
@@ -128,7 +129,7 @@ if [ "$DO_START" = 0 ]; then
   exit 0
 fi
 
-mkdir -p "$REPO_ROOT/fixtures/legacy"
+mkdir -p "$REPO_ROOT/legacy/fixtures"
 
 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 
@@ -140,7 +141,7 @@ docker run -d \
   -e NODE_ENV=development \
   -e CACHE_VIEWS=false \
   -v "$SCRIPT_DIR:/harness:ro" \
-  -v "$REPO_ROOT/fixtures/legacy:/out" \
+  -v "$REPO_ROOT/legacy/fixtures:/out" \
   "$IMAGE" >/dev/null
 
 if ! wait_for_app; then

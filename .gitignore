@@ -105,7 +105,7 @@ dist
 .idea/
 # Legacy DigiSilat oracle harness (throwaway build/install artifacts, never committed)
 .legacy-harness/
-fixtures/legacy/.capture.json
+legacy/fixtures/.capture.json
 
 # --- Bun rewrite (root app) ---
 node_modules/
@@ -123,3 +123,7 @@ scripts/verify/.artifacts/
 
 # React SPA build output (web/)
 web/dist/
+
+# Python bytecode (harness helpers)
+__pycache__/
+*.pyc

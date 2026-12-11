@@ -27,10 +27,10 @@ Current parity gate (oracle = the untouched legacy app):
 | Socket parity (6 recorded scenarios) | **6/6** |
 | DB parity (imported DB vs golden seed) | **82/82** (+11 expected-cleanup skips) |
 | Screenshots (18 routes × 2 viewports, 0 differing pixels) | **18/18** |
-| `bun test` | **478 pass / 0 fail** |
+| `bun test` | **567 pass / 0 fail** |
 
 The legacy AdonisJS app lives under `legacy/` as the **oracle/reference only**;
-its captured golden fixtures are under `fixtures/legacy/`. Nothing at the repo
+its captured golden fixtures are under `legacy/fixtures/`. Nothing at the repo
 root imports from either.
 
 ---
@@ -64,7 +64,7 @@ Key components:
 | `src/views/` | thin adapter over `edge.js@1.1.4` + legacy helpers (`route`, `style`, `script`, `csrfField`, …) |
 | `src/http/` | context, cookies, CSRF, body parsing, guards, response/error pages, uploads |
 | `src/static/` | `public/` + `public/uploads` serving with legacy content types, ETag/304, traversal/dotfile guards |
-| `src/domain/` | tournament, kategori, peserta, official, undian, bracket, jadwal-tanding, jadwal-seni, tanding-live, seni-live, rekap, uploads |
+| `src/domain/` | tournament, kategori, peserta, undian, bracket, jadwal-tanding, jadwal-seni, tanding-live, seni-live, rekap, uploads |
 | `src/domain/payloads/` | rebuilds the exact legacy `data-pertandingan` JSON from normalised rows (never from the stale blob) |
 | `src/realtime/` | Socket.IO server, 16 client→server event handlers, rooms `${type}-${pertandinganId}` |
 | `src/api/` | additive `/api/v2` JSON seam (Phase 1); legacy routes untouched |
@@ -76,7 +76,10 @@ Key components:
 | `public/` | **frozen**: prebuilt assets (no source) served at their legacy URLs |
 | `templates/` | **frozen**: XLSX/DOCX print templates |
 | `drizzle/` | generated SQL migrations |
-| `fixtures/legacy/` | captured golden fixtures used by the parity suite |
+| `seed/` | committed migrated seed DB (Docker first boot + test suite) |
+| `legacy/fixtures/` | captured golden fixtures used by the parity suite |
+| `legacy/harness/` | Docker oracle harness used to capture/regenerate fixtures |
+| `legacy/samples/` | historic bracket exports, kept as reference output |
 | `legacy/` | the legacy AdonisJS 4.1 app (oracle/reference only) |
 
 Design decisions and accepted deviations are documented in
@@ -210,14 +213,14 @@ Drizzle schema, preserving every surviving row id, timestamps and the two
 bun run db:import --from legacy/database/digisilat.sqlite
 
 # or from the golden seed used by the test suite
-bun run db:import --from fixtures/legacy/db/digisilat.seed.sqlite
+bun run db:import --from seed/digisilat.seed.sqlite
 
 # explicit target + report
 bun run db:import --from legacy/database/digisilat.sqlite \
   --out data/digisilat.sqlite --report data/migration_report.json
 ```
 
-Defaults: `--from fixtures/legacy/db/digisilat.seed.sqlite`,
+Defaults: `--from seed/digisilat.seed.sqlite`,
 `--out data/digisilat.sqlite`, `--report data/migration_report.json`.
 The target is **recreated from scratch**; never point it at a live database.
 Exit code is non-zero if `PRAGMA foreign_key_check` or `integrity_check` fails.
@@ -248,14 +251,14 @@ resets an existing DB (`db:seed --force`).
 |---|---|---|
 | `bun run dev` | `bun --watch src/server.ts` | Development server with reload. |
 | `bun run start` | `bun src/server.ts` | Production start path. |
-| `bun run test` | `bun test` | Unit/integration suite (478 tests: views, HTTP, realtime, DB, scoring, exports). |
+| `bun run test` | `bun test` | Unit/integration suite (567 tests: views, HTTP, realtime, DB, scoring, exports). |
 | `bun run typecheck` | `tsc --noEmit` | Strict TypeScript check (app + verify scripts + tests). |
 | `bun run db:migrate` | `bun src/db/migrate.ts` | Apply Drizzle migrations to `DB_PATH`. |
 | `bun run db:import` | `bun src/db/import.ts` | Import a legacy SQLite DB (see §3). |
 | `bun run db:seed` | `bun src/db/seed.ts` | Create/reset `data/digisilat.sqlite` from the golden seed. |
 | `bun run verify` | `bash scripts/verify.sh` | Parity gate (HTTP/service/socket/DB/visual). |
-| `bun run legacy:run` | `bash scripts/legacy-harness/run.sh` | Boot the legacy oracle in Docker on `:13333`. |
-| `bun run legacy:capture` | `bash scripts/legacy-harness/capture.sh` | Re-capture the golden fixtures from the oracle. |
+| `bun run legacy:run` | `bash legacy/harness/run.sh` | Boot the legacy oracle in Docker on `:13333`. |
+| `bun run legacy:capture` | `bash legacy/harness/capture.sh` | Re-capture the golden fixtures from the oracle. |
 
 Also available: `db:generate` (drizzle-kit), `db:reset`, `test:watch`.
 
@@ -272,7 +275,7 @@ harness before the new app is judged.
 bun run db:seed --force
 
 # 1. legacy oracle on 127.0.0.1:13333 (Docker, node:14; uses a throwaway DB)
-scripts/legacy-harness/run.sh --no-build
+legacy/harness/run.sh --no-build
 
 # 2. the new app on :3000 (separate terminal)
 PORT=3000 bun run start
@@ -284,7 +287,7 @@ DB_PATH=data/digisilat.sqlite \
 scripts/verify.sh --sweep
 
 # 4. stop the oracle
-scripts/legacy-harness/run.sh --stop
+legacy/harness/run.sh --stop
 ```
 
 The harness self-test (oracle vs itself) must be 100% green:
@@ -332,6 +335,9 @@ Behaviour:
 - **Bun base image**: `oven/bun:1.4.5`; production dependencies installed with
   `bun install --frozen-lockfile --production` (the committed `bun.lock` is the
   only dependency source).
+- **React SPA**: a separate build stage installs `web/bun.lock`, runs the Vite
+  build and copies `web/dist` to `/app/web/dist`; set `REACT_PAGES=tournament`
+  (or another area) to serve cut-over URLs from React.
 - **Non-root**: runs as the image's `bun` user (UID/GID 1000). `data/`,
   `exported/` and `public/uploads/` are writable; everything else is read-only.
 - **First boot**: if `$DB_PATH` is missing/empty, the entrypoint runs
@@ -349,8 +355,7 @@ Behaviour:
 - **Healthcheck**: `GET /` via Bun every 30 s (start period 30 s, 3 retries).
 - **Environment**: `HOST=0.0.0.0`, `PORT=3333`, `DB_PATH=/app/data/digisilat.sqlite`,
   `TZ=Asia/Jakarta`, `NODE_ENV=production`, a development `APP_KEY` default that
-  **must be overridden**. The image does **not** ship `legacy/`, `fixtures/`
-  (except the seed), `tests/`, `scripts/`, `docs/`, `.git` or `node_modules`.
+  **must be overridden**. The image does **not** ship `legacy/`, `tests/`, `scripts/`, `docs/`, `.git` or `node_modules`.
 - **PDF export**: the lean image has no browser. Build
   `docker build --build-arg INSTALL_CHROMIUM=true -t digisilat-bun:pdf .` to add
   Debian `chromium`; `src/exports/pdf.ts` resolves it on `PATH` (or set
@@ -382,16 +387,19 @@ Security model and hardening backlog: [`docs/SECURITY.md`](docs/SECURITY.md).
 ├── drizzle/             Drizzle migrations
 ├── data/                runtime SQLite DB + migration report (gitignored)
 ├── exported/            runtime export output (gitignored content)
+├── seed/                committed migrated seed DB (Docker first boot + tests)
 ├── legacy/              legacy AdonisJS 4.1 app — ORACLE/REFERENCE ONLY
-├── fixtures/legacy/     committed golden fixtures (HTTP/service/socket/DB)
+│   ├── fixtures/        committed golden fixtures (HTTP/service/socket/DB)
+│   ├── harness/         Docker oracle harness (capture / verify)
+│   ├── samples/         historic bracket exports (reference output)
+│   └── public|resources|templates|exported  -> symlinks to the root trees
 ├── scripts/verify/      parity suites (HTTP/service/socket/DB/screenshots)
-├── scripts/legacy-harness/  boots the legacy oracle in Docker
 ├── scripts/verify.sh    parity gate entry point
 ├── docs/                rewrite plan, execution log, audits, ops/security docs
 └── tests/               bun test suites
 ```
 
-Frozen trees (`resources/views/`, `public/`, `templates/`, `fixtures/`,
+Frozen trees (`resources/views/`, `public/`, `templates/`, `legacy/fixtures/`,
 `legacy/`) must never be edited by application work; `git status --porcelain`
 on them must stay empty.
 

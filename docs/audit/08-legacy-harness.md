@@ -2,7 +2,7 @@
 
 Repo: `/home/agent/digisilat-adonis` (branch `rewrite`, HEAD `5ab40492d5ef7c9551fb181b688b2f6f6cd3187e`).
 Scope: determine whether the legacy AdonisJS 4.1 app can be booted in this environment, set up a reproducible oracle harness, capture golden fixtures, and assess non-HTTP oracle options for the Bun + SQLite rewrite.
-Rule followed: **no application source was modified.** All install/build artifacts live in `.legacy-harness/` (gitignored) or inside Docker; the repo root has no `node_modules`. The only writes are `scripts/legacy-harness/`, `fixtures/legacy/`, this file, and two `.gitignore` lines.
+Rule followed: **no application source was modified.** All install/build artifacts live in `.legacy-harness/` (gitignored) or inside Docker; the repo root has no `node_modules`. The only writes are `legacy/harness/`, `legacy/fixtures/`, this file, and two `.gitignore` lines.
 
 ---
 
@@ -26,7 +26,7 @@ GET /pertandingan/jadwal/tanding  200  25,882 B
 - Two consecutive `capture.sh` runs produce identical hashes for every fixture except the gitignored `.capture.json` timestamp.
 - Direct service-layer calls without HTTP also work (`ignitor.fire()`), so the DB+services can be used as a second oracle (§11).
 
-Everything needed to reproduce is in `scripts/legacy-harness/` (README included).
+Everything needed to reproduce is in `legacy/harness/` (README included).
 
 ---
 
@@ -43,7 +43,7 @@ Everything needed to reproduce is in `scripts/legacy-harness/` (README included)
 
 Oracle runtime (inside image): `node v14.21.3`, `npm 6.14.18`, Debian 10 (glibc 2.28), Python 3.7.3 (used only by `seed-db.py`).
 
-Resolved app dependency versions (also in `fixtures/legacy/meta.json`):
+Resolved app dependency versions (also in `legacy/fixtures/meta.json`):
 
 ```text
 @adonisjs/framework 5.0.13   @adonisjs/lucid 6.2.1    @adonisjs/ignitor 2.0.8
@@ -126,15 +126,15 @@ This revealed a real repo issue: **the committed DB has 25 of 26 migrations appl
 ### 4.3 The harness commands
 
 ```bash
-scripts/legacy-harness/run.sh                 # build if needed + start (port 13333)
-scripts/legacy-harness/run.sh --no-build      # start prebuilt image
-scripts/legacy-harness/run.sh --rebuild       # docker build --no-cache
-scripts/legacy-harness/run.sh --status|--logs|--stop
-scripts/legacy-harness/capture.sh             # regenerate ALL fixtures
-scripts/legacy-harness/seed-db.sh             # regenerate only fixtures/legacy/db/
+legacy/harness/run.sh                 # build if needed + start (port 13333)
+legacy/harness/run.sh --no-build      # start prebuilt image
+legacy/harness/run.sh --rebuild       # docker build --no-cache
+legacy/harness/run.sh --status|--logs|--stop
+legacy/harness/capture.sh             # regenerate ALL fixtures
+legacy/harness/seed-db.sh             # regenerate only legacy/fixtures/db/
 ```
 
-Under the hood `run.sh` stages `.legacy-harness/buildroot`, builds `scripts/legacy-harness/Dockerfile` (`node:14-buster` + `npm ci --production` + harness-only `socket.io-client` in `/opt/harness-deps`), then runs a container with `scripts/legacy-harness/` mounted at `/harness:ro` and `fixtures/legacy/` at `/out`. `entrypoint.sh` materialises `/work` from the image, runs `node ace migration:run`, and execs `node server.js`.
+Under the hood `run.sh` stages `.legacy-harness/buildroot`, builds `legacy/harness/Dockerfile` (`node:14-buster` + `npm ci --production` + harness-only `socket.io-client` in `/opt/harness-deps`), then runs a container with `legacy/harness/` mounted at `/harness:ro` and `legacy/fixtures/` at `/out`. `entrypoint.sh` materialises `/work` from the image, runs `node ace migration:run`, and execs `node server.js`.
 
 ---
 
@@ -156,7 +156,7 @@ Under the hood `run.sh` stages `.legacy-harness/buildroot`, builds `scripts/lega
 ## 6. Harness design
 
 ```text
-scripts/legacy-harness/
+legacy/harness/
 ├── Dockerfile            node:14-buster; prod deps; harness socket.io-client in /opt/harness-deps
 ├── run.sh                stage + build + start + health check; --rebuild/--no-build/--build-only/--stop/--logs/--status
 ├── stop.sh               alias for run.sh --stop
@@ -187,9 +187,9 @@ Design guarantees:
 Verified by capturing twice and diffing hashes of all files except `.capture.json`:
 
 ```bash
-find fixtures/legacy -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/a
-scripts/legacy-harness/capture.sh --no-build
-find fixtures/legacy -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/b
+find legacy/fixtures -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/a
+legacy/harness/capture.sh --no-build
+find legacy/fixtures -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/b
 diff /tmp/a /tmp/b   # empty -> 60 files identical
 ```
 
@@ -202,13 +202,13 @@ Normalisations:
 | timestamps created during socket/service capture (2025+) | masked to `__CAPTURE_TIME__`; 2021 seed timestamps preserved |
 | 5xx Adonis debug pages (stack traces, absolute paths, large) | status/headers recorded, body intentionally not captured |
 | DOCX/zip export bytes (embedded creation timestamps) | status/headers recorded, body intentionally not captured |
-| capture wall-clock time | only in gitignored `fixtures/legacy/.capture.json` |
+| capture wall-clock time | only in gitignored `legacy/fixtures/.capture.json` |
 
 ---
 
 ## 8. Fixture inventory
 
-### 8.1 HTTP — `fixtures/legacy/http/<slug>/`
+### 8.1 HTTP — `legacy/fixtures/http/<slug>/`
 
 16 pages captured with real HTML; 1 non-HTML export and 2 known-500 routes are
 recorded status/headers only.
@@ -242,7 +242,7 @@ Each page directory has `body.html` + `meta.json` (status, `kind`
 `easy-template-x` (zip creation timestamps make the bytes unstable, so the body
 is not committed).
 
-### 8.2 Socket — `fixtures/legacy/socket/`
+### 8.2 Socket — `legacy/fixtures/socket/`
 
 Captured with `socket.io-client@4.1.3` against `socket.io@4.1.2`; the room name is `${query.type}-${query.pertandinganId}`.
 
@@ -255,14 +255,14 @@ Captured with `socket.io-client@4.1.3` against `socket.io@4.1.2`; the room name 
 | `seni-get-data` | `get-data-pertandingan-seni {pertandinganId:5}` → `data-pertandingan-seni` | seed seni row has `data_pertandingan={}`, so payload is the uninitialised shape |
 | `tanding-refresh-pertandingan` | client B `refresh-pertandingan 13` → client A `refresh` | no payload; requires a second client to observe |
 
-### 8.3 Service layer — `fixtures/legacy/services/`
+### 8.3 Service layer — `legacy/fixtures/services/`
 
 `tournament-list`, `kategori-list`, `kelas-list`, `kontingen-list`,
 `kategori-seni-list`, `pertandingan-list`, `tanding-pertandingan-data-13`,
 `seni-pertandingan-data-5`, `rekap-juara-kelas-3` (+ `_index.json`,
 `_errors.json`). `rekap-medali` is recorded as a *known error* (same 500 root cause).
 
-### 8.4 DB — `fixtures/legacy/db/`
+### 8.4 DB — `legacy/fixtures/db/`
 
 | file | content |
 |---|---|
@@ -280,17 +280,17 @@ Table counts: `kelas=31, kontingen=41, pesilat=14, pesilat_seni=6, pertandingan=
 
 ```bash
 # full regeneration (build if needed, fresh container, fresh DB)
-scripts/legacy-harness/capture.sh
+legacy/harness/capture.sh
 
 # verify the committed fixtures still match the legacy app
-find fixtures/legacy -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/before
-scripts/legacy-harness/capture.sh --no-build
-find fixtures/legacy -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/after
+find legacy/fixtures -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/before
+legacy/harness/capture.sh --no-build
+find legacy/fixtures -type f ! -name '.capture.json' | sort | xargs sha256sum > /tmp/after
 diff /tmp/before /tmp/after
 ```
 
 Because capture writes into the working tree, CI should either run it and
-`git diff --exit-code fixtures/legacy`, or copy `fixtures/legacy` to a temp
+`git diff --exit-code legacy/fixtures`, or copy `legacy/fixtures` to a temp
 location first. Regeneration is cheap (§10), so it can run on every relevant
 change.
 
@@ -354,13 +354,13 @@ Notes/caveats:
 
 Recommended oracle stack for the rewrite:
 
-1. **Seed DB fixture** (`fixtures/legacy/db/digisilat.seed.sqlite`) — copy per
+1. **Seed DB fixture** (`seed/digisilat.seed.sqlite`, captured from `legacy/fixtures/db/`) — copy per
    test; guarantees identical input data. Highest value, cheapest.
-2. **Service fixtures** (`fixtures/legacy/services/*.json`) — assert business
+2. **Service fixtures** (`legacy/fixtures/services/*.json`) — assert business
    logic (lists, match payloads, rekap) directly, no HTTP.
-3. **HTTP HTML fixtures** (`fixtures/legacy/http/**`) — assert server-rendered
+3. **HTTP HTML fixtures** (`legacy/fixtures/http/**`) — assert server-rendered
    UI parity after normalising CSRF tokens.
-4. **Socket fixtures** (`fixtures/legacy/socket/**`) — assert realtime payload
+4. **Socket fixtures** (`legacy/fixtures/socket/**`) — assert realtime payload
    shapes/emits for the live-scoring clients.
 
 The DB itself can additionally be diffed directly: `seed.json`/`schema.sql` make
@@ -416,7 +416,7 @@ If Docker or npm had been unavailable, the order of preference would have been:
    pulls N-API prebuilds, so no compiler is required. Then run the same
    `run.sh` flow without Docker (`npm ci --production` in a copy, `node
    server.js`). Untested here only because Docker worked.
-2. **Static + DB oracle** — `fixtures/legacy/db/` already gives the committed
+2. **Static + DB oracle** — `legacy/fixtures/db/` already gives the committed
    data and schema; a test bench can call the legacy JS services with a minimal
    `use()` resolver shim (they are plain classes, but they depend on Lucid, so
    this degrades to option 4).
@@ -439,12 +439,12 @@ contingency only.
 
 ## 14. Git hygiene / artifacts
 
-- Modified: `.gitignore` (adds `.legacy-harness/`, `fixtures/legacy/.capture.json`).
-- Added: `scripts/legacy-harness/**`, `fixtures/legacy/**`, `docs/audit/08-legacy-harness.md`.
+- Modified: `.gitignore` (adds `.legacy-harness/`, `legacy/fixtures/.capture.json`).
+- Added: `legacy/harness/**`, `legacy/fixtures/**`, `docs/audit/08-legacy-harness.md`.
 - **No application source changed.** `git status` shows only those paths.
 - No `node_modules` at repo root; all dependency installs are inside the Docker
   image and `.legacy-harness/buildroot` (gitignored).
-- `fixtures/legacy/db/*.sqlite` are binary but small (147 KB each), which is
+- `legacy/fixtures/db/*.sqlite` are binary but small (147 KB each), which is
   acceptable for a golden oracle; remove them from git and regenerate if size
   becomes an issue.
 
@@ -470,7 +470,7 @@ node ace migration:run       # on the /work copy
 # migrate: 1624810777842_kunci_undian_schema.js
 # Database migrated successfully in 96 ms
 
-scripts/legacy-harness/capture.sh --rebuild
+legacy/harness/capture.sh --rebuild
 # [capture-routes] captured 19 routes -> /out/http
 # [capture-sockets] captured 6 scenarios -> /out/socket
 # [capture-services] captured 9 fixtures -> /out/services
@@ -479,7 +479,7 @@ scripts/legacy-harness/capture.sh --rebuild
 
 ## Appendix B — fixture hashes (stable snapshot)
 
-`fixtures/legacy/meta.json` records:
+`legacy/fixtures/meta.json` records:
 
 ```json
 {
@@ -493,6 +493,6 @@ scripts/legacy-harness/capture.sh --rebuild
 }
 ```
 
-`fixtures/legacy/db/meta.json` additionally records `integrity_check: "ok"`,
+`legacy/fixtures/db/meta.json` additionally records `integrity_check: "ok"`,
 `migrations_applied: 26`, per-table row counts, and the pinned migration
 timestamps.
