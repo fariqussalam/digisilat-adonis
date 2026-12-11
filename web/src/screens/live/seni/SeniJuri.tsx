@@ -1,6 +1,74 @@
-import { Placeholder } from '../../Placeholder'
+import { useParams } from '@tanstack/react-router'
+import { getJuri, useJuriSlot, useSeniHalamanQuery, useSeniLive } from './hooks'
+import { SeniError, SeniLoading } from './parts'
+import { SeniJuriGanda } from './SeniJuriGanda'
+import { SeniJuriRegu } from './SeniJuriRegu'
+import { SeniJuriTunggal } from './SeniJuriTunggal'
 
-/** Migration stub — replaced by the real screen in its workstream. */
+const JURI_NAME = { tunggal: 'Tunggal Juri', ganda: 'Ganda Juri', regu: 'Regu Juri' } as const
+
+/**
+ * `/seni/pool/:nomor/juri` — one judge pad for tunggal, ganda and regu.
+ *
+ * The legacy templates each loaded a separate module and the server picked the
+ * view from the running match category; here `tipe` comes from the loader and
+ * the matching pad renders. The selected judge number is **per page** and is
+ * persisted in sessionStorage (legacy lost it on refresh, Q11) — the payload
+ * handler still bails until a judge is chosen, exactly like
+ * `dewanJuri[state.nomorJuri]` being `undefined`.
+ */
 export function SeniJuri() {
-  return <Placeholder title="Juri Seni" />
+  const params = useParams({ strict: false }) as { nomor?: string }
+  const nomorPool = params.nomor ?? ''
+  const query = useSeniHalamanQuery(nomorPool, 'juri', false)
+  const page = query.data?.data
+  const pertandinganId = page?.pertandingan.id ?? null
+
+  const { nomorJuri, setNomorJuri } = useJuriSlot(pertandinganId)
+
+  const { payload, emit } = useSeniLive({
+    tipe: page?.tipe ?? 'tunggal',
+    pertandinganId,
+    name: page ? JURI_NAME[page.tipe] : 'Seni Juri',
+    initialPayload: page?.initialPayload,
+    enabled: Boolean(page),
+  })
+
+  if (query.isPending) return <SeniLoading />
+  if (query.isError || !page) {
+    return (
+      <SeniError
+        message={
+          query.error instanceof Error ? query.error.message : 'Data pertandingan tidak ditemukan.'
+        }
+      />
+    )
+  }
+
+  const juri = getJuri(payload, nomorJuri)
+  const onSelectJuri = (value: number) => {
+    setNomorJuri(value)
+    emit('get-data-pertandingan-seni', { pertandinganId: page.pertandingan.id })
+  }
+  const onRequestData = () => {
+    emit('get-data-pertandingan-seni', { pertandinganId: page.pertandingan.id })
+  }
+
+  const sheetProps = {
+    pertandinganId: page.pertandingan.id,
+    nomorJuri,
+    juri,
+    emit,
+    onSelectJuri,
+    onRequestData,
+  }
+
+  switch (page.tipe) {
+    case 'ganda':
+      return <SeniJuriGanda {...sheetProps} />
+    case 'regu':
+      return <SeniJuriRegu {...sheetProps} />
+    default:
+      return <SeniJuriTunggal {...sheetProps} />
+  }
 }
