@@ -2,7 +2,6 @@ import { useParams } from '@tanstack/react-router'
 import type { SeniLivePayload } from '@shared/live-seni'
 import {
   anyDiskualifikasi,
-  applyTimerCommand,
   getJuri,
   isGandaJuri,
   isTunggalReguJuri,
@@ -15,7 +14,7 @@ import {
   useSeniHalamanQuery,
   useSeniLive,
 } from './hooks'
-import { DisplayHeader, SeniError, SeniLoading } from './parts'
+import { DisplayHeader, SeniError, SeniLiveAlert, SeniLoading } from './parts'
 
 const JURI_LIST = [1, 2, 3, 4, 5]
 
@@ -37,16 +36,19 @@ export function SeniDisplay() {
   const nomorPool = params.nomor ?? ''
   const query = useSeniHalamanQuery(nomorPool, 'display', false)
   const page = query.data?.data
-  const clock = useSeniClock()
 
-  const { payload } = useSeniLive({
+  const { payload, timer, error, clearError } = useSeniLive({
     tipe: page?.tipe ?? 'tunggal',
     pertandinganId: page?.pertandingan.id ?? null,
     name: page ? `${cap(page.tipe)} Display` : 'Seni Display',
+    role: 'display',
     initialPayload: page?.initialPayload,
     enabled: Boolean(page),
-    onTimerCommand: (command) => applyTimerCommand(clock, command),
   })
+
+  // Server-authoritative count-up clock: the v2 timer frame re-anchors it every
+  // 100 ms, so a display reload/late join shows the real elapsed time.
+  const clock = useSeniClock(0, timer)
 
   if (query.isPending) return <SeniLoading />
   if (query.isError || !page) {
@@ -80,6 +82,7 @@ export function SeniDisplay() {
 
   return (
     <div className="container" style={{ width: '100%' }}>
+      <SeniLiveAlert error={error} onDismiss={clearError} />
       <DisplayHeader tournament={page.tournament} pertandingan={page.pertandingan} />
       <div className="row">
         <div className="col-sm-12" style={{ marginLeft: '10px' }}>

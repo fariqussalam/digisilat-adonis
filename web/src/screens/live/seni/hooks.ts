@@ -1,25 +1,43 @@
 /**
- * Self-contained live hooks for the seni screens.
+ * Live hooks for the seni screens, now on realtime v2.
  *
- * The shared `web/src/lib/live/**` hooks belong to the tanding workstream, so
- * this module is deliberately standalone: one socket.io-client connection per
- * screen, a payload reducer (`useSeniLive`), a drift-corrected count-up clock
- * (`useClock`) and the screen-loader queries. Wire types come from
- * `@shared/live-seni` (never from the Bun realtime module).
+ * The screens keep the legacy `{ payload, connected, emit }` surface
+ * (`useSeniLive` / `useSeniSocket`); inside, the v2 client
+ * (`web/src/lib/live/v2`) owns the connection:
  *
- * Socket contract preserved exactly:
+ * - `io('/live', { auth: { token } })`, where the token is scoped to
+ *   `(type, matchId, role, judgeNo)`; the juri screens therefore reconnect and
+ *   re-token when the selected judge slot changes and stay offline while no
+ *   slot is chosen (legacy slot-selection UX, no accidental scoring);
+ * - every legacy emit is translated to a v2 mutation and goes through the
+ *   outbox (eventId + ack + retry), never a bare socket emit:
  *
- * - handshake `io({query:{type,name,pertandinganId}})`; the server derives the
- *   room `<type>-<pertandinganId>`;
- * - every screen re-emits `get-data-pertandingan-seni` on `connect` (dewan,
- *   display, juri; the timer only speaks `timer-command`);
- * - the global `refresh` event reloads the page (legacy `globals.js`);
- * - seni timer commands: `start`/`reset` carry no countdown, `stop` carries the
- *   elapsed seconds and `set` carries the target (unlike tanding).
+ *   | legacy emit                  | v2 event(s)                                  |
+ *   |-------------------------------|----------------------------------------------|
+ *   | `get-data-pertandingan-seni`  | `sync`                                       |
+ *   | `input-skor-pengurangan`      | `seni:command` kind `pengurangan`            |
+ *   | `input-skor-kemantapan`       | `seni:command` kind `kemantapan`             |
+ *   | `input-skor-hukuman`          | `seni:command` kind `hukuman`                |
+ *   | `hapus-skor-hukuman`          | `seni:command` kind `remove-hukuman`         |
+ *   | `input-skor-ganda`            | `seni:command` kind `ganda`                  |
+ *   | `input-skor-hukuman-ganda`    | `seni:command` kind `hukuman-ganda` (gap)    |
+ *   | `hapus-skor-hukuman-ganda`    | `seni:command` kind `remove-ganda`           |
+ *   | `set-diskualifikasi`          | `seni:command` kind `disqualify`             |
+ *   | `seni-pengumuman-skor`        | `seni:command` kind `publish`                |
+ *   | `timer-command`               | `timer:set/start/stop/reset`                 |
+ *   | `refresh-pertandingan`        | none (v2 broadcasts state to the room)       |
+ *
+ * The `data` of a `seni:command` keeps the legacy payload shape (the server
+ * reads `nomorJurus`/`nilai`/`kategori`/`kategoriNilai`); the judge number comes
+ * from the signed token, so only `hukuman-ganda` still forwards `kategori` as
+ * the router's `inputSkorHukumanGanda(kategori)` argument.
+ *
+ * The payload the screens render is still the frozen `data-pertandingan-seni`
+ * document (`state.payload`, validated by `seniLivePayloadSchema`); the loader's
+ * `initialPayload` paints the first frame exactly as before.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { io, type Socket } from 'socket.io-client'
 import {
   SENI_HALAMAN_SCREEN_PATH,
   SENI_POOL_SCREEN_PATH,
@@ -36,7 +54,9 @@ import {
   SENI_JADWAL_SCREEN_PATH,
   seniJadwalResponseSchema,
 } from '@shared/jadwal'
+import type { LiveRole } from '@shared/live-v2'
 import { fetchScreen } from '../../../api'
+import { useLiveMatch, type LiveClientError, type LiveTimerView } from '../../../lib/live/v2'
 import { postLegacyJson, submitLegacyForm } from '../../../lib/mutations'
 
 /* ------------------------------------------------------------------------- */
@@ -82,13 +102,20 @@ export interface SeniClientToServerEvents {
   'refresh-pertandingan': (payload: number | string) => void
 }
 
+/**
+ * Legacy server→client names, kept only as documentation: realtime v2 delivers
+ * the same information as `state`/`timer:state` frames (there is no `refresh`).
+ */
 export interface SeniServerToClientEvents {
   'data-pertandingan-seni': (payload: unknown) => void
   'timer-command': (payload: SeniTimerCommand) => void
   refresh: () => void
 }
 
-export type SeniSocket = Socket<SeniServerToClientEvents, SeniClientToServerEvents>
+/** One legacy emit, typed by its original wire payload. */
+export type SeniPayloadOf<E extends keyof SeniClientToServerEvents> = Parameters<
+  SeniClientToServerEvents[E]
+>[0]
 
 export type SeniEmit = <E extends keyof SeniClientToServerEvents>(
   event: E,
@@ -155,122 +182,211 @@ export function useSeniJadwalQuery(nomorPool: string | null) {
 }
 
 /* ------------------------------------------------------------------------- */
-/* Socket                                                                     */
+/* Socket (realtime v2)                                                       */
 /* ------------------------------------------------------------------------- */
 
 /** Handshake room types this workstream opens (`seni` is the admin page room). */
 export type SeniRoomType = SeniTipe | 'seni'
 
+/** Coerce a judge slot into the v2 1..5 range (`undefined` = not chosen yet). */
+function normalizeJudgeNo(value: number | null | undefined): number | undefined {
+  if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
+  return value >= 1 && value <= 5 ? value : undefined
+}
+
 export interface UseSeniSocketOptions {
   tipe: SeniRoomType
   pertandinganId: number | null
   name: string
+  /** v2 capability role bound into the signed token (server-enforced). */
+  role: LiveRole
+  /** Selected judge slot 1..5; required for `role: 'juri'`. */
+  judgeNo?: number | null
   enabled?: boolean
-  /** Emit `get-data-pertandingan-seni` on connect (dewan/display/juri). */
+  /**
+   * Legacy knob (emit `get-data-pertandingan-seni` on connect). v2 always syncs
+   * on every (re)connect, so the flag is accepted for signature parity only.
+   */
   requestData?: boolean
   onPayload?: (payload: SeniLivePayload) => void
-  onTimerCommand?: (payload: SeniTimerCommand) => void
+}
+
+export interface UseSeniSocketResult {
+  emit: SeniEmit
+  connected: boolean
+  /** Server-authoritative timer, re-anchored every 100 ms while running. */
+  timer: LiveTimerView
+  /** Last ack/outbox/token/socket failure, for an inline Bootstrap alert. */
+  error: LiveClientError | null
+  clearError: () => void
 }
 
 /**
- * One socket per screen, opened with the legacy handshake query. The handlers
- * are stored in refs so a re-render never reconnects. `refresh` reloads the
- * page — the legacy global handler did exactly that.
+ * One realtime v2 connection per screen, scoped by the signed `/live` token to
+ * `(type, matchId, role, judgeNo)`.
+ *
+ * A juri pad only connects once a judge slot is selected: the token and the
+ * `score:*`/`seni:command` rights are judge-scoped, so a slot-less pad stays on
+ * the loader payload and drops emits (legacy slot-selection UX). Changing the
+ * slot changes the identity, so `useLiveMatch` tears the socket down, mints a
+ * fresh token and re-syncs.
+ *
+ * The emit surface is still the legacy event names the screens call; every
+ * mutation is translated to a v2 event and queued through the client outbox
+ * (`eventId`, ack timeout, retry, reconnect replay). Ack failures land in
+ * `error` instead of being dropped.
  */
-export function useSeniSocket(options: UseSeniSocketOptions): {
-  emit: SeniEmit
-  connected: boolean
-} {
-  const { tipe, pertandinganId, name, enabled = true, requestData = true } = options
-  const socketRef = useRef<SeniSocket | null>(null)
-  /** Emits issued before the effect created the socket (fast operator clicks). */
-  const pendingRef = useRef<Array<[keyof SeniClientToServerEvents, unknown]>>([])
-  const [connected, setConnected] = useState(false)
+export function useSeniSocket(options: UseSeniSocketOptions): UseSeniSocketResult {
+  const { tipe, pertandinganId, name, role, enabled = true } = options
+  const judgeNo = role === 'juri' ? normalizeJudgeNo(options.judgeNo) : undefined
+  const active = enabled && pertandinganId !== null && (role !== 'juri' || judgeNo !== undefined)
 
+  const live = useLiveMatch<SeniLivePayload>({
+    type: tipe,
+    matchId: pertandinganId,
+    role,
+    ...(judgeNo === undefined ? {} : { judgeNo }),
+    name,
+    enabled: active,
+  })
+
+  // Forward each applied state frame to the owning screen without re-rendering
+  // the socket wiring (the handler lives in a ref).
   const payloadHandler = useRef(options.onPayload)
   payloadHandler.current = options.onPayload
-  const timerHandler = useRef(options.onTimerCommand)
-  timerHandler.current = options.onTimerCommand
-
   useEffect(() => {
-    if (!enabled || pertandinganId === null) return
+    if (live.payload !== null) payloadHandler.current?.(live.payload)
+  }, [live.payload])
 
-    const socket = io({
-      query: {
-        type: tipe,
-        name,
-        pertandinganId: String(pertandinganId),
-      },
-    }) as SeniSocket
-    socketRef.current = socket
-    const queued = pendingRef.current
-    pendingRef.current = []
-    for (const [event, payload] of queued) {
-      ;(socket as unknown as { emit: (name: string, data: unknown) => boolean }).emit(event, payload)
-    }
+  const { actions, sync } = live
 
-    const onConnect = () => {
-      setConnected(true)
-      if (requestData) socket.emit('get-data-pertandingan-seni', { pertandinganId: pertandinganId })
-    }
-    const onDisconnect = () => setConnected(false)
-    const onPayload = (payload: unknown) => {
-      const parsed = seniLivePayloadSchema.safeParse(payload)
-      if (parsed.success) payloadHandler.current?.(parsed.data)
-    }
-    const onTimerCommand = (payload: SeniTimerCommand) => {
-      timerHandler.current?.(payload)
-    }
-    const onRefresh = () => window.location.reload()
+  const emit = useCallback<SeniEmit>(
+    (event, payload) => {
+      // Never emit without an identity: no match, print mode, or (for a juri
+      // pad) no selected judge slot.
+      if (!active) return
+      switch (event) {
+        case 'get-data-pertandingan-seni':
+          // v2 `sync`: the ack carries the full state frame.
+          sync()
+          return
+        case 'seni-pengumuman-skor':
+          void actions.seniCommand({ kind: 'publish' })
+          return
+        case 'input-skor-pengurangan': {
+          const data = payload as SeniPayloadOf<'input-skor-pengurangan'>
+          void actions.seniCommand({ kind: 'pengurangan', data: { ...data } })
+          return
+        }
+        case 'input-skor-kemantapan': {
+          const data = payload as SeniPayloadOf<'input-skor-kemantapan'>
+          void actions.seniCommand({ kind: 'kemantapan', data: { ...data } })
+          return
+        }
+        case 'input-skor-hukuman': {
+          const data = payload as SeniPayloadOf<'input-skor-hukuman'>
+          void actions.seniCommand({ kind: 'hukuman', data: { ...data } })
+          return
+        }
+        case 'hapus-skor-hukuman': {
+          const data = payload as SeniPayloadOf<'hapus-skor-hukuman'>
+          void actions.seniCommand({ kind: 'remove-hukuman', data: { ...data } })
+          return
+        }
+        case 'input-skor-ganda': {
+          // Router needs the exact `nilai` + `kategoriNilai` keys.
+          const data = payload as SeniPayloadOf<'input-skor-ganda'>
+          void actions.seniCommand({ kind: 'ganda', data: { ...data } })
+          return
+        }
+        case 'input-skor-hukuman-ganda': {
+          // Router maps this kind to `inputSkorHukumanGanda(kategori)`; the
+          // judge number comes from the judge-scoped token.
+          const data = payload as SeniPayloadOf<'input-skor-hukuman-ganda'>
+          void actions.seniCommand({ kind: 'hukuman-ganda', data: { kategori: data.kategori } })
+          return
+        }
+        case 'hapus-skor-hukuman-ganda': {
+          const data = payload as SeniPayloadOf<'hapus-skor-hukuman-ganda'>
+          void actions.seniCommand({ kind: 'remove-ganda', data: { ...data } })
+          return
+        }
+        case 'set-diskualifikasi': {
+          const data = payload as SeniPayloadOf<'set-diskualifikasi'>
+          void actions.seniCommand({ kind: 'disqualify', data: { ...data } })
+          return
+        }
+        case 'timer-command': {
+          const command = payload as SeniPayloadOf<'timer-command'>
+          switch (String(command.command)) {
+            case 'start':
+              void actions.timerStart()
+              return
+            case 'stop':
+              // The server freezes `durationSeconds` from its own `startedAt`;
+              // the legacy `countdown` (elapsed) is informational only.
+              void actions.timerStop()
+              return
+            case 'reset':
+              void actions.timerReset()
+              return
+            case 'set': {
+              const raw = Number(command.countdown)
+              const seconds = Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0
+              void actions.timerSet({ seconds })
+              return
+            }
+            default:
+              return
+          }
+        }
+        case 'refresh-pertandingan':
+          // v2 has no client-driven room refresh: every accepted mutation
+          // broadcasts `state` to `v2:match:<id>` already.
+          return
+      }
+    },
+    [active, actions, sync],
+  )
 
-    socket.on('connect', onConnect)
-    socket.on('disconnect', onDisconnect)
-    socket.on('data-pertandingan-seni', onPayload)
-    socket.on('timer-command', onTimerCommand)
-    socket.on('refresh', onRefresh)
+  return {
+    emit,
+    connected: live.connected,
+    timer: live.timer,
+    error: live.error,
+    clearError: live.clearError,
+  }
+}
 
-    return () => {
-      socket.removeAllListeners()
-      socket.disconnect()
-      if (socketRef.current === socket) socketRef.current = null
-      setConnected(false)
-    }
-  }, [tipe, pertandinganId, name, enabled, requestData])
-
-  const emit = useCallback<SeniEmit>((event, payload) => {
-    const socket = socketRef.current
-    if (!socket) {
-      pendingRef.current.push([event, payload])
-      return
-    }
-    // The typed map above mirrors src/realtime/contract.ts; the cast keeps the
-    // generic socket.io `emit` overload happy with the union of payloads.
-    ;(socket as unknown as { emit: (name: string, data: unknown) => boolean }).emit(event, payload)
-  }, [])
-
-  return { emit, connected }
+export interface UseSeniLiveOptions {
+  tipe: SeniRoomType
+  pertandinganId: number | null
+  name: string
+  /** v2 capability role bound into the signed token (server-enforced). */
+  role: LiveRole
+  /** Selected judge slot 1..5; required for `role: 'juri'`. */
+  judgeNo?: number | null
+  initialPayload?: unknown
+  enabled?: boolean
+  requestData?: boolean
 }
 
 export interface UseSeniLiveResult {
   payload: SeniLivePayload | null
   connected: boolean
   emit: SeniEmit
+  /** Server-authoritative timer (count-up for seni). */
+  timer: LiveTimerView
+  error: LiveClientError | null
+  clearError: () => void
 }
 
 /**
  * Socket-driven payload state. The loader's `initialPayload` paints the first
- * frame (essential for `?for_printed=1`); later frames come from
- * `data-pertandingan-seni` only.
+ * frame (essential for `?for_printed=1`); later frames come from the v2
+ * `state.payload` (`data-pertandingan-seni`), validated exactly as before.
  */
-export function useSeniLive(options: {
-  tipe: SeniRoomType
-  pertandinganId: number | null
-  name: string
-  initialPayload?: unknown
-  enabled?: boolean
-  requestData?: boolean
-  onTimerCommand?: (payload: SeniTimerCommand) => void
-}): UseSeniLiveResult {
+export function useSeniLive(options: UseSeniLiveOptions): UseSeniLiveResult {
   const initial = useMemo(() => {
     const parsed = seniLivePayloadSchema.safeParse(options.initialPayload)
     return parsed.success ? parsed.data : null
@@ -282,17 +398,17 @@ export function useSeniLive(options: {
     setPayload(initial)
   }, [initial])
 
-  const { emit, connected } = useSeniSocket({
+  const { emit, connected, timer, error, clearError } = useSeniSocket({
     tipe: options.tipe,
     pertandinganId: options.pertandinganId,
     name: options.name,
+    role: options.role,
+    judgeNo: options.judgeNo,
     enabled: options.enabled,
-    requestData: options.requestData,
     onPayload: setPayload,
-    onTimerCommand: options.onTimerCommand,
   })
 
-  return { payload, connected, emit }
+  return { payload, connected, emit, timer, error, clearError }
 }
 
 /* ------------------------------------------------------------------------- */
@@ -322,16 +438,30 @@ export function formatClock(totalSeconds: number): string {
 }
 
 /**
- * Count-up stopwatch with `performance.now` drift correction (100 ms tick, the
- * legacy tenths precision but only whole seconds are displayed/persisted).
+ * Count-up clock for the seni screens (easytimer `countdown:false` replacement).
+ *
+ * Pass the live hook's `timer` as the second argument: when a server timer
+ * frame exists it is authoritative (`startedAt`/`durationSeconds`/`running`,
+ * count-up mode) and `seconds`/`formatted`/`running` derive from it, re-anchored
+ * on every frame while the v2 hook ticks at 100 ms. Before the first frame — or
+ * on a screen without a socket — the local `performance.now` stopwatch keeps
+ * the legacy behaviour, and the control methods act on that fallback only
+ * (with a server timer the emitted command + broadcast is the source of truth,
+ * never an optimistic local jump).
  */
-export function useSeniClock(initialSeconds = 0): SeniClock {
+export function useSeniClock(
+  initialSeconds = 0,
+  timer: LiveTimerView | null = null,
+): SeniClock {
   const [seconds, setSeconds] = useState(initialSeconds)
   const [running, setRunning] = useState(false)
   const baseRef = useRef(initialSeconds)
   const startedAtRef = useRef(0)
   const runningRef = useRef(false)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  /** A server timer frame exists: it wins over the local fallback. */
+  const anchored = timer !== null && timer.timer !== null
 
   const clear = useCallback(() => {
     if (intervalRef.current !== null) {
@@ -345,16 +475,29 @@ export function useSeniClock(initialSeconds = 0): SeniClock {
     setSeconds(baseRef.current + Math.max(0, elapsed))
   }, [])
 
+  // The server clock is authoritative: stop the fallback ticker as soon as the
+  // first timer frame lands (the v2 hook re-anchors it every 100 ms).
+  useEffect(() => {
+    if (!anchored) return
+    clear()
+    if (runningRef.current) {
+      runningRef.current = false
+      setRunning(false)
+    }
+  }, [anchored, clear])
+
   const start = useCallback(() => {
-    if (runningRef.current) return
+    // With a server timer the emitted `timer:start` + broadcast is the truth.
+    if (anchored || runningRef.current) return
     startedAtRef.current = performance.now()
     runningRef.current = true
     setRunning(true)
     clear()
     intervalRef.current = setInterval(tick, 100)
-  }, [clear, tick])
+  }, [anchored, clear, tick])
 
-  const pause = useCallback(() => {
+  const pause = useCallback((): number => {
+    if (anchored && timer !== null) return timer.seconds
     // PAUSE before START (or twice in a row) must not jump to a bogus elapsed
     // value derived from the uninitialised `performance.now()` origin.
     if (!runningRef.current) {
@@ -369,18 +512,20 @@ export function useSeniClock(initialSeconds = 0): SeniClock {
     setRunning(false)
     setSeconds(next)
     return next
-  }, [clear])
+  }, [anchored, timer, clear])
 
   const reset = useCallback(() => {
+    if (anchored) return
     clear()
     baseRef.current = 0
     runningRef.current = false
     setRunning(false)
     setSeconds(0)
-  }, [clear])
+  }, [anchored, clear])
 
   const setSecondsValue = useCallback(
     (value: number) => {
+      if (anchored) return
       const safe = Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
       clear()
       baseRef.current = safe
@@ -388,46 +533,22 @@ export function useSeniClock(initialSeconds = 0): SeniClock {
       setRunning(false)
       setSeconds(safe)
     },
-    [clear],
+    [anchored, clear],
   )
 
   useEffect(() => () => clear(), [clear])
 
+  const displaySeconds = anchored && timer !== null ? timer.seconds : seconds
+  const displayRunning = anchored && timer !== null ? timer.running : running
+
   return {
-    seconds,
-    formatted: formatClock(seconds),
-    running,
+    seconds: displaySeconds,
+    formatted: formatClock(displaySeconds),
+    running: displayRunning,
     start,
     pause,
     reset,
     setSeconds: setSecondsValue,
-  }
-}
-
-/**
- * Apply the remote `timer-command` relay on a display screen.
- *
- * Legacy semantics: `start` resumes from the current value; `stop` re-seeds
- * from the payload's `countdown` (elapsed seconds) and stops; `reset` zeroes;
- * `set` jumps to `countdown` and stops.
- */
-export function applyTimerCommand(clock: SeniClock, command: SeniTimerCommand): void {
-  const countdown = Number(command.countdown)
-  switch (String(command.command)) {
-    case 'start':
-      clock.start()
-      break
-    case 'stop':
-      clock.setSeconds(Number.isFinite(countdown) ? countdown : 0)
-      break
-    case 'reset':
-      clock.reset()
-      break
-    case 'set':
-      clock.setSeconds(Number.isFinite(countdown) ? countdown : 0)
-      break
-    default:
-      break
   }
 }
 

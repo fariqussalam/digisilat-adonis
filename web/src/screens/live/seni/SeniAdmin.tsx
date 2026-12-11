@@ -4,6 +4,7 @@ import { useParams } from '@tanstack/react-router'
 import type { SeniHalamanLink, SeniScheduleRow } from '@shared/live-seni'
 import { DataTable, type TableColumn } from '../../../components/DataTable'
 import { useSeniPoolQuery, useSeniSocket, mulaiPertandinganSeni } from './hooks'
+import { SeniLiveAlert } from './parts'
 
 /**
  * `/seni/pool/:nomor` — port of `resources/views/seni/admin.edge`.
@@ -29,10 +30,11 @@ export function SeniAdmin() {
   const active = data?.pertandinganAktif ?? null
   const socketPid = list.find((row) => row.status.name === 'BELUM_DIMULAI')?.id ?? active?.id ?? list[0]?.id ?? null
 
-  const { emit } = useSeniSocket({
+  const { emit, error: liveError, clearError } = useSeniSocket({
     tipe: 'seni',
     name: 'gelanggang',
     pertandinganId: socketPid,
+    role: 'admin',
     enabled: Boolean(data),
     requestData: false,
   })
@@ -193,6 +195,8 @@ export function SeniAdmin() {
           </div>
         </div>
       ) : null}
+
+      <SeniLiveAlert error={liveError} onDismiss={clearError} />
 
       {actionError ? (
         <div className="row">

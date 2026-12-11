@@ -6,25 +6,20 @@
  * `data.dewanJuri[<slot>]` slice and never updates optimistically — the grid
  * repaints from the server broadcast (Q44).
  *
- * Emits keep the exact wire payload:
- *   `input-skor { pertandinganId, nomorJuri, nilai:{sudut,ronde,indikator,nilai,nilaiString} }`
- *   `hapus-skor { pertandinganId, nomorJuri, ronde, sudut }`
- * The dead `koneksi-juri` emit is dropped (Q14).
+ * Realtime v2: the pad keeps the same wire values (`sudut`, `ronde`,
+ * `indikator`, `nilai`, `nilaiString`) but sends them through
+ * `actions.scoreAdd` / `actions.scoreRemove`. The `/live` token is role-scoped,
+ * so the screen always connects with `role:'juri'` and the selected
+ * `judgeNo` (the server binds `score:*` to it). The dead `koneksi-juri` emit is
+ * dropped (Q14).
  */
 import { useEffect, useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { Sudut, TandingPayloadWire } from '@shared/live'
-import {
-  TANDING_RONDE,
-  emitGetDataPertandingan,
-  emitHapusSkor,
-  emitInputSkor,
-  getNilai,
-  useJuriSlot,
-  useMatchState,
-  usePertandinganSocket,
-} from '../../../lib/live'
+import { TANDING_RONDE, getNilai, useJuriSlot } from '../../../lib/live'
+import { useLiveMatch } from '../../../lib/live/v2'
 import { useTandingHalamanScreen } from '../../../lib/live/loader'
+import { LiveErrorAlert } from './LiveErrorAlert'
 import { kelasNama, pesertaKontingen, pesertaNama } from './helpers'
 
 interface PadButton {
@@ -71,7 +66,6 @@ export function TandingJuri() {
   const data = screen.data?.data
   const pertandinganId = data?.pertandingan.id ?? null
   const initialPayload = (data?.initialPayload ?? null) as TandingPayloadWire | null
-  const { match, applyPayload } = useMatchState(initialPayload, pertandinganId)
 
   const { nomorJuri, select } = useJuriSlot(
     `tanding-juri-${String(pertandinganId ?? 'unknown')}`,
@@ -79,35 +73,26 @@ export function TandingJuri() {
   )
   const [modalOpen, setModalOpen] = useState(nomorJuri === null)
   const [modalSelection, setModalSelection] = useState<string>('1')
-  const [ronde, setRonde] = useState<number>(initialPayload?.ronde ?? 1)
 
-  useEffect(() => {
-    if (match?.ronde !== undefined) setRonde(match.ronde)
-  }, [match?.ronde])
+  // The `/live` token binds `role:'juri'` + the selected `judgeNo`; scoring is
+  // refused without it, so the connection starts once the judge slot exists.
+  const judgeNo = nomorJuri === null ? undefined : Number(nomorJuri)
+  const { payload, actions, error, clearError } = useLiveMatch<TandingPayloadWire>({
+    type: 'tanding',
+    matchId: pertandinganId,
+    role: 'juri',
+    judgeNo,
+    enabled: Boolean(pertandinganId) && data?.forPrinted === false && judgeNo !== undefined,
+  })
+  // Server frames are the only live source; the loader payload paints first.
+  const current = payload ?? initialPayload
+  const ronde = current?.ronde ?? 1
 
   // A slot restored from `useJuriSlot` (query param / sessionStorage) closes the
   // number modal; switching slots later keeps the open modal untouched.
   useEffect(() => {
     if (nomorJuri !== null) setModalOpen(false)
   }, [nomorJuri])
-
-  const { emit } = usePertandinganSocket({
-    type: 'tanding',
-    name: 'Tanding Juri',
-    pertandinganId,
-    enabled: Boolean(pertandinganId) && data?.forPrinted === false,
-    onConnect: () => {
-      if (pertandinganId !== null && nomorJuri !== null) {
-        emitGetDataPertandingan(emit, pertandinganId)
-      }
-    },
-    handlers: {
-      'data-pertandingan': (payload) => applyPayload(payload),
-      'kontrol-ronde': (next) => {
-        if (typeof next === 'number') setRonde(next)
-      },
-    },
-  })
 
   if (screen.isPending) {
     return (
@@ -138,36 +123,39 @@ export function TandingJuri() {
     )
   }
 
-  const current = match ?? initialPayload
   const penilaian =
     nomorJuri !== null ? (current?.dewanJuri?.[nomorJuri]?.penilaian ?? []) : []
   const merahPeserta = current?.merah ?? data.pertandingan.merah
   const biruPeserta = current?.biru ?? data.pertandingan.biru
 
+  // No optimistic paint: the keypad only enqueues the mutation; the grid
+  // repaints when the server broadcasts the new state (legacy Q44).
   const submitScore = (button: PadButton) => {
     if (pertandinganId === null || nomorJuri === null) return
-    emitInputSkor(emit, pertandinganId, nomorJuri, {
-      sudut: button.sudut,
-      ronde,
-      indikator: button.indikator,
-      nilai: button.poin,
-      nilaiString: nilaiStringOf(button),
+    void actions.scoreAdd({
+      round: ronde,
+      side: button.sudut,
+      indicator: button.indikator,
+      points: button.poin,
+      label: nilaiStringOf(button),
     })
   }
 
   const deleteScore = (sudut: Sudut) => {
     if (pertandinganId === null || nomorJuri === null) return
-    emitHapusSkor(emit, pertandinganId, nomorJuri, ronde, sudut)
+    void actions.scoreRemove({ round: ronde, side: sudut })
   }
 
+  // Selecting a slot changes the hook identity (role stays 'juri', judgeNo
+  // changes), which reconnects with the new token and re-syncs the full state.
   const confirmSlot = () => {
     select(modalSelection)
     setModalOpen(false)
-    if (pertandinganId !== null) emitGetDataPertandingan(emit, pertandinganId)
   }
 
   return (
     <div className="container" style={{ width: '100%' }}>
+      <LiveErrorAlert error={error} onDismiss={clearError} />
       <h2 style={{ marginTop: 5 }} className="text-center">
         JURI TANDING
       </h2>

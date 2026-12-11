@@ -1,6 +1,6 @@
 import { useParams } from '@tanstack/react-router'
 import { getJuri, useJuriSlot, useSeniHalamanQuery, useSeniLive } from './hooks'
-import { SeniError, SeniLoading } from './parts'
+import { SeniError, SeniLiveAlert, SeniLoading } from './parts'
 import { SeniJuriGanda } from './SeniJuriGanda'
 import { SeniJuriRegu } from './SeniJuriRegu'
 import { SeniJuriTunggal } from './SeniJuriTunggal'
@@ -26,10 +26,14 @@ export function SeniJuri() {
 
   const { nomorJuri, setNomorJuri } = useJuriSlot(pertandinganId)
 
-  const { payload, emit } = useSeniLive({
+  // The v2 token is judge-scoped: the socket connects (and re-tokens) only once
+  // a slot is chosen, and a slot-less pad drops emits (legacy UX preserved).
+  const { payload, emit, error, clearError } = useSeniLive({
     tipe: page?.tipe ?? 'tunggal',
     pertandinganId,
     name: page ? JURI_NAME[page.tipe] : 'Seni Juri',
+    role: 'juri',
+    judgeNo: nomorJuri,
     initialPayload: page?.initialPayload,
     enabled: Boolean(page),
   })
@@ -63,12 +67,19 @@ export function SeniJuri() {
     onRequestData,
   }
 
-  switch (page.tipe) {
-    case 'ganda':
-      return <SeniJuriGanda {...sheetProps} />
-    case 'regu':
-      return <SeniJuriRegu {...sheetProps} />
-    default:
-      return <SeniJuriTunggal {...sheetProps} />
-  }
+  const sheet =
+    page.tipe === 'ganda' ? (
+      <SeniJuriGanda {...sheetProps} />
+    ) : page.tipe === 'regu' ? (
+      <SeniJuriRegu {...sheetProps} />
+    ) : (
+      <SeniJuriTunggal {...sheetProps} />
+    )
+
+  return (
+    <>
+      <SeniLiveAlert error={error} onDismiss={clearError} />
+      {sheet}
+    </>
+  )
 }

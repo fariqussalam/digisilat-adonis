@@ -11,7 +11,7 @@ import {
 import { SeniDewanGanda } from './SeniDewanGanda'
 import { SeniDewanRegu } from './SeniDewanRegu'
 import { SeniDewanTunggal } from './SeniDewanTunggal'
-import { SeniError, SeniLoading } from './parts'
+import { SeniError, SeniLiveAlert, SeniLoading } from './parts'
 
 const DEWAN_NAME: Record<SeniHalamanScreen['tipe'], string> = {
   tunggal: 'Tunggal Dewan',
@@ -37,10 +37,11 @@ export function SeniDewan() {
   const query = useSeniHalamanQuery(nomorPool, 'dewan', forPrinted)
   const page = query.data?.data
 
-  const { payload, emit } = useSeniLive({
+  const { payload, emit, error, clearError } = useSeniLive({
     tipe: page?.tipe ?? 'tunggal',
     pertandinganId: page?.pertandingan.id ?? null,
     name: page ? DEWAN_NAME[page.tipe] : 'Seni Dewan',
+    role: 'dewan',
     initialPayload: page?.initialPayload,
     enabled: Boolean(page) && !forPrinted,
   })
@@ -71,12 +72,19 @@ export function SeniDewan() {
     onExportPdf,
   }
 
-  switch (page.tipe) {
-    case 'ganda':
-      return <SeniDewanGanda {...sheetProps} />
-    case 'regu':
-      return <SeniDewanRegu {...sheetProps} />
-    default:
-      return <SeniDewanTunggal {...sheetProps} />
-  }
+  const sheet =
+    page.tipe === 'ganda' ? (
+      <SeniDewanGanda {...sheetProps} />
+    ) : page.tipe === 'regu' ? (
+      <SeniDewanRegu {...sheetProps} />
+    ) : (
+      <SeniDewanTunggal {...sheetProps} />
+    )
+
+  return (
+    <>
+      <SeniLiveAlert error={error} onDismiss={clearError} />
+      {sheet}
+    </>
+  )
 }
