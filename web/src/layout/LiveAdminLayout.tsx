@@ -9,6 +9,8 @@ import type { ReactNode } from 'react'
 export function LiveAdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="wrapper">
+      <link rel="stylesheet" href="/css/app.css" precedence="admin-app" />
+      <link rel="stylesheet" href="/css/digisilat-admin.css" precedence="admin-extra" />
       <div className="main">
         <main className="content">{children}</main>
         <footer className="footer">
