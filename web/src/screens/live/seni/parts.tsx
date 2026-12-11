@@ -142,6 +142,31 @@ export function SeniError({ message }: { message: string }) {
 }
 
 /**
+ * Inline realtime v2 failure (ack error, outbox retry exhaustion, token/socket
+ * error). Kept as a plain Bootstrap alert so a refused command is visible on
+ * the tablet instead of being dropped silently.
+ */
+export function SeniLiveAlert({
+  error,
+  onDismiss,
+}: {
+  error: { code: string; message: string } | null
+  onDismiss?: () => void
+}) {
+  if (error === null) return null
+  return (
+    <div className="alert alert-danger alert-dismissible" role="alert">
+      {onDismiss ? (
+        <button type="button" className="close" aria-label="Tutup" onClick={onDismiss}>
+          <span aria-hidden="true">×</span>
+        </button>
+      ) : null}
+      <strong>{error.code}</strong> {error.message}
+    </div>
+  )
+}
+
+/**
  * Bootstrap-3 modal replacement: same `.modal.fade.pg-show-modal` markup, shown
  * with `style={{display:'block'}}` + a backdrop. Rendered only while open so the
  * page is idle for `networkidle2` PDF snapshots.

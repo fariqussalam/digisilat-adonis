@@ -2,30 +2,27 @@
  * `/tanding/gelanggang/:n/timer` — the round/timer control page.
  *
  * Port of `resources/views/tanding/timer.edge` + `tanding-timer.js` (spec §3.5).
- * The emit payloads are unchanged: `timer-command {command}` for
- * start/stop/reset (tanding `stop` carries **no** countdown), `{command:'set',
- * countdown}` for SET/presets, and `kontrol-ronde {pertandinganId, ronde}` for
- * the ±1 buttons (clamped 1..3 locally, re-clamped server-side).
+ * Realtime v2: the clock is server-authoritative (`useLiveMatch` derives
+ * `timer.display` from `startedAt`/`durationSeconds`/`running` and ticks every
+ * 100 ms, re-anchoring on every frame), and the buttons are thin wrappers over
+ * `actions.timerSet` / `timerStart` / `timerStop` / `timerReset`. Round buttons
+ * use `actions.roundSet`; nothing is painted optimistically, so the visible
+ * clock/round changes when the server broadcasts the new state.
  *
  * Deliberate small UX fix (spec §9.3): the clock is shown. Legacy had it
  * `display:none`, so the operator could not see the clock they were setting.
  * The `.js-timer-clock` class and 70px size are preserved.
  *
- * The page does not listen to `timer-command` (the sender echo is ignored,
- * Q34) and the dead `pengumuman-pemenang` handler is dropped (Q13).
+ * The page does not listen to a local `timer-command` echo anymore (Q34): the
+ * timer page is a controller, and the display mirrors the server frame. The
+ * dead `pengumuman-pemenang` handler is dropped (Q13).
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { TandingPayloadWire } from '@shared/live'
-import {
-  emitGetDataPertandingan,
-  emitKontrolRonde,
-  emitTimerCommand,
-  useMatchState,
-  usePertandinganSocket,
-  useTimer,
-} from '../../../lib/live'
+import { useLiveMatch } from '../../../lib/live/v2'
 import { useTandingHalamanScreen } from '../../../lib/live/loader'
+import { LiveErrorAlert } from './LiveErrorAlert'
 
 /** Preset buttons of `timer.edge:27-31` (data-time seconds). */
 const PRESETS = [120, 60, 30, 10, 300]
@@ -37,31 +34,19 @@ export function TandingTimer() {
   const data = screen.data?.data
   const pertandinganId = data?.pertandingan.id ?? null
   const initialPayload = (data?.initialPayload ?? null) as TandingPayloadWire | null
-  const { match, applyPayload } = useMatchState(initialPayload, pertandinganId)
 
-  const [ronde, setRonde] = useState<number>(initialPayload?.ronde ?? 1)
   const [waktuTimer, setWaktuTimer] = useState('')
-  const timer = useTimer({ mode: 'tanding-countdown' })
-
-  useEffect(() => {
-    if (match?.ronde !== undefined) setRonde(match.ronde)
-  }, [match?.ronde])
-
-  const { emit } = usePertandinganSocket({
+  // `role:'timer'` owns `sync`, the four timer commands and `round:set` (this
+  // page is the legacy round controller). The visible clock and round come from
+  // the server frame, never from local state.
+  const { payload, timer, actions, error, clearError } = useLiveMatch<TandingPayloadWire>({
     type: 'tanding',
-    name: 'Tanding Timer',
-    pertandinganId,
+    matchId: pertandinganId,
+    role: 'timer',
     enabled: Boolean(pertandinganId) && data?.forPrinted === false,
-    onConnect: () => {
-      if (pertandinganId !== null) emitGetDataPertandingan(emit, pertandinganId)
-    },
-    handlers: {
-      'data-pertandingan': (payload) => applyPayload(payload),
-      'kontrol-ronde': (next) => {
-        if (typeof next === 'number') setRonde(next)
-      },
-    },
   })
+  const current = payload ?? initialPayload
+  const ronde = current?.ronde ?? 1
 
   if (screen.isPending) {
     return (
@@ -92,9 +77,11 @@ export function TandingTimer() {
     )
   }
 
+  // SET / START / PAUSE / RESET: enqueue the v2 command; the server persists
+  // and broadcasts it, and the visible clock follows that frame.
   const emitSet = (seconds: number) => {
-    timer.set(seconds)
-    emitTimerCommand(emit, { countdown: seconds, command: 'set' })
+    const safe = Number.isFinite(seconds) ? Math.floor(seconds) : 0
+    void actions.timerSet({ seconds: Math.min(Math.max(safe, 0), 24 * 60 * 60) })
   }
 
   const handleSetManual = () => {
@@ -103,31 +90,28 @@ export function TandingTimer() {
   }
 
   const handleStart = () => {
-    timer.start()
-    emitTimerCommand(emit, { command: 'start' })
+    void actions.timerStart()
   }
 
   const handleStop = () => {
-    timer.stop()
-    // Tanding `stop` carries no countdown (the display pauses from its own tick).
-    emitTimerCommand(emit, { command: 'stop' })
+    void actions.timerStop()
   }
 
   const handleReset = () => {
-    timer.reset()
-    emitTimerCommand(emit, { command: 'reset' })
+    void actions.timerReset()
   }
 
   const modifyRonde = (angka: number) => {
     let next = ronde + angka
     if (next > 3) next = 3
     if (next < 1) next = 1
-    setRonde(next)
-    if (pertandinganId !== null) emitKontrolRonde(emit, pertandinganId, next)
+    // Server clamps/re-broadcasts; the page repaints from that frame.
+    void actions.roundSet({ round: next })
   }
 
   return (
     <div className="container" style={{ marginTop: -30 }}>
+      <LiveErrorAlert error={error} onDismiss={clearError} />
       <div className="page-header text-center">
         <h1>
           Kontrol Dan Timer Tanding

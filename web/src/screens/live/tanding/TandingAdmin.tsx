@@ -6,21 +6,24 @@
  * - schedule `DataTable` with the legacy columns and Mulai/Hentikan button;
  * - "Pertandingan Berjalan" card + halaman links (new tab);
  * - winner announcement modal (shared with dewan);
- * - one socket whose only job is `refresh-pertandingan(oldActiveId)` after a
- *   successful POST. This page never listens to match data (spec Q12).
+ * - a realtime v2 connection bound to the same match the legacy page joined
+ *   (`role:'admin'`). v1 only used it to fan a `refresh-pertandingan` out after
+ *   a successful POST; v2 broadcasts every mutation from the server itself, so
+ *   there is nothing to emit — the connection is kept so token/socket/ack
+ *   failures surface inline instead of disappearing.
  */
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { TandingScheduleRow } from '@shared/live'
 import { DataTable, type TableColumn } from '../../../components/DataTable'
 import {
-  emitRefreshPertandingan,
   useMatchStartStop,
-  usePertandinganSocket,
   useTandingGelanggangScreen,
 } from '../../../lib/live'
+import { useLiveMatch } from '../../../lib/live/v2'
 import { MULAI_PERTANDINGAN_URL } from '../../../lib/live/mutations'
 import { isActionable, kelasNama, pesertaLabel } from './helpers'
+import { LiveErrorAlert } from './LiveErrorAlert'
 import { PengumumanPemenangModal } from './PengumumanPemenangModal'
 
 export function TandingAdmin() {
@@ -33,18 +36,20 @@ export function TandingAdmin() {
   const [busyId, setBusyId] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  // Legacy joins the room of the **first start button** id and only ever emits
-  // `refresh-pertandingan`; no data listener, no `refresh` listener (Q12).
+  // Legacy joins the room of the **first start button** id; v2 keeps the same
+  // identity but no longer needs an emit (the server broadcasts state). The
+  // start/stop itself stays the arena-level HTTP write: it also resets the
+  // venue's other running match and lazily initialises `data_pertandingan`,
+  // which no single v2 mutation expresses (and v2 has no `match:reset`).
   const firstActionableId = data?.pertandinganList.find(isActionable)?.id ?? null
-  const { emit } = usePertandinganSocket({
+  const { error: liveError, clearError: clearLiveError } = useLiveMatch({
     type: 'tanding',
-    name: 'gelanggang',
-    pertandinganId: firstActionableId,
+    matchId: firstActionableId,
+    role: 'admin',
     enabled: screen.isSuccess && firstActionableId !== null,
   })
 
   const startStop = useMatchStartStop({
-    onRefresh: (aktifId) => emitRefreshPertandingan(emit, aktifId),
     onDone: () => {
       void screen.refetch()
     },
@@ -59,7 +64,6 @@ export function TandingAdmin() {
         nomorGelanggang: nomor,
         // Hentikan posts BELUM_DIMULAI; Mulai posts no status at all.
         status: row.status.name === 'BERJALAN' ? 'BELUM_DIMULAI' : undefined,
-        aktifId: data?.pertandinganAktif?.id ?? null,
       })
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'Gagal memproses pertandingan.')
@@ -193,6 +197,7 @@ export function TandingAdmin() {
               <h5 className="card-title">Jadwal Gelanggang</h5>
             </div>
             <div className="card-body">
+              <LiveErrorAlert error={liveError} onDismiss={clearLiveError} />
               {actionError ? (
                 <div className="alert alert-danger" role="alert">
                   {actionError}

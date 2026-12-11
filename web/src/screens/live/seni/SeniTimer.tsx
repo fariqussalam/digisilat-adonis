@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { useSeniClock, useSeniHalamanQuery, useSeniSocket } from './hooks'
-import { LiveModal, SeniError, SeniLoading } from './parts'
+import { LiveModal, SeniError, SeniLiveAlert, SeniLoading } from './parts'
 
 const TYPE_LABEL = { tunggal: 'Tunggal', ganda: 'Ganda', regu: 'Regu' } as const
 
@@ -21,17 +21,20 @@ export function SeniTimer() {
   const nomorPool = params.nomor ?? ''
   const query = useSeniHalamanQuery(nomorPool, 'timer', false)
   const page = query.data?.data
-  const clock = useSeniClock()
   const [confirmReset, setConfirmReset] = useState(false)
 
-  const { emit } = useSeniSocket({
+  const { emit, timer, error, clearError } = useSeniSocket({
     tipe: page?.tipe ?? 'tunggal',
     name: page ? `${TYPE_LABEL[page.tipe]} Timer` : 'Seni Timer',
     pertandinganId: page?.pertandingan.id ?? null,
+    role: 'timer',
     enabled: Boolean(page),
     // The timer page emits only `timer-command`; it never asks for match data.
     requestData: false,
   })
+
+  // Server-authoritative count-up clock (the markup stays hidden, as before).
+  const clock = useSeniClock(0, timer)
 
   if (query.isPending) return <SeniLoading />
   if (query.isError || !page) {
@@ -64,6 +67,7 @@ export function SeniTimer() {
 
   return (
     <div className="container" style={{ marginTop: '-30px' }}>
+      <SeniLiveAlert error={error} onDismiss={clearError} />
       <div className="page-header text-center">
         <h1>
           Kontrol Dan Timer {label}
