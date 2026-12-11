@@ -1,0 +1,125 @@
+/**
+ * Single-elimination bracket styling.
+ *
+ * A trimmed, JS-free port of `public/lib/jquery.bracket.min.css` (same colours,
+ * team boxes, BYE/TBD greys) using flexbox instead of the plugin's computed
+ * absolute positions. Each `.round` is a flex column with
+ * `justify-content: space-around`, so a later round's matches land exactly
+ * between the two feeder matches; the connector stubs are pure CSS.
+ *
+ * The `.jQBracket`, `.bracket`, `.round`, `.match`, `.teamContainer`, `.team`
+ * and `.label` class names are kept from the plugin so the page keeps the
+ * legacy bracket look (and the `.team.na` grey for empty branches).
+ */
+.jQBracket {
+  position: relative;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  overflow-x: auto;
+  padding: 8px 0;
+}
+
+.jQBracket .bracket {
+  display: flex;
+  align-items: stretch;
+  min-width: max-content;
+  min-height: 100%;
+}
+
+.jQBracket .round {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  flex: 0 0 auto;
+}
+
+.jQBracket .round + .round {
+  margin-left: 40px;
+}
+
+.jQBracket .pair {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  flex: 1 1 auto;
+}
+
+.jQBracket .single {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 1 auto;
+}
+
+.jQBracket .match {
+  position: relative;
+  margin: 4px 0;
+}
+
+.jQBracket .teamContainer {
+  display: flex;
+  flex-direction: column;
+}
+
+.jQBracket .team {
+  position: relative;
+  z-index: 1;
+  min-height: 28px;
+  background-color: #eee;
+  color: #333;
+  cursor: default;
+}
+
+.jQBracket .team:first-child {
+  border-bottom: 1px solid #999;
+}
+
+.jQBracket .team.na {
+  background-color: #999;
+  color: #ccc;
+}
+
+.jQBracket .team .label {
+  padding: 5px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+/* Horizontal stub from a match to the mid-gap connector. */
+.jQBracket .round:not(.final) .match::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -20px;
+  width: 20px;
+  border-top: 2px solid #666;
+}
+
+/* Vertical connector joining the two feeder matches. */
+.jQBracket .round:not(.final) .pair::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  right: -20px;
+  height: 50%;
+  border-right: 2px solid #666;
+}
+
+/* Horizontal connector from the mid-gap to the next round. */
+.jQBracket .round:not(.final) .pair::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -40px;
+  width: 20px;
+  border-top: 2px solid #666;
+}
+
+@media (max-width: 767.98px) {
+  .jQBracket {
+    font-size: 12px;
+  }
+}

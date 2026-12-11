@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import DataTableBase, { type TableColumn } from 'react-data-table-component'
 import 'react-data-table-component/css'
@@ -20,6 +20,8 @@ export interface DataTableProps<T> {
   defaultSortAsc?: boolean
   paginationPerPage?: number
   paginationRowsPerPageOptions?: number[]
+  /** Legacy DataTables used `lengthChange: false` on every grid. */
+  showRowsPerPage?: boolean
   actions?: ReactNode
   dense?: boolean
   noDataText?: string
@@ -46,6 +48,7 @@ export function DataTable<T>({
   defaultSortAsc = true,
   paginationPerPage = 10,
   paginationRowsPerPageOptions = [10, 25, 50, 100],
+  showRowsPerPage = false,
   actions,
   dense = false,
   noDataText = 'Tidak ada data.',
@@ -53,6 +56,7 @@ export function DataTable<T>({
   striped = true,
 }: DataTableProps<T>) {
   const [query, setQuery] = useState('')
+  const searchId = useId().replaceAll(':', '')
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -72,11 +76,11 @@ export function DataTable<T>({
 
   const toolbar = searchable ? (
     <div className="digisilat-table-toolbar">
-      <label className="mb-0 text-muted small" htmlFor="digisilat-table-search">
+      <label className="mb-0 text-muted small" htmlFor={searchId}>
         Cari
       </label>
       <input
-        id="digisilat-table-search"
+        id={searchId}
         type="search"
         className="form-control form-control-sm"
         placeholder={searchPlaceholder}
@@ -109,6 +113,7 @@ export function DataTable<T>({
           rowsPerPageText: 'Baris per halaman',
           rangeSeparatorText: 'dari',
           selectAllRowsItem: false,
+          noRowsPerPage: !showRowsPerPage,
         }}
         defaultSortFieldId={defaultSortFieldId}
         defaultSortAsc={defaultSortAsc}
