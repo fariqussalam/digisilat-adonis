@@ -17,8 +17,7 @@ export function PertandinganLayout({ children }: { children: ReactNode }) {
       <link rel="stylesheet" href="/pertandingan/assets/css/application.css" precedence="arena-2" />
       <link rel="stylesheet" href="/pertandingan/assets/css/helper.css" precedence="arena-3" />
       <link rel="stylesheet" href="/pertandingan/sticky-footer-navbar.css" precedence="arena-4" />
-      <link rel="stylesheet" href="/pertandingan/dist/css/custom.css" precedence="arena-5" />
-      <link rel="stylesheet" href="/css/digisilat-admin.css" precedence="arena-6" />
+      <link rel="stylesheet" href="/css/digisilat-admin.css" precedence="arena-5" />
       {children}
     </>
   )
