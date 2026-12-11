@@ -3,33 +3,33 @@
  *
  * Port of `resources/views/tanding/display.edge` + `tanding-display.js`
  * (spec §3.3). Every `.js-tanding-display-*` class, `data-*` attribute and
- * inline colour is preserved; values are projections of the last
- * `data-pertandingan` payload (`useMatchState`) and the local count-down clock.
+ * inline colour is preserved; values are projections of the last server state
+ * payload and the server-authoritative count-down clock.
  *
  * Spec fixes: the winner branch only fires for `MERAH`/`BIRU` (Q1), `skor_*`
  * falls back to 0 (Q2) and null/bye participants render safely (Q3). The vote
  * counts are still overwritten by `skor_*` after a winner exists (Q4, parity).
- *
  * The winner glow used to come from `glow-css@0.2.0` on unpkg; it is
  * reimplemented inline here so offline venues keep the effect (Q37).
+ *
+ * Realtime v2: the scoreboard is a pure projection of the server state frame
+ * (`useLiveMatch({ role:'display' })`) and the server-authoritative timer
+ * (`timer.display` re-anchored and ticked by the hook). It never emits.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { NilaiWire, TandingPayloadWire } from '@shared/live'
 import {
   TANDING_RONDE,
   TANDING_SUDUT,
-  emitGetDataPertandingan,
   getJudges,
   getRingkasanNilai,
   getTotal,
   parseHasilSeri,
-  useMatchState,
-  usePertandinganSocket,
-  useTimer,
-  useTimerRemote,
 } from '../../../lib/live'
+import { useLiveMatch } from '../../../lib/live/v2'
 import { useTandingHalamanScreen } from '../../../lib/live/loader'
+import { LiveErrorAlert } from './LiveErrorAlert'
 import { kelasNama, pesertaKontingen, pesertaNama, winnerSide } from './helpers'
 
 const GLOW_STYLE = `
@@ -110,33 +110,19 @@ export function TandingDisplay() {
   const data = screen.data?.data
   const pertandinganId = data?.pertandingan.id ?? null
   const initialPayload = (data?.initialPayload ?? null) as TandingPayloadWire | null
-  const { match, applyPayload } = useMatchState(initialPayload, pertandinganId)
 
-  // Round highlight: `data.ronde` on payloads, bare number on `kontrol-ronde`.
-  const [ronde, setRonde] = useState<number>(initialPayload?.ronde ?? 1)
-  useEffect(() => {
-    if (match?.ronde !== undefined) setRonde(match.ronde)
-  }, [match?.ronde])
-
-  const timer = useTimer({ mode: 'tanding-countdown' })
-  const applyTimerCommand = useTimerRemote(timer)
-
-  const { emit } = usePertandinganSocket({
+  // Display is read-only in v2: `role:'display'` may only `sync`. The timer is
+  // server-authoritative; `timer.display` is recomputed every 100 ms while the
+  // server says the clock runs and re-anchored on every `timer:state`/`state`.
+  const { payload, timer, error, clearError } = useLiveMatch<TandingPayloadWire>({
     type: 'tanding',
-    name: 'Tanding Display',
-    pertandinganId,
+    matchId: pertandinganId,
+    role: 'display',
     enabled: Boolean(pertandinganId) && data?.forPrinted === false,
-    onConnect: () => {
-      if (pertandinganId !== null) emitGetDataPertandingan(emit, pertandinganId)
-    },
-    handlers: {
-      'data-pertandingan': (payload) => applyPayload(payload),
-      'kontrol-ronde': (next) => {
-        if (typeof next === 'number') setRonde(next)
-      },
-      'timer-command': (command) => applyTimerCommand(command),
-    },
   })
+  const current = payload ?? initialPayload
+  // Round highlight mirrors the payload's `ronde` (server truth).
+  const ronde = current?.ronde ?? 1
 
   if (screen.isPending) {
     return (
@@ -167,7 +153,6 @@ export function TandingDisplay() {
     )
   }
 
-  const current = match ?? initialPayload
   const side = winnerSide(current)
   const judges = getJudges(current)
   const judgeList = [1, 2, 3, 4, 5].map((nomorJuri) => {
@@ -194,6 +179,7 @@ export function TandingDisplay() {
   return (
     <div className="container" style={{ width: '100%', paddingTop: 0 }}>
       <style>{GLOW_STYLE}</style>
+      <LiveErrorAlert error={error} onDismiss={clearError} />
       <div className="row">
         <div className="col-xs-10 col-xs-offset-1">
           <div>

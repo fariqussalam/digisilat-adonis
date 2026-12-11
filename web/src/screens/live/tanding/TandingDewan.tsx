@@ -17,13 +17,11 @@ import type { NilaiWire, TandingHalamanScreen, TandingPayloadWire } from '@share
 import {
   TANDING_RONDE,
   TANDING_SUDUT,
-  emitGetDataPertandingan,
   getNilai,
   getTotal,
-  useMatchState,
   usePdfExport,
-  usePertandinganSocket,
 } from '../../../lib/live'
+import { useLiveMatch } from '../../../lib/live/v2'
 import { getJudges } from '../../../lib/live/match-state'
 import { useTandingHalamanScreen } from '../../../lib/live/loader'
 import {
@@ -33,6 +31,7 @@ import {
   winnerPeserta,
   winnerSide,
 } from './helpers'
+import { LiveErrorAlert } from './LiveErrorAlert'
 import { PengumumanPemenangModal } from './PengumumanPemenangModal'
 
 function judgesOf(payload: TandingPayloadWire | null): Map<number, NilaiWire[]> {
@@ -513,20 +512,16 @@ export function TandingDewan() {
   const data = screen.data?.data
   const pertandinganId = data?.pertandingan.id ?? null
   const initialPayload = (data?.initialPayload ?? null) as TandingPayloadWire | null
-  const { match, applyPayload } = useMatchState(initialPayload, pertandinganId)
-  const { emit } = usePertandinganSocket({
+  // Realtime v2: the sheet is read-only. The server broadcasts every score,
+  // round and winner change to the match room; there is no client refresh emit.
+  const { payload, error, clearError } = useLiveMatch<TandingPayloadWire>({
     type: 'tanding',
-    name: 'Tanding Dewan',
-    pertandinganId,
+    matchId: pertandinganId,
+    role: 'dewan',
     // Print mode keeps the page idle for Chromium's networkidle2 (spec §2.6).
     enabled: Boolean(pertandinganId) && data?.forPrinted === false,
-    onConnect: () => {
-      if (pertandinganId !== null) emitGetDataPertandingan(emit, pertandinganId)
-    },
-    handlers: {
-      'data-pertandingan': (payload) => applyPayload(payload),
-    },
   })
+  const current = payload ?? initialPayload
 
   if (screen.isPending) {
     return (
@@ -557,5 +552,12 @@ export function TandingDewan() {
     )
   }
 
-  return <DewanSheet data={data} match={match ?? initialPayload} currentUrl={data.currentUrl} />
+  return (
+    <>
+      <div className="container" style={{ width: '95%' }}>
+        <LiveErrorAlert error={error} onDismiss={clearError} />
+      </div>
+      <DewanSheet data={data} match={current} currentUrl={data.currentUrl} />
+    </>
+  )
 }
