@@ -18,6 +18,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { config } from './config'
+import { db, openDb } from './db/client'
+import { runMigrations } from './db/migrate'
 import { app, handle, loadHandlers } from './app'
 import { WEB_DIST } from './web-serve'
 
@@ -85,6 +87,12 @@ function isSocketRequest(request: Request): boolean {
  * controller module that exists on disk.
  */
 export async function startServer(options: StartServerOptions = {}): Promise<StartedServer> {
+  // A new build must never serve against a DB missing a column (realtime v2
+  // needs `version` + `match_timer`). Drizzle migrations are additive and
+  // idempotent, so applying them at boot is safe for bare runs and containers.
+  openDb()
+  runMigrations(db())
+
   await loadHandlers()
 
   const realtime = options.realtime === false ? null : await loadRealtimeEngine()
