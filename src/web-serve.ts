@@ -27,7 +27,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { config } from './config'
-import { isReactOwnedPath, reactOwnedPaths } from './http/react-manifest'
+import { isReactOwnedPath } from './http/react-manifest'
 import { contentTypeFor } from './static/index'
 
 /** `web/dist` next to the app sources (works from any cwd). */
@@ -78,12 +78,9 @@ export interface ServeWebAppOptions {
 
 /** Does this path belong to an enabled React area? */
 function ownsLegacyPath(pathname: string, pages: readonly string[] | undefined): boolean {
-  if (pages === undefined) return isReactOwnedPath(pathname)
-  // `pages` is the parsed area-key list (`parseReactPages` output); an
-  // already-expanded exact path is accepted too, so callers that precomputed
-  // `reactOwnedPaths` can pass their set through without re-parsing.
-  if (reactOwnedPaths(pages).has(pathname)) return true
-  return pages.some((page) => page.trim() === pathname)
+  // `pages` is the parsed area-key list (`parseReactPages` output); explicit
+  // `/patterns` are accepted too, so tests can pass one path without a flag.
+  return isReactOwnedPath(pathname, pages)
 }
 
 /**
