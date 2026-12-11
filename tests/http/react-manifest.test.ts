@@ -1,7 +1,7 @@
 /**
- * Phase 2 cutover contract: `REACT_PAGES` -> exact legacy paths served by the
- * SPA, plus the `serveWebApp` interception rules that keep every other URL
- * legacy.
+ * Full-cutover ownership contract: `REACT_PAGES` -> area patterns served by the
+ * SPA, plus the `serveWebApp` interception rules that keep server-only GETs
+ * (downloads/prints) on the legacy side.
  *
  * The manifest is pure, so most tests call it directly. The `serveWebApp`
  * tests use the real `web/dist` build (the production handler) and degrade to
@@ -15,7 +15,8 @@ import {
   REACT_AREA_KEYS,
   isReactOwnedPath,
   parseReactPages,
-  reactOwnedPaths,
+  patternMatches,
+  reactOwnedPatterns,
 } from '../../src/http/react-manifest'
 import { serveWebApp, WEB_DIST } from '../../src/web-serve'
 
@@ -66,8 +67,17 @@ async function expectSpaShell(response: Response | null): Promise<void> {
 }
 
 describe('react-manifest — area table', () => {
-  it('only exposes the tournament area in Phase 2', () => {
-    expect(REACT_AREA_KEYS).toEqual(['tournament'])
+  it('exposes every cutover area in a stable order', () => {
+    expect(REACT_AREA_KEYS).toEqual([
+      'home',
+      'tournament',
+      'kategori',
+      'peserta',
+      'undian',
+      'jadwal',
+      'rekap',
+      'live',
+    ])
   })
 })
 
@@ -86,68 +96,95 @@ describe('parseReactPages — REACT_PAGES parsing', () => {
   })
 
   it('ignores unknown keys and is case-sensitive', () => {
-    expect(parseReactPages('kategori')).toEqual([])
-    expect(parseReactPages('kategori,tournament')).toEqual(['tournament'])
+    expect(parseReactPages('nope')).toEqual([])
+    expect(parseReactPages('nope,tournament')).toEqual(['tournament'])
     expect(parseReactPages('Tournament')).toEqual([])
     expect(parseReactPages('TOURNAMENT')).toEqual([])
   })
 
-  it('collapses duplicates and blank comma entries', () => {
+  it('collapses duplicates and accepts the all key', () => {
     expect(parseReactPages('tournament,tournament')).toEqual(['tournament'])
+    expect(parseReactPages('all')).toEqual(['all'])
     expect(parseReactPages(',,tournament,,tournament,')).toEqual(['tournament'])
   })
 })
 
-describe('reactOwnedPaths — area -> exact path set', () => {
-  it('expands the tournament area to exactly /tournament', () => {
-    expect(reactOwnedPaths(['tournament'])).toEqual(new Set(['/tournament']))
-  })
-
-  it('is empty for no areas or only unknown areas', () => {
-    expect(reactOwnedPaths([]).size).toBe(0)
-    expect(reactOwnedPaths(['kategori']).size).toBe(0)
-  })
-
-  it('never owns sub-paths or neighbouring paths', () => {
-    const owned = reactOwnedPaths(['tournament'])
-    for (const path of ['/tournament/create', '/tournament/edit/5', '/tournament/save', '/tournament/', '/tournaments']) {
-      expect(owned.has(path)).toBe(false)
-    }
-  })
-
-  it('tolerates whitespace around area keys', () => {
-    expect(reactOwnedPaths([' tournament ']).has('/tournament')).toBe(true)
+describe('pattern matching', () => {
+  it('handles exact, param and wildcard patterns', () => {
+    expect(patternMatches('/tournament', '/tournament')).toBe(true)
+    expect(patternMatches('/tournament/', '/tournament')).toBe(true)
+    expect(patternMatches('/tournament/create', '/tournament')).toBe(false)
+    expect(patternMatches('/tournament/edit/5', '/tournament/edit/:id')).toBe(true)
+    expect(patternMatches('/tournament/edit/5/extra', '/tournament/edit/:id')).toBe(false)
+    expect(patternMatches('/file/download', '/file/*')).toBe(true)
+    expect(patternMatches('/file', '/file/*')).toBe(false)
   })
 })
 
-describe('isReactOwnedPath — exact matching', () => {
-  it('owns /tournament and nothing else in the area', () => {
-    expect(isReactOwnedPath('/tournament', 'tournament')).toBe(true)
+describe('reactOwnedPatterns — area -> pattern expansion', () => {
+  it('expands tournament to its three page URLs', () => {
+    expect(reactOwnedPatterns(['tournament'])).toEqual([
+      '/tournament',
+      '/tournament/create',
+      '/tournament/edit/:id',
+    ])
+  })
+
+  it('is empty for no areas or only unknown areas', () => {
+    expect(reactOwnedPatterns([])).toHaveLength(0)
+    expect(reactOwnedPatterns(['nope'])).toHaveLength(0)
+  })
+
+  it('expands all to every area pattern exactly once', () => {
+    const all = reactOwnedPatterns(['all'])
+    expect(all).toContain('/tournament')
+    expect(all).toContain('/tanding/gelanggang/:nomor/:halaman')
+    expect(all).toContain('/seni/jadwal')
+    expect(new Set(all).size).toBe(all.length)
+  })
+
+  it('accepts explicit /patterns for tests and ops', () => {
+    expect(reactOwnedPatterns(['/some/path'])).toEqual(['/some/path'])
+  })
+})
+
+describe('isReactOwnedPath — pattern matching', () => {
+  it('owns the whole tournament area but not its mutations', () => {
+    for (const path of ['/tournament', '/tournament/create', '/tournament/edit/5']) {
+      expect(isReactOwnedPath(path, 'tournament')).toBe(true)
+    }
+    expect(isReactOwnedPath('/tournament/', 'tournament')).toBe(true)
+    for (const path of ['/tournament/save', '/tournaments', '/kategori', '/']) {
+      expect(isReactOwnedPath(path, 'tournament')).toBe(false)
+    }
+  })
+
+  it('all owns pages but never server-only GETs', () => {
+    expect(isReactOwnedPath('/kategori', 'all')).toBe(true)
+    expect(isReactOwnedPath('/peserta/create/tanding', 'all')).toBe(true)
+    expect(isReactOwnedPath('/tanding/gelanggang/1/juri', 'all')).toBe(true)
+    expect(isReactOwnedPath('/seni/pool/3/timer', 'all')).toBe(true)
 
     for (const path of [
-      '/tournament/create',
-      '/tournament/edit/5',
-      '/tournament/save',
-      '/tournament/',
-      '/tournament/index',
-      '/tournament/seed/1',
-      '/tournaments',
-      '/kategori',
-      '/',
+      '/file/download',
+      '/pertandingan/cetak-jadwal/all',
+      '/pertandingan/cetak-jadwal-tanding/all',
+      '/pertandingan/export-pdf',
+      '/pertandingan/get-nilai',
+      '/pertandingan/bracket-info',
+      '/tanding/pengumuman-pemenang',
+      '/api/v2/csrf',
+      '/socket.io/',
+      '/css/app.css',
     ]) {
-      expect(isReactOwnedPath(path, 'tournament')).toBe(false)
+      expect(isReactOwnedPath(path, 'all')).toBe(false)
     }
   })
 
   it('returns false for everything when the flag is empty or unset', () => {
     expect(isReactOwnedPath('/tournament', '')).toBe(false)
     expect(isReactOwnedPath('/tournament', '   ')).toBe(false)
-    expect(isReactOwnedPath('/tournament', 'kategori')).toBe(false)
-  })
-
-  it('tolerates whitespace and mixed known/unknown keys', () => {
-    expect(isReactOwnedPath('/tournament', '  tournament  ')).toBe(true)
-    expect(isReactOwnedPath('/tournament', 'kategori,tournament')).toBe(true)
+    expect(isReactOwnedPath('/tournament', 'nope')).toBe(false)
   })
 
   it('reads process.env.REACT_PAGES by default', () => {
@@ -155,17 +192,19 @@ describe('isReactOwnedPath — exact matching', () => {
     expect(isReactOwnedPath('/tournament')).toBe(false)
 
     setReactPages('tournament')
-    expect(isReactOwnedPath('/tournament')).toBe(true)
-    expect(isReactOwnedPath('/tournament/create')).toBe(false)
+    expect(isReactOwnedPath('/tournament/create')).toBe(true)
 
-    setReactPages(' kategori ')
+    setReactPages('live')
+    expect(isReactOwnedPath('/tanding/gelanggang/1/juri')).toBe(true)
     expect(isReactOwnedPath('/tournament')).toBe(false)
   })
 })
 
 describe('serveWebApp — React-owned legacy paths', () => {
-  it('serves the SPA shell for GET /tournament when the area is enabled', async () => {
-    await expectSpaShell(await serveWebApp(appRequest('/tournament'), { pages: ['tournament'] }))
+  it('serves the SPA shell for tournament pages when the area is enabled', async () => {
+    for (const path of ['/tournament', '/tournament/create', '/tournament/edit/5']) {
+      await expectSpaShell(await serveWebApp(appRequest(path), { pages: ['tournament'] }))
+    }
   })
 
   it('honours REACT_PAGES when no options are passed (production call site)', async () => {
@@ -176,21 +215,13 @@ describe('serveWebApp — React-owned legacy paths', () => {
     expect(await serveWebApp(appRequest('/tournament'))).toBeNull()
   })
 
-  it('accepts an already-expanded exact path in options.pages', async () => {
-    await expectSpaShell(await serveWebApp(appRequest('/tournament'), { pages: ['/tournament'] }))
+  it('accepts an already-expanded pattern in options.pages', async () => {
+    await expectSpaShell(await serveWebApp(appRequest('/tournament/edit/7'), { pages: ['/tournament/edit/:id'] }))
   })
 
-  it('leaves sub-paths and other pages legacy (null)', async () => {
-    const options = { pages: ['tournament'] }
-    for (const path of [
-      '/tournament/create',
-      '/tournament/edit/5',
-      '/tournament/save',
-      '/tournament/',
-      '/tournament/seed/1',
-      '/kategori',
-      '/',
-    ]) {
+  it('leaves server-only GETs and other pages legacy (null)', async () => {
+    const options = { pages: ['all'] }
+    for (const path of ['/file/download', '/pertandingan/export-pdf', '/api/v2/csrf', '/css/app.css']) {
       expect(await serveWebApp(appRequest(path), options)).toBeNull()
     }
   })
