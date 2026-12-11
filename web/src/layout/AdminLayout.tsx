@@ -19,8 +19,8 @@ import { useTournamentsQuery } from '../queries'
  *   so no Bootstrap JS is needed.
  *
  * Deliberate differences (deferred, documented in `web/README.md`):
- * - the legacy "Buat Jadwal" sidebar CTAs are not rendered: generating a
- *   schedule is still a legacy jQuery action, not part of this page cutover,
+ * - the legacy "Buat Jadwal" sidebar CTAs are not rendered: schedule
+ *   generation lives on the Jadwal screens, not in the shell,
  * - icons are inline SVG from `feather-icons` instead of `<i data-feather>`
  *   plus the runtime `feather.replace()`,
  * - the settings dropdown in the topbar has no dropdown JS (it only shows on

@@ -1,9 +1,10 @@
 # DigiSilat web — React admin (Phase 2)
 
-React 19 + Vite + TypeScript SPA, styled with the legacy Bootstrap/AdminKit
-markup and the legacy `/css/app.css`. Phase 2 ports the legacy admin shell and
-the `/tournament` list page; the Bun/Elysia server serves the built SPA when
-`REACT_PAGES=tournament`. The rest of the legacy app is untouched.
+React 19 + Vite + TypeScript SPA for every DigiSilat page (admin and arena),
+styled with the legacy Bootstrap/AdminKit markup, `/css/app.css` and the
+live-screen stylesheets. The Bun server serves the built SPA for every page
+GET by default (`REACT_PAGES` can narrow that for dev); Edge.js and jQuery are
+gone. Tables use `react-data-table-component` through the shared `DataTable`.
 
 This package is **built here, served by the Bun app**. It does not start an
 API server and never talks to a different origin.
