@@ -1,6 +1,6 @@
 /**
  * Helper conformance: exact markup produced by the legacy framework globals.
- * Strings below are quoted from the oracle capture (fixtures/legacy/http/...),
+ * Strings below are quoted from the oracle capture (legacy/fixtures/http/...),
  * so a change here is a UI regression.
  */
 import { describe, expect, it } from 'bun:test'
@@ -11,7 +11,7 @@ import { createRenderer, renderView } from '../../src/views/index'
 const root = join(import.meta.dir, '..', '..')
 
 function fixture(rel: string): string {
-  return readFileSync(join(root, 'fixtures/legacy', rel), 'utf8')
+  return readFileSync(join(root, 'legacy/fixtures', rel), 'utf8')
 }
 
 const ctx = { csrfToken: 'TOKEN', url: '/', activeTournament: null }

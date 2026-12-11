@@ -1,7 +1,7 @@
 # Legacy route manifest for golden-fixture capture.
 #
 # Format: <slug> <path> <required|optional>
-#   slug     directory name under fixtures/legacy/http/
+#   slug     directory name under legacy/fixtures/http/
 #   path     GET path on the legacy app
 #   required capture fails (non-zero exit) if the route does not return 200
 #

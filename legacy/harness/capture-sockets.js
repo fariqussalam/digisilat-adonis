@@ -11,7 +11,7 @@
  *   { query, emit: {event,payload}, receive: {event,payload}, extra? }
  *
  * Mutating scenarios (kontrol-ronde, input-skor) run against the throwaway DB
- * copy created by scripts/legacy-harness/entrypoint.sh, so they never touch
+ * copy created by legacy/harness/entrypoint.sh, so they never touch
  * the committed database. Timestamps written during capture are masked to
  * __CAPTURE_TIME__ so the fixtures stay byte-stable across runs.
  */

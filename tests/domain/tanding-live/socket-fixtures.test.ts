@@ -1,6 +1,6 @@
 /**
  * Socket-fixture replays for the tanding scenarios
- * (`fixtures/legacy/socket/tanding-*.json`).
+ * (`legacy/fixtures/socket/tanding-*.json`).
  *
  * The three DB-backed scenarios are replayed through the **domain** (the same
  * mutations the realtime handlers call) in capture order — `input-skor` was

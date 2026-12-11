@@ -23,7 +23,21 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
 
 # ---------------------------------------------------------------------------
-# Stage 2 — runtime image
+# Stage 2 — React SPA build (web/dist, served at /app/ and cut-over URLs)
+# ---------------------------------------------------------------------------
+FROM oven/bun:1.4.5 AS web-build
+WORKDIR /app
+COPY web/package.json web/bun.lock ./web/
+RUN cd web && bun install --frozen-lockfile
+# The SPA imports the zod contracts via `@shared/*` (../shared from web/).
+COPY shared ./shared
+# shared/*.ts imports zod; reuse the production dependency layer.
+COPY --from=deps /app/node_modules ./node_modules
+COPY web ./web
+RUN cd web && bun run build
+
+# ---------------------------------------------------------------------------
+# Stage 3 — runtime image
 # ---------------------------------------------------------------------------
 FROM oven/bun:1.4.5
 
@@ -54,17 +68,20 @@ COPY --from=deps /app/node_modules ./node_modules
 # The application (see .dockerignore for what never enters the image).
 COPY package.json bun.lock tsconfig.json bunfig.toml drizzle.config.ts ./
 COPY src ./src
+COPY shared ./shared
 COPY resources ./resources
 COPY public ./public
 COPY templates ./templates
 COPY drizzle ./drizzle
+# `shared/` is imported by the server/src API; `web/dist` is the built SPA.
+COPY --from=web-build /app/web/dist ./web/dist
 
 # Self-contained first boot: the committed golden seed, bundled as a seed copy.
-COPY fixtures/legacy/db/digisilat.seed.sqlite ./seed/digisilat.seed.sqlite
+COPY seed/digisilat.seed.sqlite ./seed/digisilat.seed.sqlite
 
 # The checkout may contain 0600 files; the non-root `bun` user must be able to
 # read the app, assets and dependencies. Directories get +x only where needed.
-RUN chmod -R a+rX /app/src /app/resources /app/public /app/templates /app/drizzle /app/seed /app/node_modules \
+RUN chmod -R a+rX /app/src /app/shared /app/resources /app/public /app/templates /app/drizzle /app/seed /app/web/dist /app/node_modules \
  && chmod a+r /app/package.json /app/bun.lock /app/tsconfig.json /app/bunfig.toml /app/drizzle.config.ts
 
 # Entrypoint: import the bundled seed into the data volume when DB_PATH is

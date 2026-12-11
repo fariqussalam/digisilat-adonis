@@ -10,7 +10,7 @@ landed, the exact gate command(s) and the result. Unverified claims do not go he
   (`legacy/public -> ../public`, etc.).
 - Harness updated (`Dockerfile`, `entrypoint.sh`, `prepare-app.sh`, `capture*.{sh,js}`,
   `seed-db.sh`) to app root `/app/legacy` and `/work/legacy`.
-- Gate: `scripts/legacy-harness/capture.sh --rebuild` → **every fixture hash
+- Gate: `legacy/harness/capture.sh --rebuild` → **every fixture hash
   identical** to the pre-move capture (only `meta.json` changed: git sha +
   `app_root: /app/legacy`). Native Node 14 oracle still boots.
 
@@ -22,7 +22,7 @@ landed, the exact gate command(s) and the result. Unverified claims do not go he
   (`csrfToken`, `url`, `activeTournament`) resolved above globals.
 - Gate:
   - `GET /` rendered from the seed DB → **byte-identical** to
-    `fixtures/legacy/http/index/body.html` (7,761 B, `tests/views/index-parity.test.ts`).
+    `legacy/fixtures/http/index/body.html` (7,761 B, `tests/views/index-parity.test.ts`).
   - No-active-tournament page → byte-identical to a new oracle capture
     (`tests/views/fixtures/index-no-tournament.html`); confirmed against the live
     legacy app that the `Turnamen : undefined` badge quirk is real.
@@ -132,7 +132,7 @@ Suites (app on :3000, oracle on :13333, freshly seeded DB, `scripts/verify.sh --
   first-boot seed import, `data/` volume, opt-in Chromium), `.dockerignore`,
   `scripts/docker-smoke.sh`, `README.md`, `docs/SECURITY.md`, `docs/OPERATIONS.md`.
   Decision: the 126 KB golden seed ships in the image so `docker run` is
-  self-contained; `legacy/`, `fixtures/` and tests never enter the image.
+  self-contained; `legacy/` and tests never enter the image.
 - Optional `APP_BASIC_AUTH` gate is now actually enforced (constant-time
   compare, 401 + `WWW-Authenticate`, off by default) — docs updated.
 - `docs/DEVIATIONS.md` is the canonical deviation register.

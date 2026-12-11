@@ -6,7 +6,7 @@
 # napi-v3, which happens to work on newer Node too, but the Adonis 4.1 stack
 # itself is untested beyond Node 14).
 #
-# Build context: a clean copy of the repository created by scripts/legacy-harness/run.sh
+# Build context: a clean copy of the repository created by legacy/harness/run.sh
 # (i.e. .legacy-harness/buildroot), so nothing here runs against the working tree.
 FROM node:14-buster
 

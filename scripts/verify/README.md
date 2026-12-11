@@ -1,8 +1,8 @@
 # DigiSilat verification harness
 
 Parity runners for the Bun/SQLite rewrite. Every suite compares the new app to
-the **committed legacy fixtures** in `fixtures/legacy/` (captured by
-`scripts/legacy-harness/`), not to live legacy behaviour. The same runners can
+the **committed legacy fixtures** in `legacy/fixtures/` (captured by
+`legacy/harness/`), not to live legacy behaviour. The same runners can
 target the legacy oracle itself, which is how the harness proves itself.
 
 ```
@@ -10,7 +10,7 @@ scripts/verify/
 ├── http-parity.ts        status + normalised HTML/header parity, 19 routes
 ├── service-parity.ts     deep-equal of the 9 service fixtures through adapters/services.ts
 ├── socket-parity.ts      6 recorded socket.io scenarios + lost-update concurrency test
-├── db-parity.ts          row counts + sampled rows + PRAGMA checks against fixtures/legacy/db/seed.json
+├── db-parity.ts          row counts + sampled rows + PRAGMA checks against legacy/fixtures/db/seed.json
 ├── screenshots.ts        Chromium screenshots + dependency-free per-pixel diff
 ├── adapters/services.ts  domain-function + importer-cleanup contract (documented below)
 ├── adapters/routes.ts    lazy import of src/routes/manifest.ts for the --all sweep
@@ -21,7 +21,7 @@ scripts/verify.sh         runs the suites whose target is configured, prints a s
 ```
 
 Nothing here modifies `fixtures/**`. Regenerating fixtures is the legacy
-harness's job (`scripts/legacy-harness/capture.sh`).
+harness's job (`legacy/harness/capture.sh`).
 
 ---
 
@@ -31,12 +31,12 @@ This proves the harness + normalisation are correct. It must be 100 % green.
 
 ```bash
 # 1. boot the oracle (Docker, node:14) on 127.0.0.1:13333 — a fresh throwaway DB
-scripts/legacy-harness/run.sh --no-build
+legacy/harness/run.sh --no-build
 
 # 2. run the suites against it
 bun scripts/verify/http-parity.ts   --base-url http://127.0.0.1:13333
 bun scripts/verify/socket-parity.ts --base-url http://127.0.0.1:13333
-bun scripts/verify/db-parity.ts     --db fixtures/legacy/db/digisilat.seed.sqlite
+bun scripts/verify/db-parity.ts     --db seed/digisilat.seed.sqlite
 
 # full GET sweep, oracle vs itself (P6 acceptance mode must be 100%):
 bun scripts/verify/http-parity.ts --all \
@@ -50,7 +50,7 @@ bun scripts/verify/screenshots.ts \
   --base-url http://127.0.0.1:13333 --legacy-url http://127.0.0.1:13333
 
 # 3. stop the oracle
-scripts/legacy-harness/run.sh --stop
+legacy/harness/run.sh --stop
 ```
 
 Measured on the committed fixtures (oracle freshly restarted):
@@ -101,7 +101,7 @@ bun scripts/verify/http-parity.ts --base-url <url> [options]
 | option | meaning |
 |---|---|
 | `--base-url` | target (env `BASE_URL`) |
-| `--fixtures-dir` | default `fixtures/legacy/http` |
+| `--fixtures-dir` | default `legacy/fixtures/http` |
 | `--routes a,b,c` | fixture slugs **or** exact paths (`index`, `/kategori`); with `--all`, manifest path filters (exact or trailing `*`) |
 | `--all` | full GET sweep from `src/routes/manifest.ts`; needs `--legacy-url` |
 | `--legacy-url` | oracle/reference URL for `--all` (also `LEGACY_URL`) |
@@ -141,7 +141,7 @@ Requests **every read-only GET route** in `src/routes/manifest.ts` (44 concrete
 checks from 44 GET registrations) from both servers:
 
 * **Parametrised routes derive every ID from the golden seed at runtime** —
-  never hardcoded. `deriveSweepIds()` reads `fixtures/legacy/db/seed.json`,
+  never hardcoded. `deriveSweepIds()` reads `legacy/fixtures/db/seed.json`,
   removes the rows `LEGACY_CLEANUP` documents as dropped (e.g. officials#1,
   which is a dangling tournament-3 row the importer removes), and picks the
   lowest surviving id for the active tournament. The report records the exact
@@ -181,7 +181,7 @@ checks from 44 GET registrations) from both servers:
 ### Normalisation rules (HTTP)
 
 The only built-in masks are the four Shield CSRF markup forms, applied exactly
-like `scripts/legacy-harness/capture-routes.js`:
+like `legacy/harness/capture-routes.js`:
 
 ```
 data-csrf="…"                  -> data-csrf="__CSRF_TOKEN__"
@@ -337,7 +337,7 @@ bun scripts/verify/socket-parity.ts --base-url <url> [--concurrency N] [options]
 bun scripts/verify/db-parity.ts [--db data/digisilat.sqlite] [--cleanup auto|on|off] [options]
 ```
 
-Compares the DB to `fixtures/legacy/db/seed.json` (all 18 seeded tables):
+Compares the DB to `legacy/fixtures/db/seed.json` (all 18 seeded tables):
 
 * table presence (failure unless the mapping says optional),
 * mapped column presence (`PRAGMA table_info`),
@@ -399,7 +399,7 @@ snapshot in `adapters/services.ts` is used and called out in the notes.
 
 | value | behaviour |
 |---|---|
-| `auto` (default) | strict, **except** when the DB file's sha256 equals `fixtures/legacy/db/meta.json.seed_sha256` — the legacy seed itself has 6 documented dangling FKs (hard-deleted tournament #3, audit 02 §9) and is tolerated for the self-test |
+| `auto` (default) | strict, **except** when the DB file's sha256 equals `legacy/fixtures/db/meta.json.seed_sha256` — the legacy seed itself has 6 documented dangling FKs (hard-deleted tournament #3, audit 02 §9) and is tolerated for the self-test |
 | `strict` | any `foreign_key_check` row fails |
 | `warn` | violations reported but tolerated |
 | `skip` | check not run |
@@ -526,10 +526,10 @@ Every runner supports `--json`, whose schema is:
 | Legacy seni `dewan`/`display` rendered `printed_url="?for_printed=1"` because `SeniController.halaman` never passed `current_url` (audit 01 §14.7); the rewrite passes the full path+query | `--all` masks that one input value on both sides and reports `accepted-deviation: seni-current-url`; it is not counted as a failure. |
 | P1 importer intentionally drops 9 legacy rows and normalises `alasan_kemenangan` | `db-parity --cleanup auto` applies `LEGACY_CLEANUP`/`expectedCleanCounts()` + `db-mapping.json#expectedCleanup`, reports the deltas as `expected cleanup` skips, and still verifies the raw label column. |
 | Full GET sweep cannot safely fetch the 10 GET-side-effect routes | reported as documented SKIPs; `--include-mutating` opts in on throwaway DBs only. `/file/download` is a documented §6 deviation SKIP. |
-| `undian` fixtures require the `is_locked` column from the last migration | the seed DB fixture is captured *after* `migration:run` (`fixtures/legacy/db/meta.json`); use `digisilat.seed.sqlite`, not the committed repo DB. |
+| `undian` fixtures require the `is_locked` column from the last migration | the seed DB fixture is captured *after* `migration:run` (`legacy/fixtures/db/meta.json`); use `digisilat.seed.sqlite`, not the committed repo DB. |
 
 If a fixture itself looks wrong, **report it — do not edit it**. Fixtures are
-regenerated only through `scripts/legacy-harness/capture.sh` and are
+regenerated only through `legacy/harness/capture.sh` and are
 byte-compared by that harness.
 
 ---

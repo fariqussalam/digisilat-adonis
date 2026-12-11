@@ -306,7 +306,7 @@
 
       <text class="x" x="890" y="834" letter-spacing="1.2">ALSO ON DISK</text>
       <text class="s" x="890" y="854">web/dist · resources/views · public/ + uploads</text>
-      <text class="s" x="890" y="872">templates · exported · fixtures/legacy</text>
+      <text class="s" x="890" y="872">templates · exported · legacy/fixtures</text>
       <text class="s" x="890" y="890">frozen, built or generated at runtime</text>
     </svg>
     <figcaption>
@@ -524,7 +524,7 @@
           <tr><td>bun src/server.ts</td><td>The runtime in Figure 1. <code>PORT</code>, <code>DB_PATH</code>, <code>REACT_PAGES</code>, <code>APP_BASIC_AUTH</code> are the operational switches.</td></tr>
           <tr><td>bun test</td><td>Unit, contract and parity tests; the suite runs the same frozen fixtures as the gate.</td></tr>
           <tr><td>bun run typecheck</td><td><code>tsc --noEmit</code> over server, shared contracts and tests (strict).</td></tr>
-          <tr><td>scripts/verify.sh</td><td>Parity gate: HTTP, services, socket, DB and screenshots against <code>fixtures/legacy/</code>; optional oracle on :13333 via the Docker harness. Must run with <code>REACT_PAGES</code> unset.</td></tr>
+          <tr><td>scripts/verify.sh</td><td>Parity gate: HTTP, services, socket, DB and screenshots against <code>legacy/fixtures/</code>; optional oracle on :13333 via the Docker harness. Must run with <code>REACT_PAGES</code> unset.</td></tr>
           <tr><td>docker build</td><td><code>oven/bun:1.4.5</code>, non-root <code>bun</code> user, <code>/app/data</code> volume; the entrypoint imports the bundled seed when the DB volume is empty.</td></tr>
         </tbody>
       </table>
@@ -533,7 +533,7 @@
       <div class="status">
         <div>
           <h3>Frozen</h3>
-          <p><b>46 Edge templates</b>, the <code>public/</code> tree, XLSX/DOCX templates, and <code>fixtures/legacy/</code>. Treated as byte-level contracts; drift is a failure, not a style question.</p>
+          <p><b>46 Edge templates</b>, the <code>public/</code> tree, XLSX/DOCX templates, and <code>legacy/fixtures/</code>. Treated as byte-level contracts; drift is a failure, not a style question.</p>
         </div>
         <div>
           <h3>Not deployed</h3>

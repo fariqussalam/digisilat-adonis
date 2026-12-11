@@ -140,7 +140,7 @@ seeded from the same manifest and the server must fall back to the SPA shell for
 exactly the routes the UI owns.
 
 **The oracle stays until Phase 7.** While React areas are cut over, the legacy
-app can still be booted (`scripts/legacy-harness/`) to capture screenshots and
+app can still be booted (`legacy/harness/`) to capture screenshots and
 behaviour for any area that is not yet migrated. The `scripts/verify.sh` gate
 applies to **unmigrated** routes only; migrated routes get the new gates (§10).
 
@@ -870,7 +870,7 @@ The frozen-UI gate is replaced by a layered gate; every layer runs in CI.
 | Security | traversal/upload/CSRF/socket-auth tests | every phase |
 | Legacy parity | existing `scripts/verify.sh` | **unmigrated routes only** |
 
-The legacy harness (`scripts/legacy-harness/`, Docker) remains the source of
+The legacy harness (`legacy/harness/`, Docker) remains the source of
 truth for any screen that is not yet React. Keep it runnable locally; it does not
 need to run in CI (slow), but the parity suite should run nightly while
 migration is in progress.
@@ -1071,4 +1071,4 @@ tests; existing tournaments unaffected.
 | Performance gate | `scripts/verify/perf.ts`, `docs/PERFORMANCE.md` |
 | Security backlog | `docs/SECURITY.md` |
 | Accepted deviations | `docs/DEVIATIONS.md` |
-| Legacy reference | `legacy/`, `fixtures/legacy/`, `scripts/legacy-harness/` |
+| Legacy reference | `legacy/`, `legacy/fixtures/`, `legacy/harness/` |

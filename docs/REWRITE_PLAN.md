@@ -3,7 +3,7 @@
 Status: **approved plan, execution starts at Phase 0**
 Branch: `rewrite` · Base: `master` @ `5ab4049`
 Audit evidence: `docs/audit/01..08` (≈4,900 lines, 8 subsystem audits)
-Oracle: `scripts/legacy-harness/` + `fixtures/legacy/` (61 byte-stable golden fixtures)
+Oracle: `legacy/harness/` + `legacy/fixtures/` (61 byte-stable golden fixtures)
 
 ---
 
@@ -115,8 +115,8 @@ Bun 1.4 (TypeScript, strict)
 ├── exported/                runtime export output (gitignored content, dir kept)
 ├── data/                    runtime SQLite DB (gitignored)
 ├── legacy/                  legacy Adonis app (moved; oracle/reference only)
-├── fixtures/legacy/         committed golden fixtures (61 files)
-├── scripts/legacy-harness/  oracle harness (docker node:14)
+├── legacy/fixtures/         committed golden fixtures (61 files)
+├── legacy/harness/  oracle harness (docker node:14)
 ├── scripts/verify/          parity suites (http/services/socket/screenshots/db)
 ├── drizzle/                 generated migrations
 ├── docs/audit/              the 8 audits
@@ -162,11 +162,11 @@ These are the acceptance surface; parity tests assert them.
 * `tandingPayload(matchId)` → `{id, ronde, merah{biru{…pesilat with kelas+kontingen}}, kelas, nomor_partai, pemenang:"-", dewanJuri:{"1".."5":{nama,nomorJuri,penilaian:[{sudut,ronde,indikator,nilai,nilaiString}]}}, skor_merah?, skor_biru?, alasan_kemenangan?, updated_at?}`
 * `seniPayload(matchId)` → the TUNGGAL/REGU vs GANDA juri trees with `skor_akhir` subtree.
 
-These composers are the single place where legacy shape is encoded, unit-tested against `fixtures/legacy/services/*.json` and `fixtures/legacy/socket/*.json`.
+These composers are the single place where legacy shape is encoded, unit-tested against `legacy/fixtures/services/*.json` and `legacy/fixtures/socket/*.json`.
 
 ### 4.3 Migration / import
 
-`bun run db:import --from legacy/database/digisilat.sqlite` (or `fixtures/legacy/db/digisilat.seed.sqlite`):
+`bun run db:import --from legacy/database/digisilat.sqlite` (or `seed/digisilat.seed.sqlite`):
 
 1. apply pending legacy migration (`is_locked`) conceptually during import,
 2. normalise enums (`"Menang Teknk"` → `MENANG_TEKNIK` + label map), booleans → 0/1,
@@ -225,14 +225,14 @@ Everything the UI does **on the happy path** must remain identical. Any deviatio
 
 Four independent oracles, all driven by the committed fixtures:
 
-1. **HTTP HTML parity** — boot the new app on `fixtures/legacy/db/digisilat.seed.sqlite`, request the 19 captured routes (+ extend to all 73), normalise CSRF/timestamps, diff against `fixtures/legacy/http/<slug>/body.html`. `scripts/verify/http-parity.ts`. Targets: 0 diff.
+1. **HTTP HTML parity** — boot the new app on `seed/digisilat.seed.sqlite`, request the 19 captured routes (+ extend to all 73), normalise CSRF/timestamps, diff against `legacy/fixtures/http/<slug>/body.html`. `scripts/verify/http-parity.ts`. Targets: 0 diff.
 2. **Service-level parity** — re-run the 9 service scenarios (`tournament-list`, `kategori-list`, `kelas-list`, `kontingen-list`, `pertandingan-list`, `tanding-pertandingan-data-13`, `seni-pertandingan-data-5`, `rekap-juara-kelas-3`, known-error `rekap-medali`) in-process and deep-equal the JSON fixtures.
 3. **Socket parity** — replay the 6 socket scenarios (`tanding-get-data`, `input-skor`, `kontrol-ronde`, `timer-command`, `refresh-pertandingan`, `seni-get-data`) against the new server with `socket.io-client@4.1.3` and compare emitted payloads; add a concurrency test (10 parallel `input-skor`) proving no lost updates.
 4. **Visual regression** — Playwright (`mcr.microsoft.com/playwright:v1.61.1-noble` or local cached Chromium) screenshots of every page for legacy vs new, desktop + 1366×768 arena layout; pixel diff threshold documented per page.
 
 Plus:
 
-* **DB parity**: import seed → row counts + sampled rows + `foreign_key_check` + `integrity_check` must match `fixtures/legacy/db/seed.json`.
+* **DB parity**: import seed → row counts + sampled rows + `foreign_key_check` + `integrity_check` must match `legacy/fixtures/db/seed.json`.
 * **Export parity**: regenerate XLSX/DOCX for the same inputs, unzip and compare normalised XML (sans timestamps); PDF: compare page count/orientation and text extraction.
 * **Unit tests** (`bun test`): bracket generation across 2..19 and 20+ participants, bye placement, scheduling distribution, tanding scoring/winner propagation, seni formulas (fixtures: tunggal total 456, ganda total 216), rekap medal ordering/ties, enum/label maps.
 * **Smoke**: `docker build` + run on a fresh volume, import, hit every route.
@@ -248,7 +248,7 @@ Plus:
 ### Phase 0 — Groundwork & spikes (blocking)
 | Task | Owner | Scope | Exit criteria |
 |---|---|---|---|
-| P0.1 Move legacy app to `legacy/`, re-point harness (`LEGACY_ROOT=legacy`), keep `public/`, `templates/`, `resources/views/` at root | lead | `legacy/**`, `scripts/legacy-harness/**`, `.gitignore` | harness `run.sh` + `capture.sh` still reproduce identical fixture hashes |
+| P0.1 Move legacy app to `legacy/`, re-point harness (`LEGACY_ROOT=legacy`), keep `public/`, `templates/`, `resources/views/` at root | lead | `legacy/**`, `legacy/harness/**`, `.gitignore` | harness `run.sh` + `capture.sh` still reproduce identical fixture hashes |
 | P0.2 Scaffold Bun app: package.json/tsconfig/bunfig/env/config, Elysia boot, static mounts, error pages, dev script | foundation | `package.json`, `src/server.ts`, `src/app.ts`, `src/config.ts`, `src/static/**` | `bun run dev` serves `/public/css/app.css` with legacy headers |
 | P0.3 View adapter (edge.js) + helpers + route-name registry; render all 46 templates | lead | `src/views/**` | conformance test renders all 46 templates; index/tournament/kategori posts render without error |
 | P0.4 Realtime skeleton: `io.bind(engine)`, path routing, room join, one echo event | tanding-live | `src/realtime/**` | e2e socket test passes on the app server |
@@ -292,7 +292,7 @@ Exit: complete verification suite green; `docker build && docker run` serves the
 | **schedule** | undian, bracket, jadwal tanding, rekap, XLSX | `src/domain/{undian,bracket,jadwal-tanding,rekap}*`, `src/exports/xlsx.ts` |
 | **tanding-live** | realtime layer, tanding scoring/lifecycle, PDF | `src/realtime/**`, `src/domain/tanding-live*`, `src/exports/pdf.ts` |
 | **seni** | pool scheduling, seni scoring/publish, DOCX | `src/domain/{jadwal-seni,seni-live}*`, `src/exports/docx.ts` |
-| **verify** | fixture runners, visual regression, DB/export parity | `scripts/verify/**`, `fixtures/` (read-only) |
+| **verify** | fixture runners, visual regression, DB/export parity | `scripts/verify/**`, `legacy/fixtures/` (read-only) |
 
 Rules: each agent works only inside its scope; shared tasks carry the scope; interfaces (`src/db/repos.ts`, `src/views/index.ts`, `src/realtime/contract.ts`) are owned by lead/data and frozen before fan-out; the lead reviews every merge boundary and runs `scripts/verify.sh`.
 

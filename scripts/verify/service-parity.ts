@@ -81,7 +81,7 @@ const CALLS: Record<string, CallSpec> = {
   'tanding-pertandingan-data-13': { method: 'getTandingMatchData', args: [13] },
   'seni-pertandingan-data-5': { method: 'getSeniMatchData', args: [5] },
   'rekap-juara-kelas-3': { method: 'getRekapJuara', args: [3] },
-  // Recorded in fixtures/legacy/services/_errors.json, not in _index.json.
+  // Recorded in legacy/fixtures/services/_errors.json, not in _index.json.
   'rekap-medali': { method: 'getRekapMedali', args: [], knownError: true },
 }
 
@@ -92,7 +92,7 @@ function usage(): string {
   return `Usage: bun scripts/verify/service-parity.ts [options]
 
 Options:
-  --fixtures-dir <dir>       Service fixtures (default fixtures/legacy/services)
+  --fixtures-dir <dir>       Service fixtures (default legacy/fixtures/services)
   --adapter <file>           Explicit adapter module (also VERIFY_SERVICES_ADAPTER)
   --tournament-id <id>       Active tournament for legacy-style exports (default 5)
   --fixtures <a,b,c>         Only these fixture names

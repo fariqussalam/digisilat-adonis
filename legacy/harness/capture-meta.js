@@ -51,7 +51,7 @@ function main () {
   const seedDb = path.join(OUT_ROOT, 'db', 'digisilat.seed.sqlite')
 
   const meta = {
-    generated_by: 'scripts/legacy-harness/capture.sh',
+    generated_by: 'legacy/harness/capture.sh',
     git: {
       branch: process.env.GIT_BRANCH || null,
       sha: process.env.GIT_SHA || null,

@@ -5,7 +5,7 @@
  * read-only URLs.
  *
  * PARAMETER IDS ARE DERIVED FROM THE GOLDEN SEED, NEVER HARDCODED.
- * `deriveSweepIds()` reads `fixtures/legacy/db/seed.json`, removes the rows the
+ * `deriveSweepIds()` reads `legacy/fixtures/db/seed.json`, removes the rows the
  * P1 importer documents as dropped (`LEGACY_CLEANUP`, passed in by the runner),
  * and picks the lowest surviving id per table for the active tournament:
  *

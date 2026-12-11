@@ -1,25 +1,22 @@
-# Digisilat CMS + Frontend
+# Legacy DigiSilat — oracle only
 
-This is the fullstack boilerplate for AdonisJs, it comes pre-configured with.
+The AdonisJS 4.1 application, kept **only** as the behavioural oracle for the
+Bun rewrite. Nothing in this directory is part of the running app; the parity
+suite boots it in Docker on demand (`legacy/harness/`) and compares captures.
 
-1. Bodyparser
-2. Session
-3. Authentication
-4. Web security middleware
-5. CORS
-6. Edge template engine
-7. Lucid ORM
-8. Migrations and seeds
+| Path | Role |
+|---|---|
+| `app/`, `config/`, `database/`, `start/`, `server.js`, `ace` | the legacy Adonis source |
+| `fixtures/` | committed golden captures (HTTP, services, socket, DB) read by `scripts/verify.sh` |
+| `harness/` | Docker harness that boots the oracle and regenerates `fixtures/` |
+| `samples/exported/` | historic bracket XLSX outputs, kept as reference data |
+| `public/`, `resources/`, `templates/`, `exported/` | **symlinks to the root trees** |
 
-## Setup
+The root `public/`, `resources/views/` and `templates/` trees are *not* legacy
+dead weight: the Bun app serves and renders them today. They are symlinked into
+this directory so the oracle sees exactly the same bytes. At Phase 7 the legacy
+app and `fixtures/` can be deleted; the runtime trees stay.
 
-run `npm install`.
-
-
-### Migrations
-
-Run the following command to run startup migrations.
-
-```js
-adonis migration:run
-```
+The production/test seed lives at `../seed/digisilat.seed.sqlite` (Docker first
+boot and the test suite). `fixtures/db/` keeps the captured copy used for hashes
+and provenance; `seed/` is the one the app reads.

@@ -1,9 +1,9 @@
 /**
  * Fixture lookup helpers.
  *
- * All fixtures are committed under `fixtures/legacy/` and are READ-ONLY for the
+ * All fixtures are committed under `legacy/fixtures/` and are READ-ONLY for the
  * verify harness. Runners never write into that tree; regenerating fixtures is
- * the legacy harness's job (`scripts/legacy-harness/capture.sh`).
+ * the legacy harness's job (`legacy/harness/capture.sh`).
  */
 
 import { existsSync } from 'node:fs'
@@ -64,19 +64,19 @@ export interface ServiceErrorFixture {
 export const REPO_ROOT = resolve(import.meta.dir, '../../..')
 
 export function defaultHttpFixturesDir(): string {
-  return join(REPO_ROOT, 'fixtures/legacy/http')
+  return join(REPO_ROOT, 'legacy/fixtures/http')
 }
 
 export function defaultServiceFixturesDir(): string {
-  return join(REPO_ROOT, 'fixtures/legacy/services')
+  return join(REPO_ROOT, 'legacy/fixtures/services')
 }
 
 export function defaultSocketFixturesDir(): string {
-  return join(REPO_ROOT, 'fixtures/legacy/socket')
+  return join(REPO_ROOT, 'legacy/fixtures/socket')
 }
 
 export function defaultDbDir(): string {
-  return join(REPO_ROOT, 'fixtures/legacy/db')
+  return join(REPO_ROOT, 'legacy/fixtures/db')
 }
 
 export function artifactsDir(): string {

@@ -14,9 +14,9 @@ import { join } from 'node:path'
 import { importDatabase } from '../../../src/db/import'
 
 export const REPO_ROOT = join(import.meta.dir, '..', '..', '..')
-export const FIXTURES_ROOT = join(REPO_ROOT, 'fixtures', 'legacy')
+export const FIXTURES_ROOT = join(REPO_ROOT, 'legacy', 'fixtures')
 export const HTTP_FIXTURES = join(FIXTURES_ROOT, 'http')
-export const SEED_DB = join(FIXTURES_ROOT, 'db', 'digisilat.seed.sqlite')
+export const SEED_DB = join(REPO_ROOT, 'seed', 'digisilat.seed.sqlite')
 export const APP_KEY = 'test-only-digisilat-bun-rewrite-0123456789abcdef'
 
 export interface TempApp {

@@ -4,7 +4,7 @@
  * Imports the legacy AdonisJS SQLite database into the cleaned rewrite schema.
  *
  * Defaults:
- *   --from   fixtures/legacy/db/digisilat.seed.sqlite   (26 migrations applied)
+ *   --from   seed/digisilat.seed.sqlite   (26 migrations applied)
  *   --out    config.paths.dbFile  (data/digisilat.sqlite)
  *   --report data/migration_report.json
  *
@@ -43,7 +43,7 @@ interface Options {
 
 function parseArgs(argv: string[]): Options {
   const opts: Options = {
-    from: join(config.paths.fixtures, 'db', 'digisilat.seed.sqlite'),
+    from: config.paths.seed,
     out: config.paths.dbFile,
     report: join(config.paths.data, 'migration_report.json'),
   }
@@ -244,7 +244,7 @@ function insertRows(
 /**
  * Rows the importer deliberately drops (audit 02 §9.4/§10.4). Exported so the
  * DB-parity verifier can derive the expected clean counts instead of asserting
- * the pre-cleanup `fixtures/legacy/db/meta.json` counts.
+ * the pre-cleanup `legacy/fixtures/db/meta.json` counts.
  */
 export const LEGACY_CLEANUP = {
   dropped: [
@@ -874,7 +874,7 @@ export function importDatabase(options: Options): ImportResult {
       dropped: cleaned.dropped,
       dropped_count: cleaned.dropped.length,
       parity: {
-        against: 'fixtures/legacy/db/meta.json (pre-cleanup counts)',
+        against: 'legacy/fixtures/db/meta.json (pre-cleanup counts)',
         note:
           'Untouched tables equal meta.json exactly. The deltas below are the deliberate cleanups from audit 02 §9; ' +
           '`tanding_penilaian`/`seni_penilaian` are derived from the legacy JSON blobs and do not exist in meta.json.',

@@ -32,12 +32,6 @@ legacy
 tests
 scripts
 docs
-fixtures/*
-!fixtures/legacy/
-fixtures/legacy/*
-!fixtures/legacy/db/
-fixtures/legacy/db/*
-!fixtures/legacy/db/digisilat.seed.sqlite
 
 # Repo metadata not used by the app
 LICENSE
