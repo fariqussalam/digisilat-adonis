@@ -69,7 +69,6 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json bun.lock tsconfig.json bunfig.toml drizzle.config.ts ./
 COPY src ./src
 COPY shared ./shared
-COPY resources ./resources
 COPY public ./public
 COPY templates ./templates
 COPY drizzle ./drizzle
@@ -81,7 +80,7 @@ COPY seed/digisilat.seed.sqlite ./seed/digisilat.seed.sqlite
 
 # The checkout may contain 0600 files; the non-root `bun` user must be able to
 # read the app, assets and dependencies. Directories get +x only where needed.
-RUN chmod -R a+rX /app/src /app/shared /app/resources /app/public /app/templates /app/drizzle /app/seed /app/web/dist /app/node_modules \
+RUN chmod -R a+rX /app/src /app/shared /app/public /app/templates /app/drizzle /app/seed /app/web/dist /app/node_modules \
  && chmod a+r /app/package.json /app/bun.lock /app/tsconfig.json /app/bunfig.toml /app/drizzle.config.ts
 
 # Entrypoint: import the bundled seed into the data volume when DB_PATH is

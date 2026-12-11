@@ -7,11 +7,11 @@
  *  - `legacy/app/Controllers/Http/PesertaController.js`
  * with the domain work in `src/domain/{tournament,kategori,peserta,uploads}.ts`.
  *
- * Contract kept verbatim: view names (`tournament.index`, `kategori.create_seni`,
- * `peserta.create-group-tanding.edge`, …), view locals and their field names,
- * form field names/quirks (`type` from the body vs the path), and **302**
- * redirects to the legacy targets (`/tournament`, `/kategori`,
- * `/peserta/tanding|seni|official`, `/peserta/create-group/:type`).
+ * Contract kept verbatim: form field names/quirks (`type` from the body vs the
+ * path) and **302** redirects to the legacy targets (`/tournament`, `/kategori`,
+ * `/peserta/tanding|seni|official`, `/peserta/create-group/:type`). The GET pages
+ * themselves are served by the React SPA, so only the mutations are registered
+ * here.
  *
  * Only the documented crash bugs are fixed (see `src/domain/peserta.ts`); a
  * missing active tournament answers the plan §6 deviation 7 behaviour —
@@ -25,8 +25,6 @@ import {
   createTournament,
   deleteTournamentAndData,
   deleteTournamentData,
-  findTournamentById,
-  getTournamentList,
   seedTournament,
   updateTournament,
 } from '../../domain/tournament'
@@ -35,12 +33,6 @@ import {
   createKategoriSeniRecord,
   deleteKategori,
   deleteKategoriSeniRecord,
-  findKategoriSeniById,
-  getKategoriList,
-  getKategoriListByType,
-  getKategoriSeniList,
-  getKelasList,
-  getKontingenList,
   manualUpdateKategoriSeni,
   updateKategori,
   updateKategoriSeniRecord,
@@ -48,10 +40,6 @@ import {
 import {
   createPeserta,
   deletePeserta,
-  findPeserta,
-  getOfficialList,
-  getPesilatSeniList,
-  getPesilatTandingList,
   savePesertaGroup,
   savePesertaSeniGroup,
   pesertaTypeProps,
@@ -77,24 +65,10 @@ function inputRecord(params: Partial<Record<string, FormValue>>) {
 /* TournamentController                                                       */
 /* ------------------------------------------------------------------------- */
 
-registerHandler('TournamentController.index', async (ctx) => {
-  return ctx.render('tournament.index', { tournamentList: getTournamentList() })
-})
-
-registerHandler('TournamentController.create', async (ctx) => {
-  return ctx.render('tournament.create')
-})
-
 registerHandler('TournamentController.save', async (ctx) => {
   const params = ctx.only(['nama', 'tempat', 'waktu'])
   createTournament({ nama: scalar(params.nama), tempat: scalar(params.tempat), waktu: scalar(params.waktu) })
   return ctx.route('TournamentController.index')
-})
-
-registerHandler('TournamentController.edit', async (ctx) => {
-  const tournament = findTournamentById(ctx.params.id ?? '')
-  if (!tournament) return ctx.notFound()
-  return ctx.render('tournament.edit', { tournament })
 })
 
 registerHandler('TournamentController.update', async (ctx) => {
@@ -155,16 +129,6 @@ registerHandler('TournamentController.deleteData', async (ctx) => {
 /* KategoriController                                                         */
 /* ------------------------------------------------------------------------- */
 
-registerHandler('KategoriController.index', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
-  const redirected = requireTournament(ctx, tournamentId)
-  if (redirected) return redirected
-
-  const typeList = getKategoriList(tournamentId!)
-  const kategoriSeniList = getKategoriSeniList(tournamentId!)
-  return ctx.render('kategori.index', { typeList, kategoriSeniList })
-})
-
 registerHandler('KategoriController.save', async (ctx) => {
   const tournamentId = activeTournamentId(ctx)
   const redirected = requireTournament(ctx, tournamentId)
@@ -189,10 +153,6 @@ registerHandler('KategoriController.delete', async (ctx) => {
   return ctx.route('KategoriController.index')
 })
 
-registerHandler('KategoriController.createSeni', async (ctx) => {
-  return ctx.render('kategori.create_seni')
-})
-
 registerHandler('KategoriController.saveSeni', async (ctx) => {
   const tournamentId = activeTournamentId(ctx)
   const redirected = requireTournament(ctx, tournamentId)
@@ -201,12 +161,6 @@ registerHandler('KategoriController.saveSeni', async (ctx) => {
   const params = ctx.only(['nama', 'jenis'])
   createKategoriSeniRecord({ nama: scalar(params.nama), jenis: scalar(params.jenis) }, tournamentId!)
   return ctx.route('KategoriController.index')
-})
-
-registerHandler('KategoriController.editSeni', async (ctx) => {
-  const kategori = findKategoriSeniById(ctx.params.id ?? '')
-  if (!kategori) return ctx.notFound()
-  return ctx.render('kategori.edit_seni', { kategori })
 })
 
 registerHandler('KategoriController.updateSeni', async (ctx) => {
@@ -225,70 +179,6 @@ registerHandler('KategoriController.deleteSeni', async (ctx) => {
 registerHandler('KategoriController.manualUpdateKategori', async (ctx) => {
   const count = manualUpdateKategoriSeni()
   return ctx.json({ success: true, count })
-})
-
-/* ------------------------------------------------------------------------- */
-/* PesertaController — list/create/edit pages                                 */
-/* ------------------------------------------------------------------------- */
-
-registerHandler('PesertaController.tanding', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
-  const redirected = requireTournament(ctx, tournamentId)
-  if (redirected) return redirected
-
-  const pesilatList = getPesilatTandingList(tournamentId!)
-  return ctx.render('peserta.tanding', { pesilatList })
-})
-
-registerHandler('PesertaController.seni', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
-  const redirected = requireTournament(ctx, tournamentId)
-  if (redirected) return redirected
-
-  const pesilatList = getPesilatSeniList(tournamentId!)
-  return ctx.render('peserta.seni', { pesilatList })
-})
-
-registerHandler('PesertaController.official', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
-  const redirected = requireTournament(ctx, tournamentId)
-  if (redirected) return redirected
-
-  const officialList = getOfficialList(tournamentId!)
-  return ctx.render('peserta.official', { officialList })
-})
-
-registerHandler('PesertaController.create', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
-  const redirected = requireTournament(ctx, tournamentId)
-  if (redirected) return redirected
-
-  const type = ctx.params.type
-  const kontingenList = getKategoriListByType('KONTINGEN', tournamentId!)
-  const kelasList = getKategoriListByType('KELAS', tournamentId!)
-  const seniList = getKategoriListByType('SENI', tournamentId!)
-  const jabatanList = getKategoriListByType('JABATAN', tournamentId!)
-
-  return ctx.render('peserta.create', { kontingenList, kelasList, seniList, jabatanList, type })
-})
-
-registerHandler('PesertaController.edit', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
-  const redirected = requireTournament(ctx, tournamentId)
-  if (redirected) return redirected
-
-  const type = ctx.params.type
-  const pesilat = findPeserta(type, ctx.params.id ?? '') ?? null
-  // Legacy `findOrFail` answered 500 here; a missing row is a 404 in the rewrite
-  // (plan §6 deviation 7 — error states may improve, happy-path bytes do not move).
-  if (!pesilat) return ctx.notFound('Peserta not found')
-
-  const kontingenList = getKategoriListByType('KONTINGEN', tournamentId!)
-  const kelasList = getKategoriListByType('KELAS', tournamentId!)
-  const seniList = getKategoriListByType('SENI', tournamentId!)
-  const jabatanList = getKategoriListByType('JABATAN', tournamentId!)
-
-  return ctx.render('peserta.edit', { pesilat, kontingenList, kelasList, seniList, jabatanList, type })
 })
 
 /* ------------------------------------------------------------------------- */
@@ -343,20 +233,6 @@ registerHandler('PesertaController.delete', async (ctx) => {
 /* PesertaController — bulk groups (type from the PATH)                       */
 /* ------------------------------------------------------------------------- */
 
-registerHandler('PesertaController.createGroup', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
-  const redirected = requireTournament(ctx, tournamentId)
-  if (redirected) return redirected
-
-  const type = ctx.params.type
-  const kelasList = getKelasList(tournamentId!)
-  const kontingenList = getKontingenList(tournamentId!)
-
-  // Legacy passes `peserta.create-group-tanding.edge`; the view adapter takes
-  // dot names without the extension and resolves the same frozen file.
-  return ctx.render('peserta.create-group-tanding', { type, kelasList, kontingenList })
-})
-
 registerHandler('PesertaController.saveGroup', async (ctx) => {
   const tournamentId = activeTournamentId(ctx)
   const redirected = requireTournament(ctx, tournamentId)
@@ -375,20 +251,6 @@ registerHandler('PesertaController.saveGroup', async (ctx) => {
     return ctx.route('PesertaController.createGroup', { type })
   }
   return ctx.route('PesertaController.tanding')
-})
-
-registerHandler('PesertaController.createSeniGroup', async (ctx) => {
-  const tournamentId = activeTournamentId(ctx)
-  const redirected = requireTournament(ctx, tournamentId)
-  if (redirected) return redirected
-
-  // This route has no `:type` param; the view still receives `type: undefined`
-  // (legacy `params.type`) and its hidden input renders empty.
-  const type = ctx.params.type
-  const kategoriList = getKategoriListByType('SENI', tournamentId!)
-  const kontingenList = getKontingenList(tournamentId!)
-
-  return ctx.render('peserta.create-group-seni', { type, kategoriList, kontingenList })
 })
 
 registerHandler('PesertaController.saveSeniGroup', async (ctx) => {

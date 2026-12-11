@@ -1,7 +1,9 @@
 /**
  * `JadwalTandingController` HTTP port (P3).
  *
- * Every route keeps the legacy URL/method/redirect contract
+ * The schedule/recap pages are React screens; only the mutations, JSON actions
+ * and DOCX print endpoints are registered here. Every mounted route keeps the
+ * legacy URL/method/redirect contract
  * (`legacy/app/Controllers/Http/JadwalTandingController.js`,
  * `docs/audit/01-http-routes.md` §13). The heavy lifting lives in
  * `src/domain/jadwal-tanding.ts` (see its header for the P4-facing exports) and
@@ -11,11 +13,10 @@
  * - `generate-jadwal` guard redirects to the jadwal page instead of legacy's
  *   broken `response.route('/')` (plan §8.2.9);
  * - unknown ids answer 404 instead of a null-dereference 500;
- * - `rekap-medali` keeps the legacy 500 for the seeded invalid cross-tournament
- *   kontingen (fixture is a known-error status-only capture) but the recap
- *   itself is correct for valid data;
- * - `rekap-medali-seni` answers the documented 501 (plan §6 #6): the views are
- *   frozen and legacy had no seni medal recap view at all.
+ * - the legacy POST recap routes redirect to the React recap pages (they used
+ *   to re-render the same page, which the SPA now owns);
+ * - `rekap-medali-seni` answers the documented 501 (plan §6 #6) from the API
+ *   screen loader; the legacy view never existed.
  */
 import { registerHandler } from '../registry'
 import { activeTournamentId, scalar } from '../handler-helpers'
@@ -23,7 +24,6 @@ import {
   buildCetakJadwalGelanggang,
   buildCetakSemuaJadwal,
   getBracketInfo,
-  getJadwalTandingPage,
   getNilai,
   resetGelanggang,
   ScheduleError,
@@ -31,7 +31,6 @@ import {
   updatePartai,
 } from '../../domain/jadwal-tanding'
 import { collectBracketUndians, generateJadwalForTournament } from '../../domain/bracket'
-import { getKelasList, getRekapJuara, getRekapMedali } from '../../domain/rekap'
 
 registerHandler('JadwalTandingController.generateJadwal', async (ctx) => {
   const active = ctx.activeTournament
@@ -53,13 +52,6 @@ registerHandler('JadwalTandingController.generateJadwal', async (ctx) => {
     return ctx.route('TournamentController.index')
   }
   return ctx.route('JadwalTandingController.jadwalTanding')
-})
-
-registerHandler('JadwalTandingController.jadwalTanding', async (ctx) => {
-  const active = ctx.activeTournament
-  if (!active) return ctx.redirect('/tournament')
-  const locals = getJadwalTandingPage(active, { kelas: scalar(ctx.query.kelas) })
-  return ctx.render('jadwal.tanding', locals as unknown as Record<string, unknown>)
 })
 
 registerHandler('JadwalTandingController.updateGelanggang', async (ctx) => {
@@ -102,36 +94,19 @@ registerHandler('JadwalTandingController.bracketInfo', async (ctx) => {
   }
 })
 
+/**
+ * Legacy POST recap routes re-rendered the same recap page the GET route
+ * served. That page is React now, so the form POST redirects to it; the SPA
+ * loads the data from `/api/v2/screens/rekap-*`.
+ */
 registerHandler('JadwalTandingController.rekapJuara', async (ctx) => {
-  const active = ctx.activeTournament
-  const activeId = activeTournamentId(ctx)
-  if (!active || activeId === null) return ctx.redirect('/tournament')
-
-  const kelasList = getKelasList(activeId)
-  const juaraList = kelasList.map((kelasId) => {
-    const rekapJuara = getRekapJuara(kelasId, activeId)
-    return { kelas: rekapJuara.kelas, rekapJuara }
-  })
-
-  return ctx.render('rekap.rekap-juara', {
-    kelasList,
-    tournament_id: activeId,
-    tournament: active,
-    // Legacy's `_.sortBy(juaraList, m => { m.kelas.nama })` never sorted
-    // (undefined comparator); insertion order is the rendered order.
-    juaraList,
-  })
+  if (!ctx.activeTournament) return ctx.redirect('/tournament')
+  return ctx.redirect('/pertandingan/rekap-juara')
 })
 
 registerHandler('JadwalTandingController.rekapMedali', async (ctx) => {
-  const active = ctx.activeTournament
-  const activeId = activeTournamentId(ctx)
-  if (!active || activeId === null) return ctx.redirect('/tournament')
-
-  // Kept throwing for the seeded cross-tournament kontingen: the captured
-  // fixture records the legacy 500 as a known error (see domain/rekap.ts).
-  const rekapMedali = getRekapMedali(activeId)
-  return ctx.render('rekap.rekap-medali', { tournament: active, rekapMedali })
+  if (!ctx.activeTournament) return ctx.redirect('/tournament')
+  return ctx.redirect('/pertandingan/rekap-medali')
 })
 
 registerHandler('JadwalTandingController.rekapSeni', async (ctx) => {

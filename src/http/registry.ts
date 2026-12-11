@@ -3,15 +3,15 @@
  * without touching `src/app.ts` (their write scopes intentionally exclude it).
  *
  * Register a handler under the exact legacy route name used by the manifest and
- * by `route('Controller.action')` calls in the frozen templates:
+ * by `ctx.route('Controller.action')` redirects:
  *
  * ```ts
  * // src/http/handlers/tournament.ts
  * import { registerHandler } from '../registry'
  *
- * registerHandler('TournamentController.index', async (ctx) => {
- *   const tournamentList = await listTournaments()
- *   return ctx.render('tournament.index', { tournamentList })
+ * registerHandler('TournamentController.save', async (ctx) => {
+ *   createTournament(...)
+ *   return ctx.route('TournamentController.index')
  * })
  * ```
  *

@@ -1,8 +1,8 @@
 /**
  * React route ownership manifest (full-cutover version).
  *
- * One file owns the answer to "which legacy URLs does the SPA serve instead of
- * the frozen Elysia/Edge pipeline?". `REACT_PAGES` is a comma-separated list of
+ * One file owns the answer to "which legacy page URLs does the SPA serve
+ * instead of the server route table?". `REACT_PAGES` is a comma-separated list of
  * area keys, so a cutover is a per-area kill switch:
  *
  *   REACT_PAGES=tournament   -> the tournament area's page URLs serve the SPA
@@ -72,12 +72,15 @@ function normalisePath(pathname: string): string {
 /**
  * Parse `REACT_PAGES` into a de-duplicated list of known area keys.
  *
- * `''`, `'   '` and unknown keys all yield `[]`. `all` is accepted and expands
- * to every area. Whitespace around keys is trimmed; blank entries from
+ * An **unset** flag (`undefined`) means every page is React-owned, so the
+ * production default after the full cutover is `['all']`. An explicit empty or
+ * blank string stays `[]` (the kill switch used by tests/dev). Unknown keys are
+ * ignored. Whitespace around keys is trimmed; blank entries from
  * trailing/repeated commas are skipped.
  */
 export function parseReactPages(raw: string | undefined): string[] {
-  if (!raw) return []
+  if (raw === undefined) return ['all']
+  if (!raw.trim()) return []
 
   const keys: string[] = []
   const seen = new Set<string>()
@@ -162,13 +165,15 @@ export function patternMatches(pathname: string, pattern: string): boolean {
  * Is `pathname` served by the React SPA for the given area keys / patterns?
  *
  * Defaults to `process.env.REACT_PAGES` so `serveWebApp(request)` honours the
- * flag without extra wiring; tests/ops can pass an explicit list.
+ * flag without extra wiring; tests/ops can pass an explicit list. When the
+ * environment variable is unset, every page pattern is owned; an explicit
+ * empty list disables ownership.
  */
 export function isReactOwnedPath(
   pathname: string,
   raw: string | readonly string[] | undefined = process.env.REACT_PAGES,
 ): boolean {
-  const entries = typeof raw === 'string' ? parseReactPages(raw) : (raw ?? parseReactPages(undefined))
+  const entries = typeof raw === 'string' ? parseReactPages(raw) : (raw ?? ['all'])
   const patterns = reactOwnedPatterns(entries)
   if (patterns.length === 0) return false
   return patterns.some((pattern) => patternMatches(pathname, pattern))

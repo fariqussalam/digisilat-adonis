@@ -1,9 +1,9 @@
 /**
- * Route-name helpers — the public naming contract used by the Edge templates.
+ * Route-name helpers — the public naming contract for redirects.
  *
- * Legacy AdonisJS 4 named every route `Controller.action`, and 83 call sites in
- * `resources/views/**` depend on that. The manifest is generated from
- * `legacy/start/routes.js`; this module only resolves names to URL patterns.
+ * Legacy AdonisJS 4 named every route `Controller.action`. The manifest is
+ * generated from `legacy/start/routes.js` and stays the frozen name/path table;
+ * this module only resolves names to URL patterns.
  */
 import { routePaths, type RouteDef, type RouteMethod } from './routes/manifest'
 
