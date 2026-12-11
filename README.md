@@ -15,9 +15,15 @@ This repository is a **full rewrite of the legacy AdonisJS 4.1 app** on
 (`@socket.io/bun-engine`). The runtime is **React-only**: every page is a React 19
 screen served from the Vite build (`web/dist`), reads come from the additive
 `/api/v2/screens/*` JSON API, and writes still use the frozen legacy POST routes.
-URLs, form field names, redirect targets, JSON/socket payloads and export file
-names are unchanged and are verified against committed legacy fixtures. There is
-no Edge renderer and no jQuery/DataTables/select2 left in the client.
+Live screens use **realtime v2** on the Socket.IO `/live` namespace: typed,
+acknowledged, versioned mutations, role/match/judge capability tokens, a
+server-authoritative timer and an outbox that survives reconnects
+([`docs/REALTIME_V2.md`](docs/REALTIME_V2.md)). The frozen v1 `/socket.io/`
+handlers and `${type}-${id}` rooms are still mounted for the parity fixture suite
+and are deleted in Phase 7. URLs, form field names, redirect targets, JSON/socket
+payloads and export file names are unchanged and are verified against committed
+legacy fixtures. There is no Edge renderer and no jQuery/DataTables/select2 left
+in the client.
 
 Current parity gate (oracle = the untouched legacy app):
 
@@ -26,7 +32,12 @@ Current parity gate (oracle = the untouched legacy app):
 | Service parity (10 captures incl. known-error probe) | **10/10** |
 | Socket parity (6 recorded scenarios) | **6/6** |
 | DB parity (imported DB vs golden seed) | **82/82** (+11 expected-cleanup skips) |
-| `bun test` | **511 pass / 0 fail** |
+| `bun test` | **631 pass / 0 fail** (49 files) |
+
+The realtime v2 chaos suite (`bun test tests/realtime/v2-chaos.test.ts`) is 11/11:
+exactly-once reconnect, duplicate delivery, version-gap sync, timer drift, 10×10
+concurrency, the client outbox against the real server, role/token boundaries and
+a 1 000-event load smoke.
 
 The HTTP-HTML and screenshot parity suites were removed together with the Edge
 renderer: pages are React now, so byte-level HTML comparison no longer applies.
@@ -44,7 +55,8 @@ symlinks to the root trees).
 Bun 1.4 (TypeScript, strict)
 ├── Bun.serve (src/server.ts) ────────────────────────────────────────────┐
 │   ├─ /socket.io/*  → socket.io 4.8 + @socket.io/bun-engine              │
-│   │                  (React screens use socket.io-client)               │
+│   │                  /live = realtime v2 (React, tokens + acks)         │
+│   │                  /     = frozen v1 handlers (parity suite)          │
 │   └─ everything    → ElysiaJS (src/app.ts)                              │
 │                        ├─ static-first: public/ at legacy URLs (mime@1.4.1)
 │                        ├─ form/multipart/JSON body parsing (20 MB)      │
@@ -71,7 +83,7 @@ Key components:
 | `src/static/` | `public/` + `public/uploads` serving with legacy content types, ETag/304, traversal/dotfile guards |
 | `src/domain/` | tournament, kategori, peserta, undian, bracket, jadwal-tanding, jadwal-seni, tanding-live, seni-live, rekap, uploads |
 | `src/domain/payloads/` | rebuilds the exact legacy `data-pertandingan` JSON from normalised rows (never from the stale blob) |
-| `src/realtime/` | Socket.IO server, 16 client→server event handlers, rooms `${type}-${pertandinganId}` |
+| `src/realtime/` | Socket.IO server: realtime v2 `/live` namespace in `src/realtime/v2/`, plus the frozen v1 handlers and `${type}-${pertandinganId}` rooms kept for the parity suite |
 | `src/api/` | additive `/api/v2` JSON seam: CSRF bootstrap, action endpoints, one route module per area |
 | `src/api/screens/` | per-page screen loaders — call the same domain functions as the handlers and return zod-validated DTOs |
 | `shared/` | zod contracts shared by the server and the React SPA |
@@ -79,7 +91,7 @@ Key components:
 | `web/src/screens/` | one React screen per legacy page — admin CRUD, draw/jadwal/rekap, tanding/seni live |
 | `web/src/layout/` | `AdminLayout`, `LiveAdminLayout`, `PertandinganLayout` — ports of the removed Edge shells |
 | `web/src/components/` | `DataTable` (RDT wrapper), React bracket, modals/alerts |
-| `web/src/lib/` | API client, CSRF/FormData mutation helpers, live-screen socket hooks and timers |
+| `web/src/lib/` | API client, CSRF/FormData mutation helpers, and the realtime v2 client core (`lib/live/v2`: token cache, socket, outbox, state reducer, `useLiveMatch`) |
 | `src/db/` | Drizzle schema, client (WAL, FK on, busy_timeout), migrator, importer, seed, query helpers |
 | `src/exports/` | XLSX bracket (exceljs), DOCX (easy-template-x), PDF (puppeteer-core + Chromium) |
 | `public/` | static assets only (CSS, fonts, images, `template-bagan.json`) + `public/uploads` (runtime) |
@@ -272,7 +284,7 @@ resets an existing DB (`db:seed --force`).
 |---|---|---|
 | `bun run dev` | `bun --watch src/server.ts` | Development server with reload. |
 | `bun run start` | `bun src/server.ts` | Production start path. |
-| `bun run test` | `bun test` | Unit/integration suite (511 tests: API, routes, realtime, DB, scoring, exports). |
+| `bun run test` | `bun test` | Unit/integration suite (631 tests: API, routes, realtime v1+v2, DB, scoring, exports). |
 | `bun run typecheck` | `tsc --noEmit` | Strict TypeScript check (app + verify scripts + tests). |
 | `bun run web:install` | `cd web && bun install` | Install the React workspace dependencies. |
 | `bun run web:build` | `cd web && bun run build` | Typecheck + Vite build into `web/dist` (required before pages are served). |
@@ -536,5 +548,6 @@ note in the parity reports; see `docs/REWRITE_PLAN.md` §6 and
 | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | backup/restore, import, upgrades, logs, Chromium |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | threat model, hardening, backlog |
 | [`docs/EVOLUTION_PLAN.md`](docs/EVOLUTION_PLAN.md) | next phase: React UI, realtime v2, draw engine v2, query layer v2 |
+| [`docs/REALTIME_V2.md`](docs/REALTIME_V2.md) | delivered realtime v2 protocol: `/live`, tokens, acks, timer, known limits |
 | [`docs/BYE_TEMPLATES.md`](docs/BYE_TEMPLATES.md) | codified bye layouts for n=2–19, maxima, v2 rule |
 | [`scripts/verify/README.md`](scripts/verify/README.md) | parity harness and fixture rules |
