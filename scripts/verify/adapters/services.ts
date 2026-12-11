@@ -6,7 +6,7 @@
  * The new app (Phase 1+) is expected to expose these functions — either by
  * exporting them from a canonical module or by implementing a thin wrapper
  * module and pointing the harness at it.  The returned values MUST reproduce
- * the legacy JSON shapes stored in `fixtures/legacy/services/*.json`
+ * the legacy JSON shapes stored in `legacy/fixtures/services/*.json`
  * (snake_case keys, `"1".."5"` dewanJuri maps, numeric ids, `null` timestamps,
  * `-` pemenang, …).  `service-parity.ts` deep-compares them and normalises
  * BigInt/Date/undefined values via `lib/compare.ts#toJsonSafe`.
@@ -149,7 +149,7 @@ export class AdapterNotReadyError extends Error {
       '  getTandingMatchData(id)    getSeniMatchData(id)  getRekapJuara(kelasId)',
       '  getRekapMedali()           (optional)',
       '',
-      'The values must match fixtures/legacy/services/*.json after json-safe',
+      'The values must match legacy/fixtures/services/*.json after json-safe',
       'normalisation (BigInt/Date/undefined handled by the harness).',
       'See scripts/verify/README.md §Service parity.',
     )

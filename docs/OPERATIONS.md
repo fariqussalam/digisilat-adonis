@@ -71,7 +71,7 @@ bun run dev
 
 `db:seed` refuses to overwrite an existing DB unless `--force` (or use
 `bun run db:reset`). The seed is the committed
-`fixtures/legacy/db/digisilat.seed.sqlite` (26 legacy migrations applied).
+`seed/digisilat.seed.sqlite` (26 legacy migrations applied).
 
 ### Docker first boot
 

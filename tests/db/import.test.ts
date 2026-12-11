@@ -1,7 +1,7 @@
 /**
  * Import / cleanup / parity tests against the golden legacy seed DB.
  *
- * Row-count expectation = `fixtures/legacy/db/meta.json` MINUS the documented
+ * Row-count expectation = `legacy/fixtures/db/meta.json` MINUS the documented
  * cleanup (audit 02 §9.4/§10.4). `adonis_schema`/`users` are legacy framework
  * tables and are intentionally not carried into the clean schema; the derived
  * score tables do not exist in legacy, so their counts are asserted explicitly.

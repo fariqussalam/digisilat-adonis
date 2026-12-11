@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 /**
  * DB parity: compare a SQLite database against the golden legacy seed rows
- * (`fixtures/legacy/db/seed.json`) without requiring identical schemas.
+ * (`legacy/fixtures/db/seed.json`) without requiring identical schemas.
  *
- *   bun scripts/verify/db-parity.ts --db fixtures/legacy/db/digisilat.seed.sqlite
+ *   bun scripts/verify/db-parity.ts --db seed/digisilat.seed.sqlite
  *   bun scripts/verify/db-parity.ts --db data/digisilat.sqlite --json
  *   bun scripts/verify/db-parity.ts --db data/digisilat.sqlite --mapping scripts/verify/db-mapping.json
  *
@@ -35,7 +35,7 @@
  * FK policy (`--fk-policy`):
  *   auto   (default) strict for a normal DB, but tolerates the 6 documented
  *          dangling FKs in the legacy seed DB itself (file sha256 matches
- *          fixtures/legacy/db/meta.json), which is what the self-test needs.
+ *          legacy/fixtures/db/meta.json), which is what the self-test needs.
  *   strict fail on any violation · warn always tolerate (reported) · skip.
  *
  * Exit codes: 0 match · 1 mismatch · 2 setup error (DB/seed/mapping missing).
@@ -86,7 +86,7 @@ function usage(): string {
 
 Options:
   --db <path>            SQLite DB to check (default data/digisilat.sqlite, DB_PATH env)
-  --seed <path>          Golden seed rows (default fixtures/legacy/db/seed.json)
+  --seed <path>          Golden seed rows (default legacy/fixtures/db/seed.json)
   --mapping <path|none>  Table/column mapping JSON (default scripts/verify/db-mapping.json)
   --fk-policy <policy>   auto (default) | strict | warn | skip
   --cleanup <mode>       auto (default) | on | off — expected importer cleanup
@@ -206,7 +206,7 @@ async function main(): Promise<void> {
   if (!existsSync(dbPath)) {
     setupError('db-parity', dbPath, `database not found: ${dbPath}`, {
       json,
-      notes: ['create it with `bun run db:seed` (or point --db at fixtures/legacy/db/digisilat.seed.sqlite)'],
+      notes: ['create it with `bun run db:seed` (or point --db at seed/digisilat.seed.sqlite)'],
     })
   }
 

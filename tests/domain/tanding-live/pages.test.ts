@@ -2,7 +2,7 @@
  * Tanding live pages + HTTP contract (P4).
  *
  * - `/tanding/gelanggang/1` is byte-compared to the legacy fixture
- *   (`fixtures/legacy/http/tanding-gelanggang-1`) after the same CSRF masking the
+ *   (`legacy/fixtures/http/tanding-gelanggang-1`) after the same CSRF masking the
  *   verify harness uses.
  * - the four live screens (`dewan|display|juri|timer`) must render (the fixtures
  *   do not cover them — audit 01 §14.9 documents that legacy 500s whenever no

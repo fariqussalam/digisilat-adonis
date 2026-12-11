@@ -27,7 +27,7 @@ describe('rekap-juara', () => {
   })
   afterAll(() => seed.close())
 
-  it('reproduces fixtures/legacy/services/rekap-juara-kelas-3.json', () => {
+  it('reproduces legacy/fixtures/services/rekap-juara-kelas-3.json', () => {
     const actual = getRekapJuara(3, 5, seed.handle.db)
     expect(actual).toEqual(serviceFixture('rekap-juara-kelas-3'))
   })

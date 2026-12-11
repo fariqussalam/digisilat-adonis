@@ -61,8 +61,8 @@ additional child-process variables.
 ## Legacy oracle (optional, manual)
 
 ```bash
-scripts/legacy-harness/run.sh --no-build   # :13333, legacy AdonisJS on Node 14
-scripts/legacy-harness/run.sh --stop
+legacy/harness/run.sh --no-build   # :13333, legacy AdonisJS on Node 14
+legacy/harness/run.sh --stop
 ```
 
 The parity facts asserted/documented in the tests were captured from it

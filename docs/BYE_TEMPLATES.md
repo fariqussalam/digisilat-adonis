@@ -2,7 +2,7 @@
 
 Status: reference for the draw engine v2 (`docs/EVOLUTION_PLAN.md` §6).
 Source of truth for the numbers: `settings.TEMPLATE_BAGAN` in
-`fixtures/legacy/db/digisilat.seed.sqlite` (and `data/digisilat.sqlite` after
+`seed/digisilat.seed.sqlite` (and `data/digisilat.sqlite` after
 import), parsed by `src/domain/bracket.ts` (`getTemplateBagan`,
 `lookupTemplateBracket`).
 

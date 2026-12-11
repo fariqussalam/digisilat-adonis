@@ -6,7 +6,7 @@ throughout: **happy-path rendered bytes and wire payloads are unchanged**; the
 entries below are either security fixes, documented legacy bug fixes, or
 error-state improvements. `scripts/verify.sh` is the arbiter — it compares every
 page/route/payload against the captures from the live legacy app
-(`fixtures/legacy/`), and accepted deviations are explicitly masked and labelled
+(`legacy/fixtures/`), and accepted deviations are explicitly masked and labelled
 in the sweep report.
 
 Legend: **[S]** security · **[D]** data integrity · **[B]** legacy bug fix ·

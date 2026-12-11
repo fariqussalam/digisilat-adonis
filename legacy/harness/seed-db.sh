@@ -2,26 +2,27 @@
 #
 # seed-db.sh - generate the seed DB fixture for rewrite tests.
 #
-#   scripts/legacy-harness/seed-db.sh
+#   legacy/harness/seed-db.sh
 #
 # The committed database/digisilat.sqlite is seeded but NOT fully migrated
 # (undian.is_locked from 1624810777842_kunci_undian_schema is missing). The
 # oracle therefore runs `node ace migration:run` on a throwaway copy, and this
 # script snapshots that migrated copy:
 #
-#   fixtures/legacy/db/digisilat.seed.sqlite       migrated, ready for tests
-#   fixtures/legacy/db/digisilat.committed.sqlite  verbatim repo DB (provenance)
-#   fixtures/legacy/db/schema.sql                  CREATE statements
-#   fixtures/legacy/db/seed.json                   all rows as JSON
-#   fixtures/legacy/db/meta.json                   hashes/counts/migrations
+#   seed/digisilat.seed.sqlite                     migrated, ready for tests (runtime copy)
+#   legacy/fixtures/db/digisilat.seed.sqlite       captured copy (hash/provenance)
+#   legacy/fixtures/db/digisilat.committed.sqlite  verbatim repo DB (provenance)
+#   legacy/fixtures/db/schema.sql                  CREATE statements
+#   legacy/fixtures/db/seed.json                   all rows as JSON
+#   legacy/fixtures/db/meta.json                   hashes/counts/migrations
 #
 # Runs python3 inside the harness image, so the host needs only docker.
-# Idempotent: every invocation rewrites fixtures/legacy/db/.
+# Idempotent: every invocation rewrites legacy/fixtures/db/.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-FIXTURES="$REPO_ROOT/fixtures/legacy"
+FIXTURES="$REPO_ROOT/legacy/fixtures"
 IMAGE="${LEGACY_IMAGE:-digisilat-legacy:node14}"
 APP_KEY="${LEGACY_APP_KEY:-0123456789abcdef0123456789abcdef}"
 
@@ -49,4 +50,9 @@ docker run --rm \
     python3 /harness/seed-db.py /work/legacy/database/digisilat.sqlite /out/db /app/legacy/database/digisilat.sqlite
   '
 
-log "seed fixture ready: $FIXTURES/db/digisilat.seed.sqlite (migrated)"
+# The seed DB is a first-class input of the Bun app (Docker copies it on first
+# boot), so keep it outside the capture tree; the rest of db/ stays provenance.
+mkdir -p "$REPO_ROOT/seed"
+cp "$FIXTURES/db/digisilat.seed.sqlite" "$REPO_ROOT/seed/digisilat.seed.sqlite"
+
+log "seed ready: seed/digisilat.seed.sqlite (migrated; captured copy kept under legacy/fixtures/db/)"

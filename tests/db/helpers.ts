@@ -46,11 +46,11 @@ export function repoRoot(): string {
 }
 
 export function fixturesRoot(): string {
-  return join(repoRoot(), 'fixtures', 'legacy')
+  return join(repoRoot(), 'legacy', 'fixtures')
 }
 
 export function seedDbPath(): string {
-  return join(fixturesRoot(), 'db', 'digisilat.seed.sqlite')
+  return join(repoRoot(), 'seed', 'digisilat.seed.sqlite')
 }
 
 export function readJson<T = unknown>(path: string): T {

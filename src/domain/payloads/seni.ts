@@ -17,7 +17,7 @@
  *     seven positive `nilaiHukuman` counters plus the three component scores;
  *   - uninitialised matches (`data_pertandingan` was NULL / `""` / `{}`) emit
  *     **only** the five re-attached keys — this is the exact captured shape of
- *     `fixtures/legacy/services/seni-pertandingan-data-5.json`, a known-broken
+ *     `legacy/fixtures/services/seni-pertandingan-data-5.json`, a known-broken
  *     seeded match (audit 04 §9.3). Such rows are imported with
  *     `is_initialised = 0`; nothing pretends they have a score tree.
  *
@@ -368,7 +368,7 @@ export function seniPayloadForMatch(match: PertandinganSeni, database: Db = appD
   const kategori = kategoriSnapshot(kategoriRow)
 
   // Uninitialised match: the legacy payload is only the re-attached fields.
-  // (captured: fixtures/legacy/services/seni-pertandingan-data-5.json)
+  // (captured: legacy/fixtures/services/seni-pertandingan-data-5.json)
   if (!match.is_initialised) {
     return {
       pesilat,

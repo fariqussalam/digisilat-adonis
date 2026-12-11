@@ -1,5 +1,5 @@
 {
-  "$comment": "Table mapping for scripts/verify/db-parity.ts. Legacy fixture rows (fixtures/legacy/db/seed.json) are the source of truth; this file tells the harness how to find them in a DIFFERENT (normalised) schema. Defaults are identity. Every override is documented below and in scripts/verify/README.md. Deleting/weakening an entry weakens the DB gate \u2014 do not use this file to hide real data loss.",
+  "$comment": "Table mapping for scripts/verify/db-parity.ts. Legacy fixture rows (legacy/fixtures/db/seed.json) are the source of truth; this file tells the harness how to find them in a DIFFERENT (normalised) schema. Defaults are identity. Every override is documented below and in scripts/verify/README.md. Deleting/weakening an entry weakens the DB gate \u2014 do not use this file to hide real data loss.",
   "defaults": {
     "required": true,
     "sampleRows": 3

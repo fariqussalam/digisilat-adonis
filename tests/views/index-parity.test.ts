@@ -3,7 +3,7 @@
  * rendered page for `/` (captured from the Adonis oracle) must be reproduced
  * byte-for-byte by the Bun view adapter.
  *
- * `fixtures/legacy/http/index/body.html` was captured with the seeded DB
+ * `legacy/fixtures/http/index/body.html` was captured with the seeded DB
  * (tournament 5 "Pra Porda 2021" active) and with CSRF tokens normalised to
  * `__CSRF_TOKEN__`, which is exactly the token this test feeds the adapter.
  */
@@ -15,7 +15,7 @@ import { renderView } from '../../src/views/index'
 const root = join(import.meta.dir, '..', '..')
 
 function fixture(rel: string): string {
-  return readFileSync(join(root, 'fixtures/legacy', rel), 'utf8')
+  return readFileSync(join(root, 'legacy/fixtures', rel), 'utf8')
 }
 
 function activeTournament(): Record<string, unknown> {

@@ -1,7 +1,7 @@
 /**
  * Kategori domain — `KategoriController` / `KategoriService` port checks.
  *
- * The `typeList` local is pinned to `fixtures/legacy/services/kategori-list.json`
+ * The `typeList` local is pinned to `legacy/fixtures/services/kategori-list.json`
  * (the same golden shape the verify harness deep-equals).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
