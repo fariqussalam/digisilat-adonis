@@ -152,17 +152,19 @@
   <h1>How DigiSilat runs now</h1>
   <p class="lede">
     Not an Adonis app with a Bun adapter: <strong>one Bun process is the whole server</strong>.
-    It serves the frozen Adonis-era UI, the React pages cut over so far, the additive JSON API,
-    the static assets and the Socket.IO scoring transport — all reading and writing
-    <strong>one SQLite file</strong>. The legacy app survives only as the parity oracle.
+    It serves the React UI on every page URL, the additive JSON API, the static
+    assets and the Socket.IO scoring transport — all reading and writing
+    <strong>one SQLite file</strong>. There is no Edge renderer and no jQuery left;
+    the legacy app survives only as the parity oracle.
   </p>
 
   <div class="chips">
     <span class="chip"><b>Bun</b> 1.4.5</span>
     <span class="chip"><b>Elysia</b> 1.4.32</span>
     <span class="chip"><b>bun:sqlite</b> + Drizzle 0.45</span>
-    <span class="chip"><b>73</b> legacy routes</span>
-    <span class="chip"><b>46</b> Edge templates</span>
+    <span class="chip"><b>34</b> React screens</span>
+    <span class="chip"><b>46</b> server routes</span>
+    <span class="chip"><b>73</b>-entry route manifest</span>
     <span class="chip"><b>19</b> STRICT tables</span>
     <span class="chip"><b>React</b> 19 + Vite 7</span>
     <span class="chip"><b>socket.io</b> 4.8</span>
@@ -174,7 +176,7 @@
 
   <figure>
     <svg class="diagram" viewBox="0 0 1200 920" role="img"
-         aria-label="One Bun process receives every request. Bun.serve sends /socket.io traffic to Socket.IO and everything else to handle(), an ordered set of gates: optional Basic Auth, the /api/v2 JSON API, the React SPA paths, static files, then the 73-route table. All lanes call the same domain services, which use Drizzle over one SQLite file.">
+         aria-label="One Bun process receives every request. Bun.serve sends /socket.io traffic to Socket.IO and everything else to handle(), an ordered set of gates: optional Basic Auth, the /api/v2 JSON API, the React SPA (which owns every page GET), static files, then the server-side route table (POST plus downloads, prints and JSON GETs). All lanes call the same domain services, which use Drizzle over one SQLite file.">
       <defs>
         <marker id="f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0 0 L10 5 L0 10 Z" class="mk"/>
@@ -186,19 +188,19 @@
 
       <!-- clients -->
       <rect class="box" x="40" y="40" width="250" height="78" rx="8"/>
-      <text class="t" x="56" y="66">Legacy admin UI</text>
-      <text class="s" x="56" y="86">Edge HTML · jQuery · DataTables</text>
-      <text class="s" x="56" y="103">native form POSTs · _csrf</text>
+      <text class="t" x="56" y="66">Admin screens</text>
+      <text class="s" x="56" y="86">React 19 · TanStack Router/Query</text>
+      <text class="s" x="56" y="103">reads /api/v2 · writes legacy POSTs</text>
 
       <rect class="acc" x="306" y="40" width="250" height="78" rx="8"/>
-      <text class="t" x="322" y="66">React SPA</text>
-      <text class="s" x="322" y="86">React 19 · TanStack Router/Query</text>
-      <text class="s" x="322" y="103">reads /api/v2 · writes legacy POSTs</text>
+      <text class="t" x="322" y="66">Live arena screens</text>
+      <text class="s" x="322" y="86">React · juri ×5 · dewan · timer · display</text>
+      <text class="s" x="322" y="103">socket.io-client 4.8 (bundled)</text>
 
       <rect class="warm" x="572" y="40" width="250" height="78" rx="8"/>
-      <text class="t" x="588" y="66">Arena screens</text>
-      <text class="s" x="588" y="86">juri · dewan · timer · display</text>
-      <text class="s" x="588" y="103">socket.io 4.1.2 client bundle</text>
+      <text class="t" x="588" y="66">Static assets</text>
+      <text class="s" x="588" y="86">CSS · fonts · images · JSON</text>
+      <text class="s" x="588" y="103">public/ — no client JavaScript</text>
 
       <rect class="group" x="838" y="40" width="322" height="78" rx="8"/>
       <text class="s" x="856" y="63">Same origin, one port: pages, API,</text>
@@ -211,7 +213,7 @@
       <path class="arrow" d="M697 118 L697 160" marker-end="url(#f1)"/>
       <text class="x" x="174" y="143">HTTP</text>
       <text class="x" x="440" y="143">HTTP</text>
-      <text class="x" x="706" y="143">socket</text>
+      <text class="x" x="706" y="143">HTTP</text>
 
       <!-- ingress -->
       <rect class="box" x="40" y="160" width="1120" height="58" rx="8"/>
@@ -243,26 +245,26 @@
       <text class="s" x="72" y="356">② /api/v2/* — JSON API seam</text>
 
       <rect class="group" x="58" y="378" width="470" height="34" rx="6"/>
-      <text class="s" x="72" y="400">③ /app* + REACT_PAGES — SPA shell</text>
+      <text class="s" x="72" y="400">③ page GETs + /app* — React SPA (all pages)</text>
 
       <rect class="group" x="58" y="422" width="470" height="34" rx="6"/>
-      <text class="s" x="72" y="444">④ static public/ — Elysia onRequest</text>
+      <text class="s" x="72" y="444">④ static public/ — CSS/fonts/images/JSON</text>
 
       <rect class="group" x="58" y="466" width="470" height="34" rx="6"/>
-      <text class="s" x="72" y="488">⑤ 73-route table — handler registry</text>
+      <text class="s" x="72" y="488">⑤ server routes — 29 POST + 17 server-only GETs</text>
 
       <!-- lanes -->
       <rect class="acc" x="760" y="334" width="370" height="34" rx="6"/>
       <text class="s" x="774" y="356">JSON API v2 — zod DTO · {data} / {error}</text>
 
       <rect class="acc" x="760" y="378" width="370" height="34" rx="6"/>
-      <text class="s" x="774" y="400">React shell — web/dist · /app/assets/*</text>
+      <text class="s" x="774" y="400">React SPA — web/dist/index.html · /app/assets/*</text>
 
       <rect class="box" x="760" y="422" width="370" height="34" rx="6"/>
       <text class="s" x="774" y="444">Static file — mime 1.4.1 · ETag · 304</text>
 
       <rect class="box" x="760" y="466" width="370" height="34" rx="6"/>
-      <text class="s" x="774" y="488">Edge page — 46 .edge templates · edge.js 1.1.4</text>
+      <text class="s" x="774" y="488">Server route — downloads · prints · JSON actions</text>
 
       <!-- gate to lane -->
       <path class="arrow-a" d="M528 351 L752 351" marker-end="url(#f1)"/>
@@ -272,7 +274,7 @@
       <text class="x" x="640" y="345" text-anchor="middle">JSON</text>
       <text class="x" x="640" y="389" text-anchor="middle">index.html</text>
       <text class="x" x="640" y="433" text-anchor="middle">bytes</text>
-      <text class="x" x="640" y="477" text-anchor="middle">HTML</text>
+      <text class="x" x="640" y="477" text-anchor="middle">file/JSON</text>
 
       <!-- socket to domain -->
       <path class="arrow-w" d="M1130 288 L1145 288 L1145 556" marker-end="url(#f1w)"/>
@@ -305,31 +307,32 @@
       <text class="s" x="360" y="880">(migration_report.json records the row mapping)</text>
 
       <text class="x" x="890" y="834" letter-spacing="1.2">ALSO ON DISK</text>
-      <text class="s" x="890" y="854">web/dist · resources/views · public/ + uploads</text>
+      <text class="s" x="890" y="854">web/dist · public/ + uploads</text>
       <text class="s" x="890" y="872">templates · exported · legacy/fixtures</text>
       <text class="s" x="890" y="890">frozen, built or generated at runtime</text>
     </svg>
     <figcaption>
       <b>Figure 1 — every request enters one door, and the path decides which of four front doors answers.</b>
-      The gates run in a fixed order, so an `/api/v2` path never falls through to the Edge router, and a
-      React-owned URL never reaches the 73-route table. The realtime branch bypasses `handle()` but lands in
+      The gates run in a fixed order: the SPA branch owns every page GET, so a page URL never reaches the
+      server route table; the route table now only mounts the 29 POST actions and the 17 server-only GETs
+      (downloads, prints, JSON actions). The realtime branch bypasses `handle()` but lands in
       the same domain services and the same SQLite file.
     </figcaption>
   </figure>
 
   <ul class="takeaways">
-    <li><b>The legacy router is a frozen table, not a framework.</b> `src/routes/manifest.ts` holds all 73 method/path/handler triples; `handle()` mounts them on Elysia and dispatches to the handler registry. No Adonis process is running.</li>
-    <li><b>Order is the contract.</b> Basic Auth → JSON API → SPA → static → routes. Moving a branch changes behaviour for every URL that matches it, which is why the cutover uses exact paths.</li>
+    <li><b>The route manifest is a frozen table, not a framework.</b> `src/routes/manifest.ts` keeps all 73 method/path/handler triples (the naming contract); only the 46 server-side entries are mounted on Elysia, because every page GET is answered by the SPA. No Adonis process is running.</li>
+    <li><b>Order is the contract.</b> Basic Auth → JSON API → SPA → static → server routes. A page GET that the SPA does not own (only possible when `REACT_PAGES` is explicitly empty) falls through to a 404, not to a renderer.</li>
     <li><b>Socket.IO is a sibling of the HTTP app, not a layer on top.</b> `/socket.io/*` is handed to the Bun engine before `handle()`; rooms are `${type}-${pertandinganId}` and the in-memory adapter means one process.</li>
   </ul>
 
   <hr class="rule">
 
-  <h2><span class="n">02</span>The cutover seam</h2>
+  <h2><span class="n">02</span>The page/action seam</h2>
 
   <figure>
     <svg class="diagram" viewBox="0 0 1200 780" role="img"
-         aria-label="REACT_PAGES decides whether GET /tournament is served by the built React SPA or by the frozen pipeline. The React page reads through GET /api/v2/screens/tournaments, but its mutations still fetch a CSRF token and post to the legacy route table. Every other legacy path continues through app.fetch and Edge.">
+         aria-label="Every page GET is served by the built React SPA. The React page reads through GET /api/v2/screens/tournaments, but its mutations still fetch a CSRF token and post to the server route table, and downloads/prints stay server routes.">
       <defs>
         <marker id="f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0 0 L10 5 L0 10 Z" class="mk"/>
@@ -341,14 +344,14 @@
 
       <rect class="acc" x="40" y="64" width="240" height="56" rx="8"/>
       <text class="m" x="58" y="90">GET /tournament</text>
-      <text class="s" x="58" y="108">one exact legacy URL</text>
+      <text class="s" x="58" y="108">any page GET</text>
 
       <path class="arrow-a" d="M280 92 L336 92" marker-end="url(#f2a)"/>
 
       <rect class="box" x="340" y="54" width="280" height="76" rx="8"/>
       <text class="t" x="360" y="80">serveWebApp()</text>
-      <text class="s" x="360" y="100">REACT_PAGES owns this</text>
-      <text class="s" x="360" y="117">exact path?</text>
+      <text class="s" x="360" y="100">SPA owns all page patterns</text>
+      <text class="s" x="360" y="117">(REACT_PAGES unset)</text>
 
       <path class="arrow-a" d="M620 92 L676 92" marker-end="url(#f2a)"/>
       <text class="x" x="648" y="84" text-anchor="middle">yes</text>
@@ -359,22 +362,22 @@
       <text class="s" x="700" y="117">assets from /app/assets/*</text>
 
       <path class="arrow" d="M480 130 L480 196" marker-end="url(#f2)"/>
-      <text class="x" x="490" y="168">no — not owned</text>
+      <text class="x" x="490" y="168">not a page</text>
 
       <rect class="box" x="340" y="200" width="280" height="320" rx="8"/>
-      <text class="t" x="358" y="226">app.fetch() — frozen pipeline</text>
+      <text class="t" x="358" y="226">app.fetch() — server routes</text>
       <rect class="group" x="356" y="238" width="248" height="36" rx="6"/>
       <text class="s" x="368" y="261">static public/ (onRequest)</text>
       <rect class="group" x="356" y="282" width="248" height="36" rx="6"/>
-      <text class="s" x="368" y="305">73-route table</text>
+      <text class="s" x="368" y="305">29 POST + 17 server GETs</text>
       <rect class="group" x="356" y="326" width="248" height="36" rx="6"/>
       <text class="s" x="368" y="349">CSRF POST · same-origin GETs</text>
       <rect class="group" x="356" y="370" width="248" height="36" rx="6"/>
       <text class="s" x="368" y="393">handler registry</text>
       <rect class="group" x="356" y="414" width="248" height="36" rx="6"/>
-      <text class="s" x="368" y="437">→ Edge view · file · redirect</text>
+      <text class="s" x="368" y="437">→ file · redirect · JSON</text>
       <rect class="group" x="356" y="458" width="248" height="36" rx="6"/>
-      <text class="s" x="368" y="481">e.g. /tournament/create</text>
+      <text class="s" x="368" y="481">e.g. /file/download</text>
 
       <path class="arrow-a" d="M820 130 L820 196" marker-end="url(#f2a)"/>
       <text class="x" x="830" y="168">serves</text>
@@ -402,7 +405,7 @@
       <text class="s" x="718" y="503">→ 302 redirect</text>
 
       <path class="arrow" d="M700 480 L624 480" marker-end="url(#f2)"/>
-      <text class="x" x="662" y="471" text-anchor="middle">legacy route</text>
+      <text class="x" x="662" y="471" text-anchor="middle">server route</text>
 
       <!-- read lane -->
       <path class="arrow-a" d="M1040 290 L1040 326" marker-end="url(#f2a)"/>
@@ -425,22 +428,21 @@
       <text class="s" x="60" y="672">API v2 rebuilds each screen DTO from normalized rows; React mutations still enter the frozen handlers and their transactions.</text>
       <text class="s" x="60" y="690">The seam changes who renders the page, not how the data is read or written.</text>
 
-      <text class="x" x="40" y="734">Enabled now: REACT_PAGES=tournament → GET /tournament only. Still Edge: /tournament/create · /tournament/edit/:id · /tournament/save ·</text>
-      <text class="x" x="40" y="752">/kategori · /peserta/* · /undian/* · /jadwal/* · /rekap/* · all POST mutations.</text>
+      <text class="x" x="40" y="734">Every page GET is React (REACT_PAGES unset = all patterns). The server route table keeps the writes and downloads:</text>
+      <text class="x" x="40" y="752">29 POST actions · /file/download · /pertandingan/cetak-* · /pertandingan/export-pdf · /get-nilai · /bracket-info.</text>
     </svg>
     <figcaption>
-      <b>Figure 2 — the React cutover is a URL-by-URL kill switch, not a parallel app.</b>
-      `REACT_PAGES` names areas; `REACT_AREA_PATHS` maps an area to exact paths, so `/tournament` can move
-      to React while `/tournament/create` and every POST stay on the frozen route table. The read path is
-      already JSON; the write path deliberately still borrows the legacy form routes and their CSRF check,
-      because no mutation API exists yet.
+      <b>Figure 2 — the cutover is complete: page GETs are React, writes and downloads stay server routes.</b>
+      `serveWebApp` answers the page URL with `web/dist/index.html`; the screen then reads JSON from
+      `/api/v2/screens/*`, but its mutations still borrow the legacy form routes and their CSRF check.
+      Only the non-page paths reach `app.fetch()`: POST actions, downloads, prints and JSON GETs.
     </figcaption>
   </figure>
 
   <ul class="takeaways">
-    <li><b>Exact paths only.</b> Prefix interception would break forms that share `/tournament` — the React area owns `/tournament`, not `/tournament*`.</li>
-    <li><b>Two transports in one page.</b> Reads use `GET /api/v2/*` with the `{data}` envelope; writes fetch a CSRF token and post a native form to the legacy POST route, then follow its 302.</li>
-    <li><b>Rollback is an env change.</b> Unset the area key (or set `REACT_PAGES=`) and the same URL is served by Edge again — no deploy.</li>
+    <li><b>Pages are React; actions are still the frozen routes.</b> The screen layer changed, the write contract (form fields, `_csrf`, 302 targets) did not — which is what keeps the service/DB parity meaningful.</li>
+    <li><b>Two transports in one page.</b> Reads use `GET /api/v2/*` with the `{data}` envelope; writes fetch a CSRF token and post a native form to the legacy POST route, then follow its 302 with a full navigation.</li>
+    <li><b>Ownership is still a switch, not a redeploy.</b> `REACT_PAGES` can narrow the SPA to one area for debugging; an explicit empty value disables the SPA branch (page URLs then 404 — the Edge renderer is gone).</li>
   </ul>
 
   <hr class="rule">
@@ -463,7 +465,7 @@
       <text class="t" x="58" y="66">Arena clients</text>
       <text class="s" x="58" y="86">juri ×5 · dewan · timer · display</text>
       <text class="s" x="58" y="104">one socket room per match</text>
-      <text class="s" x="58" y="121">socket.io 4.1.2 (frozen bundle)</text>
+      <text class="s" x="58" y="121">socket.io-client 4.8 (bundled)</text>
 
       <rect class="warm" x="320" y="40" width="260" height="100" rx="8"/>
       <text class="t" x="338" y="66">Socket.IO 4.8 + bun-engine</text>
@@ -524,7 +526,7 @@
           <tr><td>bun src/server.ts</td><td>The runtime in Figure 1. <code>PORT</code>, <code>DB_PATH</code>, <code>REACT_PAGES</code>, <code>APP_BASIC_AUTH</code> are the operational switches.</td></tr>
           <tr><td>bun test</td><td>Unit, contract and parity tests; the suite runs the same frozen fixtures as the gate.</td></tr>
           <tr><td>bun run typecheck</td><td><code>tsc --noEmit</code> over server, shared contracts and tests (strict).</td></tr>
-          <tr><td>scripts/verify.sh</td><td>Parity gate: HTTP, services, socket, DB and screenshots against <code>legacy/fixtures/</code>; optional oracle on :13333 via the Docker harness. Must run with <code>REACT_PAGES</code> unset.</td></tr>
+          <tr><td>scripts/verify.sh</td><td>Parity gate: service, socket and DB against <code>legacy/fixtures/</code>; optional oracle on :13333 via the Docker harness. The HTTP-HTML and screenshot suites were removed with the Edge renderer (pages are React now).</td></tr>
           <tr><td>docker build</td><td><code>oven/bun:1.4.5</code>, non-root <code>bun</code> user, <code>/app/data</code> volume; the entrypoint imports the bundled seed when the DB volume is empty.</td></tr>
         </tbody>
       </table>
@@ -533,7 +535,7 @@
       <div class="status">
         <div>
           <h3>Frozen</h3>
-          <p><b>46 Edge templates</b>, the <code>public/</code> tree, XLSX/DOCX templates, and <code>legacy/fixtures/</code>. Treated as byte-level contracts; drift is a failure, not a style question.</p>
+          <p>The static <code>public/</code> assets (CSS/fonts/images/JSON), XLSX/DOCX templates, and <code>legacy/fixtures/</code>. Treated as frozen contracts; drift is a failure, not a style question.</p>
         </div>
         <div>
           <h3>Not deployed</h3>
@@ -541,7 +543,7 @@
         </div>
         <div>
           <h3>Not built yet</h3>
-          <p>Auth, React mutation APIs, realtime v2, draw engine v2, query layer v2. React reads JSON but still posts through the legacy routes; every screen outside <code>/tournament</code> is still Edge.</p>
+          <p>Auth, React mutation APIs, realtime v2, draw engine v2, query layer v2. All 34 page URLs are React already; writes still post through the legacy routes and server-side prints stay as they are.</p>
         </div>
       </div>
       <p class="note">
@@ -553,9 +555,9 @@
   </div>
 
   <footer>
-    Sources: <code>src/server.ts</code> · <code>src/app.ts</code> · <code>src/api/index.ts</code> ·
-    <code>src/http/react-manifest.ts</code> · <code>src/web-serve.ts</code> · <code>src/realtime/</code> ·
-    <code>src/db/schema.ts</code> · <code>README.md §1</code>. Versions read from <code>package.json</code>,
+    Sources: <code>src/server.ts</code> · <code>src/app.ts</code> · <code>src/api/index.ts</code> · <code>src/api/screens/</code> ·
+    <code>src/http/react-manifest.ts</code> · <code>src/web-serve.ts</code> · <code>web/src/</code> ·
+    <code>src/realtime/</code> · <code>src/db/schema.ts</code> · <code>README.md §1</code>. Versions read from <code>package.json</code>,
     <code>web/package.json</code> and the <code>Dockerfile</code>. Generated 2026-12-11.
   </footer>
 </main>

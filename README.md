@@ -12,26 +12,29 @@ schedules → recaps) plus **live scoring screens** (`juri` / `dewan` / `timer` 
 
 This repository is a **full rewrite of the legacy AdonisJS 4.1 app** on
 **Bun 1.4 + TypeScript + Elysia + `bun:sqlite` + Drizzle + Socket.IO**
-(`@socket.io/bun-engine`). The rendered UI is treated as a frozen public contract:
-the 46 Edge templates, the prebuilt `public/` assets, form field names, URLs,
-redirect targets, JSON/socket payloads and export file names are unchanged and are
-verified byte-for-byte against committed legacy fixtures.
+(`@socket.io/bun-engine`). The runtime is **React-only**: every page is a React 19
+screen served from the Vite build (`web/dist`), reads come from the additive
+`/api/v2/screens/*` JSON API, and writes still use the frozen legacy POST routes.
+URLs, form field names, redirect targets, JSON/socket payloads and export file
+names are unchanged and are verified against committed legacy fixtures. There is
+no Edge renderer and no jQuery/DataTables/select2 left in the client.
 
 Current parity gate (oracle = the untouched legacy app):
 
 | suite | result |
 |---|---|
-| HTTP HTML parity (19 captured routes) | **19/19** |
-| Full GET sweep vs live oracle (44 checks, 11 documented skips) | **44/44** |
 | Service parity (10 captures incl. known-error probe) | **10/10** |
 | Socket parity (6 recorded scenarios) | **6/6** |
 | DB parity (imported DB vs golden seed) | **82/82** (+11 expected-cleanup skips) |
-| Screenshots (18 routes × 2 viewports, 0 differing pixels) | **18/18** |
-| `bun test` | **567 pass / 0 fail** |
+| `bun test` | **511 pass / 0 fail** |
+
+The HTTP-HTML and screenshot parity suites were removed together with the Edge
+renderer: pages are React now, so byte-level HTML comparison no longer applies.
 
 The legacy AdonisJS app lives under `legacy/` as the **oracle/reference only**;
 its captured golden fixtures are under `legacy/fixtures/`. Nothing at the repo
-root imports from either.
+root imports from either (its `public/`, `templates/` and `exported/` entries are
+symlinks to the root trees).
 
 ---
 
@@ -41,15 +44,18 @@ root imports from either.
 Bun 1.4 (TypeScript, strict)
 ├── Bun.serve (src/server.ts) ────────────────────────────────────────────┐
 │   ├─ /socket.io/*  → socket.io 4.8 + @socket.io/bun-engine              │
-│   │                  (wire protocol + 4.1.2 client bundle unchanged)    │
+│   │                  (React screens use socket.io-client)               │
 │   └─ everything    → ElysiaJS (src/app.ts)                              │
 │                        ├─ static-first: public/ at legacy URLs (mime@1.4.1)
 │                        ├─ form/multipart/JSON body parsing (20 MB)      │
 │                        ├─ CSRF double-submit + signed cookie            │
 │                        ├─ same-origin guard for state-changing GETs     │
 │                        ├─ active-tournament middleware                  │
-│                        ├─ 73-route table (src/routes/manifest.ts)       │
-│                        ├─ Edge view adapter (edge.js@1.1.4)             │
+│                        ├─ /api/v2 — JSON screen/action API (zod DTOs)   │
+│                        ├─ page GETs → web/dist React SPA (all by default)
+│                        ├─ server-only GETs → downloads / prints / JSON  │
+│                        ├─ 73-entry route manifest: 29 POST + 17 GETs    │
+│                        │   mounted (27 page GETs belong to the SPA)     │
 │                        └─ domain services (src/domain)                  │
 └── bun:sqlite ── Drizzle ORM ── migrations (drizzle/) ── importer (src/db/import.ts)
 ```
@@ -59,21 +65,24 @@ Key components:
 | Path | Role |
 |---|---|
 | `src/server.ts` | single `Bun.serve`; routes `/socket.io/*` to the realtime engine, everything else to Elysia |
-| `src/app.ts` | request pipeline: static, body parser, CSRF, same-origin guards, route dispatch, error pages |
-| `src/routes/manifest.ts` | single source of truth for the 73 legacy routes (method/path/handler/legacy source) |
-| `src/views/` | thin adapter over `edge.js@1.1.4` + legacy helpers (`route`, `style`, `script`, `csrfField`, …) |
+| `src/app.ts` | request pipeline: static, body parser, CSRF, same-origin guards, `/api/v2`, SPA, server-side route dispatch, error pages |
+| `src/routes/manifest.ts` | frozen 73-entry name/path table (provenance: legacy `start/routes.js`); only 29 POST + 17 server-only GETs are mounted |
 | `src/http/` | context, cookies, CSRF, body parsing, guards, response/error pages, uploads |
 | `src/static/` | `public/` + `public/uploads` serving with legacy content types, ETag/304, traversal/dotfile guards |
 | `src/domain/` | tournament, kategori, peserta, undian, bracket, jadwal-tanding, jadwal-seni, tanding-live, seni-live, rekap, uploads |
 | `src/domain/payloads/` | rebuilds the exact legacy `data-pertandingan` JSON from normalised rows (never from the stale blob) |
 | `src/realtime/` | Socket.IO server, 16 client→server event handlers, rooms `${type}-${pertandinganId}` |
-| `src/api/` | additive `/api/v2` JSON seam (Phase 1); legacy routes untouched |
+| `src/api/` | additive `/api/v2` JSON seam: CSRF bootstrap, action endpoints, one route module per area |
+| `src/api/screens/` | per-page screen loaders — call the same domain functions as the handlers and return zod-validated DTOs |
 | `shared/` | zod contracts shared by the server and the React SPA |
-| `web/` | React 19 + Vite pilot SPA, served under `/app/` (Phase 1) |
+| `web/` | React 19 + Vite SPA (TanStack Router/Query, `react-data-table-component`, `socket.io-client`); builds to `web/dist` |
+| `web/src/screens/` | one React screen per legacy page — admin CRUD, draw/jadwal/rekap, tanding/seni live |
+| `web/src/layout/` | `AdminLayout`, `LiveAdminLayout`, `PertandinganLayout` — ports of the removed Edge shells |
+| `web/src/components/` | `DataTable` (RDT wrapper), React bracket, modals/alerts |
+| `web/src/lib/` | API client, CSRF/FormData mutation helpers, live-screen socket hooks and timers |
 | `src/db/` | Drizzle schema, client (WAL, FK on, busy_timeout), migrator, importer, seed, query helpers |
 | `src/exports/` | XLSX bracket (exceljs), DOCX (easy-template-x), PDF (puppeteer-core + Chromium) |
-| `resources/views/` | **frozen**: 46 Edge templates |
-| `public/` | **frozen**: prebuilt assets (no source) served at their legacy URLs |
+| `public/` | static assets only (CSS, fonts, images, `template-bagan.json`) + `public/uploads` (runtime) |
 | `templates/` | **frozen**: XLSX/DOCX print templates |
 | `drizzle/` | generated SQL migrations |
 | `seed/` | committed migrated seed DB (Docker first boot + test suite) |
@@ -126,48 +135,60 @@ then redirect to `/tournament`.
 | `TZ` | system | Timestamps are stored/rendered as `YYYY-MM-DD HH:mm:ss` in **Asia/Jakarta**; set `TZ=Asia/Jakarta` (already the default in Docker). |
 | `CHROMIUM_PATH` | auto | Chromium/Chrome binary for PDF export (falls back to Playwright's cache, then `chromium`/`google-chrome` on `PATH`). |
 | `APP_BASIC_AUTH` | *(empty)* | Optional HTTP Basic Auth gate as `user:pass`. When set, every request must authenticate (the browser's native dialog; no UI change) and mismatches get `401` with `WWW-Authenticate`. Leave empty to keep legacy no-auth behaviour; put an authenticating reverse proxy in front for real RBAC (see `docs/SECURITY.md`). |
-| `REACT_PAGES` | *(empty)* | Comma-separated React area keys to cut legacy pages over to the SPA (e.g. `tournament`). Empty keeps the legacy UI everywhere; see §2b. |
+| `REACT_PAGES` | *(unset → all)* | Narrows SPA page ownership to specific areas (comma-separated keys, e.g. `tournament`). Unset = every page pattern is React; an explicit empty value disables SPA ownership (page URLs then 404 — the Edge rollback path is gone). See §2b. |
 
 ---
 
-## 2b. React migration (Phases 1–2, `/app` + page cutover)
+## 2b. React UI status: all pages cut over
 
-The rewrite's UI is being migrated to React page by page, behind a per-area
-kill switch. The additive JSON API lives at `/api/v2`; the SPA shell is always
-available at `/app/`, and individual legacy URLs are handed over with
-`REACT_PAGES`.
+Every page in the legacy inventory is a React screen now (admin CRUD,
+draw/jadwal/rekap, and the tanding/seni live screens). The server no longer
+renders pages and `resources/views`, `src/views` and `edge.js` are gone; the full
+screen list and the porting notes live in
+[`docs/REACT_FULL_MIGRATION.md`](docs/REACT_FULL_MIGRATION.md).
+
+The runtime contract:
+
+- **Page GETs → SPA.** `serveWebApp` answers every page URL with
+  `web/dist/index.html`; TanStack Router owns the legacy paths. The build must
+  exist: pages answer `503` with a build hint until `bun run web:build` has run.
+- **Reads → `GET /api/v2/screens/*`.** Each screen loader calls the same domain
+  functions as the old handler and returns a zod-validated `{data}` DTO.
+- **Writes → the frozen POST routes.** React submits a native-shape `FormData`
+  with the `_csrf` token, then follows the 302 or consumes the JSON answer.
+- **Server-only GETs stay server routes**: `/file/download`, the
+  `/pertandingan/cetak-*` prints, `/pertandingan/export-pdf`,
+  `/pertandingan/get-nilai`, `/pertandingan/bracket-info`.
+- Static CSS/fonts/images, `/template-bagan.json` and `/uploads` are still served
+  from `public/` at their legacy URLs. The SPA calls the API and the CSS on the
+  same origin (no CORS).
 
 ```bash
 # once: install the SPA workspace
 bun run web:install
 
-# build the SPA (required before /app or a cut-over page works)
+# build the SPA (required before any page works)
 bun run web:build
 
-# normal server: legacy UI everywhere
+# normal server: all page URLs serve the React SPA
 PORT=3333 bun run start
-
-# cutover mode: GET /tournament is now the React page
-REACT_PAGES=tournament PORT=3333 bun run start
 #   http://localhost:3333/tournament                        React tournament list
-#   http://localhost:3333/app/                              SPA entry (redirects)
+#   http://localhost:3333/app/                              SPA entry
 #   http://localhost:3333/api/v2/screens/tournaments        JSON screen payload
 #   http://localhost:3333/api/v2/csrf                       CSRF token bootstrap
+
+# narrow ownership to one area (rollback/debug switch)
+REACT_PAGES=tournament PORT=3333 bun run start
+
+# explicit empty disables SPA page ownership (page URLs then 404)
+REACT_PAGES= PORT=3333 bun run start
 ```
 
-Rules while migration is in progress:
-
-- `REACT_PAGES` is a comma-separated list of area keys (`tournament` today);
-  unset/empty keeps every legacy page byte-identical. Exact paths only:
-  `/tournament/create`, `/tournament/edit/:id` and the POST routes stay legacy
-  until their own cutover.
-- Cut-over React pages reuse the legacy `/css/app.css` and markup classes;
-  DataTables search/sort/paging and the legacy `vex` confirmation dialogs are
-  deferred (native `confirm` for now) — see `web/README.md`.
-- Turn `REACT_PAGES` off when running the legacy parity sweep; a cut-over page
-  intentionally no longer matches the oracle byte-for-byte.
-- `/app/*` and cut-over paths answer `503` with a build hint until `web/dist`
-  exists. The SPA calls the API and `/css/app.css` on the same origin (no CORS).
+`REACT_PAGES` is unset by default, which means **all page patterns are React**;
+the boot log prints `[web] React pages: all page patterns (default)`. An explicit
+empty value is the kill switch for the SPA branch, but there is no Edge fallback
+any more, so page URLs fall through to the router's 404 — only use it to debug
+route dispatch.
 
 ### Troubleshooting: `/api/v2/csrf` returns 404
 
@@ -187,7 +208,7 @@ current Bun app. The usual causes:
    ```
    [api] /api/v2 mounted (csrf + screens)
    [web] SPA dist ready
-   [web] React pages: tournament
+   [web] React pages: all page patterns (default)
    ```
 
 Verify the server itself with:
@@ -251,12 +272,15 @@ resets an existing DB (`db:seed --force`).
 |---|---|---|
 | `bun run dev` | `bun --watch src/server.ts` | Development server with reload. |
 | `bun run start` | `bun src/server.ts` | Production start path. |
-| `bun run test` | `bun test` | Unit/integration suite (567 tests: views, HTTP, realtime, DB, scoring, exports). |
+| `bun run test` | `bun test` | Unit/integration suite (511 tests: API, routes, realtime, DB, scoring, exports). |
 | `bun run typecheck` | `tsc --noEmit` | Strict TypeScript check (app + verify scripts + tests). |
+| `bun run web:install` | `cd web && bun install` | Install the React workspace dependencies. |
+| `bun run web:build` | `cd web && bun run build` | Typecheck + Vite build into `web/dist` (required before pages are served). |
+| `bun run web:dev` | `cd web && bun run dev` | Vite dev server on `:5173`; proxies `/api`, `/css`, `/fonts`, `/img` to the Bun app. |
 | `bun run db:migrate` | `bun src/db/migrate.ts` | Apply Drizzle migrations to `DB_PATH`. |
 | `bun run db:import` | `bun src/db/import.ts` | Import a legacy SQLite DB (see §3). |
 | `bun run db:seed` | `bun src/db/seed.ts` | Create/reset `data/digisilat.sqlite` from the golden seed. |
-| `bun run verify` | `bash scripts/verify.sh` | Parity gate (HTTP/service/socket/DB/visual). |
+| `bun run verify` | `bash scripts/verify.sh` | Parity gate (service/socket/DB). |
 | `bun run legacy:run` | `bash legacy/harness/run.sh` | Boot the legacy oracle in Docker on `:13333`. |
 | `bun run legacy:capture` | `bash legacy/harness/capture.sh` | Re-capture the golden fixtures from the oracle. |
 
@@ -266,9 +290,11 @@ Also available: `db:generate` (drizzle-kit), `db:reset`, `test:watch`.
 
 ## 5. Verification
 
-Four independent oracles compare the rewrite against the committed legacy
-fixtures. The harness can also target the legacy app itself, which proves the
-harness before the new app is judged.
+Three parity suites compare the rewrite against the committed legacy fixtures
+(service, socket, DB). The harness can also target the legacy app itself, which
+proves the harness before the new app is judged. The former HTTP-HTML and
+screenshot suites were removed together with the Edge renderer; page rendering is
+covered by `bun test` (API/routes/static) and the Docker smoke test in §6.
 
 ```bash
 # 0. fresh app DB (socket parity mutates match state)
@@ -277,14 +303,15 @@ bun run db:seed --force
 # 1. legacy oracle on 127.0.0.1:13333 (Docker, node:14; uses a throwaway DB)
 legacy/harness/run.sh --no-build
 
-# 2. the new app on :3000 (separate terminal)
+# 2. build + run the new app on :3000 (separate terminal)
+bun run web:build
 PORT=3000 bun run start
 
-# 3. full gate: HTTP + service + socket + DB + screenshots + 44-route sweep
+# 3. service + socket + DB parity
 BASE_URL=http://127.0.0.1:3000 \
 LEGACY_URL=http://127.0.0.1:13333 \
 DB_PATH=data/digisilat.sqlite \
-scripts/verify.sh --sweep
+scripts/verify.sh
 
 # 4. stop the oracle
 legacy/harness/run.sh --stop
@@ -293,18 +320,19 @@ legacy/harness/run.sh --stop
 The harness self-test (oracle vs itself) must be 100% green:
 
 ```bash
-scripts/verify.sh --legacy-url http://127.0.0.1:13333 --self-test --no-screenshots
+scripts/verify.sh --legacy-url http://127.0.0.1:13333 --self-test
 ```
 
 Notes:
 
-- `scripts/verify/README.md` documents every check, normalisation and accepted
-  deviation. Per-suite JSON reports land in `scripts/verify/.artifacts/reports/`.
+- `--only service,socket,db` selects individual suites. `scripts/verify/README.md`
+  documents every check, normalisation and accepted deviation. Per-suite JSON
+  reports land in `scripts/verify/.artifacts/reports/`.
 - The socket suite is stateful (`kontrol-ronde` → `input-skor`); run it against a
-  freshly seeded DB or pass `--skip-mutating`.
-- Screenshots need Chromium; on a host without the Playwright browser libs, use
-  the provided `mcr.microsoft.com/playwright:v1.61.1-noble` image or set
-  `CHROMIUM_LIBS` (see `scripts/verify/README.md`).
+  freshly seeded DB. The suite script itself also accepts `--skip-mutating` for a
+  read-only environment (see `scripts/verify/README.md`).
+- The Docker smoke test (§6) builds the image and probes the React pages, the API
+  and the static assets on a fresh volume.
 
 ---
 
@@ -336,8 +364,9 @@ Behaviour:
   `bun install --frozen-lockfile --production` (the committed `bun.lock` is the
   only dependency source).
 - **React SPA**: a separate build stage installs `web/bun.lock`, runs the Vite
-  build and copies `web/dist` to `/app/web/dist`; set `REACT_PAGES=tournament`
-  (or another area) to serve cut-over URLs from React.
+  build and copies `web/dist` to `/app/web/dist`. Page GETs are served from that
+  build by default (`REACT_PAGES` unset = all page patterns); the final image
+  ships `web/dist`, not the `web/` source tree.
 - **Non-root**: runs as the image's `bun` user (UID/GID 1000). `data/`,
   `exported/` and `public/uploads/` are writable; everything else is read-only.
 - **First boot**: if `$DB_PATH` is missing/empty, the entrypoint runs
@@ -355,7 +384,9 @@ Behaviour:
 - **Healthcheck**: `GET /` via Bun every 30 s (start period 30 s, 3 retries).
 - **Environment**: `HOST=0.0.0.0`, `PORT=3333`, `DB_PATH=/app/data/digisilat.sqlite`,
   `TZ=Asia/Jakarta`, `NODE_ENV=production`, a development `APP_KEY` default that
-  **must be overridden**. The image does **not** ship `legacy/`, `tests/`, `scripts/`, `docs/`, `.git` or `node_modules`.
+  **must be overridden**; `REACT_PAGES` is unset (all pages React). The image does
+  **not** ship `legacy/`, `tests/`, `scripts/`, `docs/`, `.git` or `node_modules`
+  from the host.
 - **PDF export**: the lean image has no browser. Build
   `docker build --build-arg INSTALL_CHROMIUM=true -t digisilat-bun:pdf .` to add
   Debian `chromium`; `src/exports/pdf.ts` resolves it on `PATH` (or set
@@ -381,27 +412,30 @@ Security model and hardening backlog: [`docs/SECURITY.md`](docs/SECURITY.md).
 ├── package.json  bun.lock  bunfig.toml  tsconfig.json  drizzle.config.ts
 ├── .env.example
 ├── src/                 Bun + TypeScript application (see §1)
-├── resources/views/     frozen 46 Edge templates
-├── public/              frozen assets + public/uploads (runtime uploads)
+├── web/                 React 19 + Vite SPA — screens/, layout/, components/, lib/
+│   └── dist/            built SPA served for every page GET (gitignored build output)
+├── public/              static assets (CSS/fonts/images, template-bagan.json) + uploads
 ├── templates/           frozen XLSX/DOCX print templates
 ├── drizzle/             Drizzle migrations
 ├── data/                runtime SQLite DB + migration report (gitignored)
 ├── exported/            runtime export output (gitignored content)
 ├── seed/                committed migrated seed DB (Docker first boot + tests)
 ├── legacy/              legacy AdonisJS 4.1 app — ORACLE/REFERENCE ONLY
-│   ├── fixtures/        committed golden fixtures (HTTP/service/socket/DB)
+│   ├── app|config|start|database|ace  legacy application source
+│   ├── fixtures/        committed golden fixtures (service/socket/DB)
 │   ├── harness/         Docker oracle harness (capture / verify)
 │   ├── samples/         historic bracket exports (reference output)
 │   └── public|resources|templates|exported  -> symlinks to the root trees
-├── scripts/verify/      parity suites (HTTP/service/socket/DB/screenshots)
+├── scripts/verify/      parity suites (service/socket/DB)
 ├── scripts/verify.sh    parity gate entry point
-├── docs/                rewrite plan, execution log, audits, ops/security docs
+├── docs/                migration notes, rewrite plan, audits, ops/security docs
 └── tests/               bun test suites
 ```
 
-Frozen trees (`resources/views/`, `public/`, `templates/`, `legacy/fixtures/`,
-`legacy/`) must never be edited by application work; `git status --porcelain`
-on them must stay empty.
+Frozen trees (`public/`, `templates/`, `legacy/fixtures/`, `legacy/`) must never
+be edited by application work; `git status --porcelain` on them must stay empty.
+The Edge templates (`resources/views/`) no longer exist; `web/` is the UI source
+of truth.
 
 ---
 
