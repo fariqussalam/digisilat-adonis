@@ -19,7 +19,7 @@
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { config } from '../config'
-import { parseCookies, serializeCookie } from './cookies'
+import { serializeCookie } from './cookies'
 
 export const CSRF_COOKIE_NAME = config.session.csrfCookieName
 export const CSRF_FIELD_NAME = config.session.csrfFieldName
@@ -116,9 +116,4 @@ export function extractCsrfToken(request: Request, rawBody: Record<string, unkno
 export function verifyCsrfToken(secret: string, submitted: string | null): boolean {
   if (!submitted) return false
   return constantTimeEqual(secret, submitted)
-}
-
-/** Convenience for tests/ops: parse a Cookie header into the CSRF state. */
-export function csrfStateFromCookieHeader(header: string | null): CsrfState {
-  return readCsrfState(parseCookies(header))
 }

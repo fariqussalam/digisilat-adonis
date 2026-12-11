@@ -55,27 +55,6 @@ export interface KategoriTypeGroup {
 }
 
 /**
- * `KategoriService.getKategoriTypes` (the two types the index renders).
- * The four-type list lives in `getAllKategoriTypes` for `KategoriController`.
- */
-export function getKategoriTypes(): KategoriTypeGroup[] {
-  return [
-    { type: 'KONTINGEN', name: 'Kontingen' },
-    { type: 'KELAS', name: 'Kelas' },
-  ]
-}
-
-/** `TournamentService.getKategoriTypes` (all four, used by the peserta forms). */
-export function getAllKategoriTypes(): KategoriTypeGroup[] {
-  return [
-    { type: 'KONTINGEN', name: 'Kontingen' },
-    { type: 'KELAS', name: 'Kelas' },
-    { type: 'SENI', name: 'Kategori Seni' },
-    { type: 'JABATAN', name: 'Jabatan' },
-  ]
-}
-
-/**
  * `KategoriService.getKategoriList(tournament_id)` — the page's `typeList`
  * local, byte-compatible with `fixtures/legacy/services/kategori-list.json`.
  */

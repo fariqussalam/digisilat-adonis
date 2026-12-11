@@ -9,8 +9,6 @@
  *   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
  *   `X-Download-Options: noopen`, `X-XSS-Protection: 1; mode=block`
  */
-import { isHttpError } from './errors'
-
 export const HTML_CONTENT_TYPE = 'text/html; charset=utf-8'
 export const JSON_CONTENT_TYPE = 'application/json; charset=utf-8'
 export const TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8'
@@ -100,10 +98,6 @@ export function errorResponse(status: number, message?: string): Response {
   return htmlResponse(errorPage(status, message), status)
 }
 
-export function badRequestResponse(message = 'Bad Request'): Response {
-  return errorResponse(400, message)
-}
-
 export function forbiddenResponse(message = 'Forbidden'): Response {
   return errorResponse(403, message)
 }
@@ -123,12 +117,6 @@ export function internalServerErrorResponse(): Response {
  */
 export function notImplementedResponse(handlerName: string): Response {
   return textResponse(`501 Not Implemented: ${handlerName}`, 501)
-}
-
-/** Turn any thrown value into the response the pipeline should send. */
-export function responseFromError(error: unknown): Response {
-  if (isHttpError(error)) return errorResponse(error.status, error.message)
-  return internalServerErrorResponse()
 }
 
 function setCookiesFrom(headers: Headers): string[] {
