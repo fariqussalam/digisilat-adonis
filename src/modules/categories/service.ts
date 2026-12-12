@@ -31,7 +31,7 @@ import {
   getKategoriSeniList,
   updateKategori,
   updateKategoriSeniRecord,
-} from '../../domain/kategori'
+} from '../../service/category'
 import {
   kategoriListSchema,
   type KategoriList,

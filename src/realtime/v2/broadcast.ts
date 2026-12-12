@@ -20,7 +20,7 @@ import type { Namespace } from 'socket.io'
 import { db as appDb, type Db } from '../../db/client'
 import { bumpMatchVersion } from '../../db/live-repos'
 import { findKategoriSeni, findPertandinganSeni } from '../../db/repos'
-import { getTipeSeni } from '../../domain/seni-live'
+import { getTipeSeni } from '../../service/seni'
 import type { LiveMatchType, LiveTimer } from '../../../shared/live-v2'
 import { liveMatchRoom, readLiveState, emitLiveStateByRole } from './state'
 

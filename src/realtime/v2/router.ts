@@ -39,7 +39,7 @@ import {
   kontrolRonde,
   mulaiPertandingan,
   pengumumanPemenangBaru,
-} from '../../domain/tanding-live'
+} from '../../service/tanding'
 import {
   hapusSkorHukuman,
   hapusSkorHukumanGanda,
@@ -51,7 +51,7 @@ import {
   inputSkorPengurangan,
   seniPengumumanSkor,
   setDiskualifikasi,
-} from '../../domain/seni-live'
+} from '../../service/seni'
 import { canRunTimer, canScore, transitionMatch } from '../../../shared/match-state'
 import {
   LIVE_DEDUPE_TTL_MS,

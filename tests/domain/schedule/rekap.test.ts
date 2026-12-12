@@ -1,7 +1,7 @@
 /** Placements and medals from a synthetic six-athlete bracket. */
 import { describe, expect, it } from 'bun:test'
 import { createKontingen, createTournament, updatePertandingan, updatePesilat } from '../../../src/db/repos'
-import { getKelasList, getRekapJuara, getRekapMedali, RekapMedaliError } from '../../../src/domain/rekap'
+import { getKelasList, getRekapJuara, getRekapMedali, RekapMedaliError } from '../../../src/service/recap'
 import { createSyntheticBracket } from './helpers'
 
 function finish(fixture: ReturnType<typeof createSyntheticBracket>) {

@@ -27,16 +27,16 @@ import {
   resetPool,
   updatePartaiSeni,
   updatePool,
-} from '../../domain/jadwal-seni'
+} from '../../service/schedule-seni'
 import {
   resetGelanggang,
   updateGelanggang,
   updatePartai,
-} from '../../domain/jadwal-tanding'
+} from '../../service/schedule-tanding'
 import {
   collectBracketUndians,
   generateJadwalForTournament,
-} from '../../domain/bracket'
+} from '../../service/bracket'
 import type {
   SeniMatchBody,
   SeniSettingsBody,

@@ -27,8 +27,8 @@ import {
   replacePesertaUndian,
   setSetting,
 } from '../../../src/db/repos'
-import { generateJadwalForTournament, type BracketUndian } from '../../../src/domain/bracket'
-import { createSeededRng, shuffleArray, type Rng } from '../../../src/domain/undian'
+import { generateJadwalForTournament, type BracketUndian } from '../../../src/service/bracket'
+import { createSeededRng, shuffleArray, type Rng } from '../../../src/service/draw'
 import { importSeedIntoTemp, type TempImport } from '../../db/helpers'
 
 export interface ScheduleDb {

@@ -31,7 +31,7 @@ import {
   findPeserta,
   updatePeserta,
   type PesertaRow,
-} from '../../domain/peserta'
+} from '../../service/participant'
 import {
   loadPesertaFormScreen,
   loadPesertaListScreen,

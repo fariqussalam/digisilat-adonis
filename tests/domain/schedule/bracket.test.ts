@@ -26,7 +26,7 @@ import {
   TEMPLATE_MAX_PESERTA,
   TEMPLATE_MIN_PESERTA,
   type MatchupTeam,
-} from '../../../src/domain/bracket'
+} from '../../../src/service/bracket'
 import {
   findOrCreateUndianTanding,
   findTournament,

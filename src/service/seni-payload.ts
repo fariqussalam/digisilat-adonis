@@ -23,16 +23,16 @@
  * The five-juror drop-high/drop-low aggregate (456 / 216 fixtures) is exported
  * as `hitungSkorSeni` so the seni live/publish phase shares one implementation.
  */
-import type { Db } from '../../db/client'
-import { db as appDb } from '../../db/client'
+import type { Db } from '../db/client'
+import { db as appDb } from '../db/client'
 import {
   findKategoriSeni,
   findPertandinganSeni,
   findPesilatSeniWithRelations,
   listSeniPenilaian,
-} from '../../db/repos'
-import type { KategoriSeni, PertandinganSeni, SeniPenilaian } from '../../db/schema'
-import type { KontingenSnapshot } from './tanding'
+} from '../db/repos'
+import type { KategoriSeni, PertandinganSeni, SeniPenilaian } from '../db/schema'
+import type { KontingenSnapshot } from './tanding-payload'
 
 /* ------------------------------------------------------------------------- */
 /* Payload types                                                              */

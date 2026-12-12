@@ -56,7 +56,7 @@ import {
   updateTournament,
 } from '../db/repos'
 import type { KategoriSeni, Kontingen, PertandinganSeni, PesilatSeni } from '../db/schema'
-import { getTipeSeni, initialiseSeniMatch, type TipeSeni } from './seni-live'
+import { getTipeSeni, initialiseSeniMatch, type TipeSeni } from './seni'
 
 /* ------------------------------------------------------------------------- */
 /* Screen enum (legacy `app/Enums/SeniHalaman.js`)                            */

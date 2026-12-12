@@ -8,8 +8,8 @@
  */
 import type { Db } from '../../db/client'
 import { readMatchTimer, readMatchVersion } from '../../db/live-repos'
-import { getSeniMatchData } from '../../domain/seni-live'
-import { getTandingMatchData } from '../../domain/tanding-live'
+import { getSeniMatchData } from '../../service/seni'
+import { getTandingMatchData } from '../../service/tanding'
 import type {
   LiveMatchType,
   LiveRole,

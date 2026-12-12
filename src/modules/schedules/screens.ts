@@ -20,10 +20,10 @@
  */
 import type { Db } from '../../db/client'
 import { findActiveTournament } from '../../db/repos'
-import type { PertandinganListItem } from '../../domain/jadwal-tanding'
-import { getJadwalTandingPage } from '../../domain/jadwal-tanding'
-import type { SeniScheduleRow } from '../../domain/jadwal-seni'
-import { buildJadwalSeniLocals, buildSeniPrintList } from '../../domain/jadwal-seni'
+import type { PertandinganListItem } from '../../service/schedule-tanding'
+import { getJadwalTandingPage } from '../../service/schedule-tanding'
+import type { SeniScheduleRow } from '../../service/schedule-seni'
+import { buildJadwalSeniLocals, buildSeniPrintList } from '../../service/schedule-seni'
 import type { Tournament } from '../../db/schema'
 import {
   jadwalSeniScreenSchema,

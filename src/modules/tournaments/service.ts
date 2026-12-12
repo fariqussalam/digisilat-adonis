@@ -27,7 +27,7 @@ import {
   updateTournament,
   TournamentHasDataError,
   type SeedTournamentResult,
-} from '../../domain/tournament'
+} from '../../service/tournament'
 import {
   tournamentDetailSchema,
   tournamentListSchema,

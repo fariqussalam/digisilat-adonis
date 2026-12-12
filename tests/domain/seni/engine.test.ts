@@ -15,7 +15,7 @@ import {
   setSeniInitialised,
   updateTournament,
 } from '../../../src/db/repos'
-import type { SeniPayload } from '../../../src/domain/payloads/seni'
+import type { SeniPayload } from '../../../src/service/seni-payload'
 import {
   composeLivePayload,
   getSeniMatchData,
@@ -30,7 +30,7 @@ import {
   inputSkorPengurangan,
   seniPengumumanSkor,
   setDiskualifikasi,
-} from '../../../src/domain/seni-live'
+} from '../../../src/service/seni'
 import { importSeedIntoTemp, type TempImport } from '../../db/helpers'
 
 let imported: TempImport

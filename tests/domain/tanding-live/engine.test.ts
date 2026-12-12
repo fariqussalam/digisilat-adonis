@@ -21,7 +21,7 @@ import {
   setPertandinganStatus,
   updatePertandingan,
 } from '../../../src/db/repos'
-import type { TandingPayload } from '../../../src/domain/payloads/tanding'
+import type { TandingPayload } from '../../../src/service/tanding-payload'
 import {
   getTandingMatchData,
   hapusSkor,
@@ -33,12 +33,12 @@ import {
   pengumumanPemenang,
   pengumumanPemenangBaru,
   sameOriginRedirectTarget,
-} from '../../../src/domain/tanding-live'
+} from '../../../src/service/tanding'
 import {
   getPertandinganAktif,
   getPertandinganList,
   prosesPertandingan,
-} from '../../../src/domain/jadwal-tanding'
+} from '../../../src/service/schedule-tanding'
 import { importSeedIntoTemp, type TempImport } from '../../db/helpers'
 
 let imported: TempImport

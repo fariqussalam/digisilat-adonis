@@ -24,12 +24,12 @@
  * (and `legacy/fixtures/socket/tanding-get-data.json` for the pre-mutation
  * state). See `tests/db/payloads.test.ts` for the parity assertion.
  */
-import type { Db } from '../../db/client'
-import { db as appDb } from '../../db/client'
-import { findKelas, findPertandingan, listTandingPenilaian, pesertaPertandingan } from '../../db/repos'
-import type { Pertandingan, TandingPenilaian } from '../../db/schema'
-import { kelasSnapshot, pesilatSnapshot } from '../../db/snapshots'
-import type { KelasSnapshot, KontingenSnapshot, PesilatSnapshot } from '../../db/snapshots'
+import type { Db } from '../db/client'
+import { db as appDb } from '../db/client'
+import { findKelas, findPertandingan, listTandingPenilaian, pesertaPertandingan } from '../db/repos'
+import type { Pertandingan, TandingPenilaian } from '../db/schema'
+import { kelasSnapshot, pesilatSnapshot } from '../db/snapshots'
+import type { KelasSnapshot, KontingenSnapshot, PesilatSnapshot } from '../db/snapshots'
 
 /**
  * Relation snapshots live in `src/db/snapshots.ts` because the recap service

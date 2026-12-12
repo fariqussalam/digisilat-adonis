@@ -22,15 +22,15 @@ import type { Db } from '../../db/client'
 import { db as appDb } from '../../db/client'
 import { tournament as tournamentTable } from '../../db/schema'
 import type { KategoriSeni, Kontingen, PesilatSeni } from '../../db/schema'
-import { findTournamentById } from '../../domain/tournament'
+import { findTournamentById } from '../../service/tournament'
 import {
   SENI_HALAMAN_LIST,
   SENI_HALAMAN_NAMES,
   getSeniPageData,
   getSeniPoolData,
   type SeniScheduleRow as DomainScheduleRow,
-} from '../../domain/jadwal-seni'
-import { composeLivePayload, type TipeSeni } from '../../domain/seni-live'
+} from '../../service/schedule-seni'
+import { composeLivePayload, type TipeSeni } from '../../service/seni'
 import {
   seniHalamanScreenSchema,
   seniPoolScreenSchema,

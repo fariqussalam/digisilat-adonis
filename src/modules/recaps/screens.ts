@@ -22,7 +22,7 @@ import type { Db } from '../../db/client'
 import type { JuaraEntry } from '../../db/repos'
 import { findActiveTournament } from '../../db/repos'
 import type { Tournament } from '../../db/schema'
-import { getKelasList, getRekapJuara, getRekapMedali } from '../../domain/rekap'
+import { getKelasList, getRekapJuara, getRekapMedali } from '../../service/recap'
 import {
   rekapJuaraScreenSchema,
   rekapMedaliScreenSchema,

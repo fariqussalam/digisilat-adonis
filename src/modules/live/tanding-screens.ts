@@ -26,7 +26,7 @@ import {
   getTandingGelanggangPage,
   getTandingHalamanData,
   getTandingMatchData,
-} from '../../domain/tanding-live'
+} from '../../service/tanding'
 import {
   tandingGelanggangScreenSchema,
   tandingHalamanNameSchema,

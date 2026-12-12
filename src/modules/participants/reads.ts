@@ -31,14 +31,14 @@ import { tournamentRowSchema } from '../../../shared/tournament'
 import type { Db } from '../../db/client'
 import { findActiveTournament } from '../../db/repos'
 import type { Tournament } from '../../db/schema'
-import { getKategoriListByType, getKelasList, getKontingenList } from '../../domain/kategori'
+import { getKategoriListByType, getKelasList, getKontingenList } from '../../service/category'
 import {
   findPeserta,
   getOfficialList,
   getPesilatSeniList,
   getPesilatTandingList,
   type PesertaRow,
-} from '../../domain/peserta'
+} from '../../service/participant'
 import { ApiError } from '../errors'
 
 /* ------------------------------------------------------------------------- */

@@ -92,8 +92,8 @@ import {
 } from '../db/repos'
 import { pertandingan as pertandinganTable, type Pertandingan } from '../db/schema'
 import { nowStamp } from '../db/time'
-import { getPertandinganAktif, getPertandinganGelanggang, type PertandinganListItem } from './jadwal-tanding'
-import { tandingPayload, tandingPayloadForMatch, type TandingPayload } from './payloads/tanding'
+import { getPertandinganAktif, getPertandinganGelanggang, type PertandinganListItem } from './schedule-tanding'
+import { tandingPayload, tandingPayloadForMatch, type TandingPayload } from './tanding-payload'
 
 /* ------------------------------------------------------------------------- */
 /* Constants and public types                                                 */

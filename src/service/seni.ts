@@ -80,7 +80,7 @@ import {
   type SeniJuriGanda,
   type SeniJuriTunggalRegu,
   type SeniPayload as DomainSeniPayload,
-} from './payloads/seni'
+} from './seni-payload'
 
 /* ------------------------------------------------------------------------- */
 /* Constants                                                                  */

@@ -27,7 +27,7 @@ import {
   resolveDownloadTarget,
   shuffleArray,
   UndianError,
-} from '../../../src/domain/undian'
+} from '../../../src/service/draw'
 import {
   createKategoriSeni,
   createPesilatSeni,

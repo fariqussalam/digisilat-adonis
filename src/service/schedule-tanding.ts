@@ -79,11 +79,11 @@ import {
   type Tournament,
 } from '../db/schema'
 import type { PesilatSnapshot } from '../db/snapshots'
-import { buildDewanJuri } from './payloads/tanding'
+import { buildDewanJuri } from './tanding-payload'
 import {
   collectPesertaUndian,
   type CollectedPeserta,
-} from './undian'
+} from './draw'
 import { getTemplateBagan, type MatchupTeam, type TemplateBagan } from './bracket'
 import { renderDocx, type TandingJadwalRow } from '../exports/docx'
 import { jadwalTandingAllFilename, jadwalTandingGelanggangFilename } from '../exports/filenames'

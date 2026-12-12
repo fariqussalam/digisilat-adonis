@@ -16,9 +16,9 @@ import { createRealtime, type CreateRealtimeOptions, type Realtime } from '../..
 import { mintLiveToken } from '../../src/realtime/v2/token'
 import { readMatchStatus, readMatchTimer, readMatchVersion, setMatchStatus } from '../../src/db/live-repos'
 import { findPertandinganSeni } from '../../src/db/repos'
-import { getTandingMatchData, pengumumanPemenangBaru } from '../../src/domain/tanding-live'
-import { getSeniMatchData } from '../../src/domain/seni-live'
-import { mulaiPertandinganSeni } from '../../src/domain/jadwal-seni'
+import { getTandingMatchData, pengumumanPemenangBaru } from '../../src/service/tanding'
+import { getSeniMatchData } from '../../src/service/seni'
+import { mulaiPertandinganSeni } from '../../src/service/schedule-seni'
 import { broadcastMatchState, unbindLiveNamespace } from '../../src/realtime/v2/broadcast'
 import { createLiveDedupe } from '../../src/realtime/v2/dedupe'
 import {

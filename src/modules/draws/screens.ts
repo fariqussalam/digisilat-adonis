@@ -15,8 +15,8 @@
  */
 import type { Db } from '../../db/client'
 import { findActiveTournament, getSetting } from '../../db/repos'
-import { TEMPLATE_BAGAN_SETTING } from '../../domain/bracket'
-import { getUndianSeniPage, getUndianTandingPage } from '../../domain/undian'
+import { TEMPLATE_BAGAN_SETTING } from '../../service/bracket'
+import { getUndianSeniPage, getUndianTandingPage } from '../../service/draw'
 import type { Undian } from '../../db/schema'
 import {
   undianBaganPageSchema,
