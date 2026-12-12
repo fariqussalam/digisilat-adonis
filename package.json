@@ -13,6 +13,7 @@
     "test:watch": "bun test --watch",
     "db:generate": "drizzle-kit generate && bun src/db/strictify.ts",
     "db:migrate": "bun src/db/migrate.ts",
+    "db:seed": "bun src/db/seed.ts",
     "verify": "bun run typecheck && bun run web:build && bun test && bun run test:e2e",
     "web:dev": "cd web && bun run dev",
     "web:build": "cd web && bun run build",

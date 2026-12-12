@@ -58,8 +58,6 @@ export const config = {
     exported: resolve(root, process.env.EXPORTED_DIR ?? 'exported'),
     data: join(root, 'data'),
     dbFile: resolve(root, process.env.DB_PATH ?? join('data', 'native.sqlite')),
-    fixtures: join(root, 'legacy', 'fixtures'),
-    seed: join(root, 'seed', 'digisilat.seed.sqlite'),
   },
 
   exports: {

@@ -95,6 +95,22 @@ CREATE TABLE `kualifikasi` (
 ) STRICT;
 --> statement-breakpoint
 CREATE UNIQUE INDEX `ux_kualifikasi_pertandingan` ON `kualifikasi` (`pertandingan_id`);--> statement-breakpoint
+CREATE TABLE `match_timer` (
+	`match_type` text NOT NULL,
+	`pertandingan_id` integer NOT NULL,
+	`mode` text NOT NULL,
+	`running` integer DEFAULT 0 NOT NULL,
+	`started_at` integer DEFAULT 0 NOT NULL,
+	`duration_seconds` integer DEFAULT 0 NOT NULL,
+	`updated_at` text NOT NULL,
+	PRIMARY KEY(`match_type`, `pertandingan_id`),
+	CONSTRAINT "ck_match_timer_match_type" CHECK("match_timer"."match_type" IN ('tanding', 'seni')),
+	CONSTRAINT "ck_match_timer_mode" CHECK("match_timer"."mode" IN ('countdown', 'countup')),
+	CONSTRAINT "ck_match_timer_running" CHECK("match_timer"."running" IN (0, 1)),
+	CONSTRAINT "ck_match_timer_started_at" CHECK("match_timer"."started_at" >= 0),
+	CONSTRAINT "ck_match_timer_duration" CHECK("match_timer"."duration_seconds" >= 0)
+) STRICT;
+--> statement-breakpoint
 CREATE TABLE `officials` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`created_at` text,
@@ -115,6 +131,7 @@ CREATE TABLE `pertandingan` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`created_at` text,
 	`updated_at` text,
+	`version` integer DEFAULT 0 NOT NULL,
 	`tanggal_pertandingan` text,
 	`skor_merah` integer,
 	`skor_biru` integer,
@@ -156,13 +173,14 @@ CREATE TABLE `pertandingan` (
 ) STRICT;
 --> statement-breakpoint
 CREATE INDEX `ix_pertandingan_tournament_kelas_ronde` ON `pertandingan` (`tournament_id`,`kelas_id`,`ronde`);--> statement-breakpoint
-CREATE INDEX `ix_pertandingan_tournament_gelanggang` ON `pertandingan` (`tournament_id`,`nomor_gelanggang`);--> statement-breakpoint
+CREATE INDEX `ix_pertandingan_tournament_gelanggang` ON `pertandingan` (`tournament_id`,`nomor_gelanggang`,`kelas_id`,`ronde`);--> statement-breakpoint
 CREATE INDEX `ix_pertandingan_undian` ON `pertandingan` (`undian_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `ux_pertandingan_slot` ON `pertandingan` (`tournament_id`,`kelas_id`,`ronde`,`nomor_partai`) WHERE "pertandingan"."nomor_partai" IS NOT NULL;--> statement-breakpoint
 CREATE TABLE `pertandingan_seni` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`created_at` text,
 	`updated_at` text,
+	`version` integer DEFAULT 0 NOT NULL,
 	`tanggal_pertandingan` text,
 	`skor_akhir` integer,
 	`skor_akhir_detail` text,
@@ -190,6 +208,7 @@ CREATE TABLE `pertandingan_seni` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `ux_pertandingan_seni_slot` ON `pertandingan_seni` (`tournament_id`,`kategori_id`,`pesilat_seni_id`);--> statement-breakpoint
 CREATE INDEX `ix_pertandingan_seni_tournament_kategori_pool` ON `pertandingan_seni` (`tournament_id`,`kategori_id`,`nomor_pool`);--> statement-breakpoint
+CREATE INDEX `ix_pertandingan_seni_tournament_pool` ON `pertandingan_seni` (`tournament_id`,`nomor_pool`);--> statement-breakpoint
 CREATE TABLE `peserta_undian` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`created_at` text,

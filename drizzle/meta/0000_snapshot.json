@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "db881b36-e88e-407d-be26-e13941594d50",
+  "id": "16dc1ada-a0e3-4860-8b06-6b2d8836b9c5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "anggota_seni": {
@@ -654,6 +654,97 @@
         }
       }
     },
+    "match_timer": {
+      "name": "match_timer",
+      "columns": {
+        "match_type": {
+          "name": "match_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pertandingan_id": {
+          "name": "pertandingan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "running": {
+          "name": "running",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "duration_seconds": {
+          "name": "duration_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "match_timer_match_type_pertandingan_id_pk": {
+          "columns": [
+            "match_type",
+            "pertandingan_id"
+          ],
+          "name": "match_timer_match_type_pertandingan_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_match_timer_match_type": {
+          "name": "ck_match_timer_match_type",
+          "value": "\"match_timer\".\"match_type\" IN ('tanding', 'seni')"
+        },
+        "ck_match_timer_mode": {
+          "name": "ck_match_timer_mode",
+          "value": "\"match_timer\".\"mode\" IN ('countdown', 'countup')"
+        },
+        "ck_match_timer_running": {
+          "name": "ck_match_timer_running",
+          "value": "\"match_timer\".\"running\" IN (0, 1)"
+        },
+        "ck_match_timer_started_at": {
+          "name": "ck_match_timer_started_at",
+          "value": "\"match_timer\".\"started_at\" >= 0"
+        },
+        "ck_match_timer_duration": {
+          "name": "ck_match_timer_duration",
+          "value": "\"match_timer\".\"duration_seconds\" >= 0"
+        }
+      }
+    },
     "officials": {
       "name": "officials",
       "columns": {
@@ -793,6 +884,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         },
         "tanggal_pertandingan": {
           "name": "tanggal_pertandingan",
@@ -965,7 +1064,9 @@
           "name": "ix_pertandingan_tournament_gelanggang",
           "columns": [
             "tournament_id",
-            "nomor_gelanggang"
+            "nomor_gelanggang",
+            "kelas_id",
+            "ronde"
           ],
           "isUnique": false
         },
@@ -1146,6 +1247,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
         "tanggal_pertandingan": {
           "name": "tanggal_pertandingan",
           "type": "text",
@@ -1256,6 +1365,14 @@
           "columns": [
             "tournament_id",
             "kategori_id",
+            "nomor_pool"
+          ],
+          "isUnique": false
+        },
+        "ix_pertandingan_seni_tournament_pool": {
+          "name": "ix_pertandingan_seni_tournament_pool",
+          "columns": [
+            "tournament_id",
             "nomor_pool"
           ],
           "isUnique": false
