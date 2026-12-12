@@ -50,7 +50,7 @@ Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React
 Each step is one commit that leaves the app running.
 
 - [x] One doc, delete old docs, legacy folder and unimportant tests.
-- [ ] Remove CSRF.
+- [x] Remove CSRF.
 - [ ] One Drizzle schema + one migration, `seed.ts`; delete `seed/*.sqlite` and the old `data/` database.
 - [ ] Freeze uploads; delete `public/uploads`.
 - [ ] Tournament in the path; drop the active tournament.

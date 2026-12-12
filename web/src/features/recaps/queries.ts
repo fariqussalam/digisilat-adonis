@@ -1,7 +1,7 @@
 /**
  * Recap query hooks — typed `/api/recaps/*` reads.
  *
- * The recap endpoints are GETs (no CSRF) and reuse the same DTO schemas as the
+ * The recap endpoints are GETs and reuse the same DTO schemas as the
  * same loaders as before.
  */
 import { useQuery } from '@tanstack/react-query'

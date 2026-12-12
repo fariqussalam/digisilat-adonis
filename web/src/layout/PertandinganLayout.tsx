@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
  * 3 + application.css look.
  *
  * The legacy layout also rendered hidden `pertandingan_id`, `tournament_id` and
- * `csrf` inputs. React screens get those from their screen loader / socket
+ * hidden inputs. React screens get those from their screen loader / socket
  * payload instead of global hidden inputs.
  */
 export function PertandinganLayout({ children }: { children: ReactNode }) {

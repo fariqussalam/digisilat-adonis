@@ -18,7 +18,6 @@ import {
 } from '../../../shared/undian'
 import type { Db } from '../../db/client'
 import { db as appDb } from '../../db/client'
-import { guardUnsafeRequest } from '../http'
 import { guardTournamentScope } from '../tournament-scope'
 import { loadUndianBaganScreen, loadUndianSeniScreen, loadUndianTandingScreen } from './screens'
 import { draw, exportDraw, lock } from './service'
@@ -47,7 +46,6 @@ export function createDrawsModule(options: DrawsModuleOptions = {}) {
   return (
     new Elysia({ prefix: '/draws', name: 'api.draws' })
       .onBeforeHandle(({ request }) => {
-      guardUnsafeRequest(request)
       if (request.method !== 'GET' && request.method !== 'HEAD') guardTournamentScope(request, database())
     })
       .get('/tanding', ({ query }) => ({ data: loadUndianTandingScreen(query.kelas ?? null, database()) }))

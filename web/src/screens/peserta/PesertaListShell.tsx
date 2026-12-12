@@ -43,7 +43,7 @@ export interface PesertaListErrorProps {
   isFetching: boolean
 }
 
-/** API/CSRF failure banner with the legacy-shaped retry affordance. */
+/** API failure banner with the legacy-shaped retry affordance. */
 export function PesertaListError({ message, onRetry, isFetching }: PesertaListErrorProps) {
   return (
     <div className="alert alert-danger" role="alert">

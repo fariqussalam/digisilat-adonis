@@ -18,7 +18,6 @@ import {
 import type { Db } from '../../db/client'
 import { db as appDb } from '../../db/client'
 import { ApiError } from '../errors'
-import { guardUnsafeRequest } from '../http'
 import { guardTournamentScope } from '../tournament-scope'
 import {
   createCategoryRecord,
@@ -51,7 +50,6 @@ export function createCategoriesModule(options: CategoriesModuleOptions = {}) {
   return (
     new Elysia({ prefix: '/categories', name: 'api.categories' })
       .onBeforeHandle(({ request }) => {
-        guardUnsafeRequest(request)
         if (request.method !== 'GET' && request.method !== 'HEAD') guardTournamentScope(request, database())
       })
       .get('/', () => ({ data: listCategoryScreen(database()) }), {

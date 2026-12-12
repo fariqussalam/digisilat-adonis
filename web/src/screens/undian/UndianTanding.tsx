@@ -5,7 +5,7 @@
  * The card/header/column markup, column order (`No / Nama / Kelas / Kontingen /
  * Nomor Undian`) and the Indonesian copy are the legacy ones. DataTables is the
  * shared `DataTable` (50 rows per page, like `.datatables-undian`); the draw
- * action still POSTs `{kategori, type:"tanding"}` to `/undian/undi` with CSRF
+ * action still POSTs `{kategori, type:"tanding"}` to `/undian/undi`
  * via the typed draw mutation, then invalidates the screen query instead of
  * reloading the page. Locking is an explicit POST (the legacy GET side effect is
  * not reachable from this screen anymore).

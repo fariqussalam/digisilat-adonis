@@ -22,7 +22,6 @@ import {
 } from '../../../shared/tournament'
 import { db as appDb, type Db } from '../../db/client'
 import { ApiError } from '../errors'
-import { guardUnsafeRequest } from '../http'
 import { parseTournamentUpdate } from './update-body'
 import {
   activateTournamentRecord,
@@ -73,7 +72,6 @@ export function createTournamentsModule(options: TournamentsModuleOptions = {}) 
 
   return (
     new Elysia({ prefix: '/tournaments', name: 'api.tournaments' })
-      .onBeforeHandle(({ request }) => guardUnsafeRequest(request))
       .get('/', () => ({ data: listTournaments(database()) }), {
         detail: { summary: 'Daftar turnamen' },
         response: tournamentListResponseSchema,

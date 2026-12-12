@@ -1,7 +1,7 @@
 /**
  * Tanding live-screen mutations + small persistence hooks.
  *
- * Writes keep the legacy POST routes and body shape (spec §2.5): CSRF +
+ * Writes keep the legacy POST routes and body shape (spec §2.5) +
  * `application/x-www-form-urlencoded`, followed by a full navigation or a loader
  * refetch — never a new write API.
  */
@@ -58,7 +58,7 @@ export interface UseMatchStartStopOptions {
 
 /**
  * `digisilat-admin.js:591-613` choreography:
- * POST `{ id, nomor_gelanggang, status? }` with `_csrf`, then emit
+ * POST `{ id, nomor_gelanggang, status? }`, then emit
  * `refresh-pertandingan(oldActiveId)` and reload/refetch the screen.
  */
 export function useMatchStartStop(options: UseMatchStartStopOptions = {}) {

@@ -1,11 +1,5 @@
 import type { z } from 'zod'
 
-/**
- * CSRF bootstrap endpoint. Returns the raw token (`{ data: { token } }`) and,
- * on a first visit, sets the signed `csrf-secret` cookie the token belongs to.
- */
-export const CSRF_ENDPOINT = '/api/csrf'
-
 /** Shape of the API error envelope returned by `/api`. */
 export interface ApiErrorBody {
   error?: {

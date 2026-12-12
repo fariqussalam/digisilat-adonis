@@ -28,7 +28,6 @@ import {
 import type { Db } from '../../db/client'
 import { db as appDb } from '../../db/client'
 import { ApiError } from '../errors'
-import { guardUnsafeRequest } from '../http'
 import { guardTournamentScope } from '../tournament-scope'
 import { loadPesertaGroupFormScreen } from './reads'
 import {
@@ -68,7 +67,6 @@ export function createParticipantsModule(options: ParticipantsModuleOptions = {}
   return (
     new Elysia({ prefix: '/participants', name: 'api.participants' })
       .onBeforeHandle(({ request }) => {
-        guardUnsafeRequest(request)
         if (request.method !== 'GET' && request.method !== 'HEAD') guardTournamentScope(request, database())
       })
       .get(

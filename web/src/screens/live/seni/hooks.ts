@@ -631,7 +631,7 @@ export function publishSeniScore(emit: SeniEmit, pertandinganId: number | null):
  * with `?for_printed=1` to `/pertandingan/export-pdf`.
  */
 export async function exportSeniPdf(currentUrl: string): Promise<void> {
-  await openScorePdf(currentUrl)
+  openScorePdf(currentUrl)
 }
 
 /** Truthy legacy `for_printed` query flag. */

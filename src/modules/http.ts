@@ -4,9 +4,6 @@
  * The Elysia modules share these small functions so every resource gets the same security and
  * error behaviour:
  *
- *   - `guardUnsafeRequest` — same-origin check + CSRF double-submit on every
- *     unsafe method (POST/PATCH/PUT/DELETE). GET/HEAD stay token-free, exactly
- *     like the legacy shield configuration.
  *   - `validationFields` — turn an Elysia ValidationError into the `fields`
  *     object of the shared error envelope.
  *   - `allowedMethodsForPath` — used only to answer 405 with an `Allow` header;
@@ -16,32 +13,6 @@ import type { ApiErrorFields } from '../../shared/http'
 import type { z } from 'zod'
 import { apiErrorResponse } from '../../shared/http'
 import { ApiError, toApiErrorBody } from './errors'
-import { parseCookies } from '../http/cookies'
-import { CSRF_HEADER_NAME, readCsrfState, verifyCsrfToken } from '../http/csrf'
-import { isSameOriginRequest } from '../http/guards'
-
-const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
-
-/**
- * Reject an unsafe request that did not come from the app's own origin or did
- * not carry the CSRF token paired with its signed cookie.
- *
- * Throws `ApiError('FORBIDDEN')`; Elysia's `onError` renders the envelope.
- */
-export function guardUnsafeRequest(request: Request): void {
-  const method = request.method.toUpperCase()
-  if (SAFE_METHODS.has(method)) return
-
-  if (!isSameOriginRequest(request)) {
-    throw new ApiError('FORBIDDEN', 'Cross-origin request rejected')
-  }
-
-  const state = readCsrfState(parseCookies(request.headers.get('cookie')))
-  const submitted = request.headers.get(CSRF_HEADER_NAME)?.trim() ?? null
-  if (!verifyCsrfToken(state.secret, submitted)) {
-    throw new ApiError('FORBIDDEN', 'Invalid CSRF token')
-  }
-}
 
 /** Map an Elysia ValidationError's `all` issues to `{ field: [message] }`. */
 export function validationFields(error: unknown): ApiErrorFields | undefined {

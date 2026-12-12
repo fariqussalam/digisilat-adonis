@@ -15,7 +15,6 @@ import { mulaiPertandingan, pengumumanPemenangBaru } from '../../domain/tanding-
 import { mulaiPertandinganSeni } from '../../domain/jadwal-seni'
 import { getNilai } from '../../domain/jadwal-tanding'
 import { broadcastMatchState } from '../../realtime/v2/broadcast'
-import { guardUnsafeRequest } from '../http'
 import { guardTournamentScope } from '../tournament-scope'
 import { loadSeniHalamanScreen, loadSeniPoolScreen } from './seni-screens'
 import { loadTandingGelanggangScreen, loadTandingHalamanScreen } from './tanding-screens'
@@ -64,7 +63,6 @@ export function createLiveModule(options: { readonly database?: () => Db } = {})
   }
   return new Elysia({ prefix: '/live', name: 'api.live' })
     .onBeforeHandle(({ request }) => {
-      guardUnsafeRequest(request)
       if (request.method !== 'GET' && request.method !== 'HEAD') guardTournamentScope(request, database())
     })
     .get('/token', ({ request }) => envelope(loadLiveToken(request, database())))

@@ -75,7 +75,7 @@ export async function startAppServer(dbFile: string, entry: 'src/native.ts' = 's
     for (let poll = 0; poll < 120; poll++) {
       if (exited) break
       try {
-        const response = await fetch(`${baseUrl}/api/csrf`)
+        const response = await fetch(`${baseUrl}/api/tournaments`)
         if (response.status === 200) {
           return {
             baseUrl,

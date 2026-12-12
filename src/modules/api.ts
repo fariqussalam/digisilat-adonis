@@ -1,7 +1,6 @@
 import { createLiveModule } from './live/routes'
 import { Elysia } from 'elysia'
 import { apiErrorResponse } from '../../shared/http'
-import { loadCsrfBootstrap } from './csrf'
 import { isApiError } from './errors'
 import type { Db } from '../db/client'
 import {
@@ -89,7 +88,6 @@ export function createApiModule(options: ApiModuleOptions = {}) {
       console.error('[api] unhandled error:', error)
       return jsonInternal()
     })
-    .get('/csrf', ({ request }) => loadCsrfBootstrap(request))
     .use(createTournamentsModule(options))
     .use(createCategoriesModule(options))
     .use(createParticipantsModule(options))

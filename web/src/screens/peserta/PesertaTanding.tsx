@@ -10,7 +10,7 @@ import { usePesertaTandingQuery, useTournamentRedirect } from './queries'
  *
  * Card/header markup is unchanged; the DataTables widget is replaced by the
  * shared `DataTable` (legacy columns: No / Nama / Kelas / Kontingen / actions).
- * Delete keeps the frozen POST route, CSRF and the vex confirm copy.
+ * Delete keeps the frozen POST route and the vex confirm copy.
  */
 export function PesertaTanding() {
   const query = usePesertaTandingQuery()

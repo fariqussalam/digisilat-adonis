@@ -37,12 +37,6 @@ export const config = {
   /** Timestamps are written as `YYYY-MM-DD HH:mm:ss` in this zone, exactly like legacy. */
   timezone: 'Asia/Jakarta',
 
-  session: {
-    maxAgeSeconds: 2 * 60 * 60,
-    csrfCookieName: 'csrf-secret',
-    csrfFieldName: '_csrf',
-    csrfHeaderName: 'x-csrf-token',
-  },
 
   limits: {
     bodyMaxBytes: 20 * 1024 * 1024,

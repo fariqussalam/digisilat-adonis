@@ -5,9 +5,6 @@ import { Elysia } from 'elysia'
 import { db as appDb, type Db } from '../db/client'
 import { findActiveTournament } from '../db/repos'
 import { ApiError, isApiError } from './errors'
-import { parseCookies } from '../http/cookies'
-import { extractCsrfToken, readCsrfState, verifyCsrfToken } from '../http/csrf'
-import { isSameOriginRequest } from '../http/guards'
 import { apiErrorToResponse } from './http'
 import { buildCetakJadwalGelanggang, buildCetakSemuaJadwal } from '../domain/jadwal-tanding'
 import { buildSeniPrintList, groupSeniPoolRows } from '../domain/jadwal-seni'
@@ -104,10 +101,6 @@ export function createOutputsModule(options: OutputsOptions = {}) {
     })
     .post('/pertandingan/export-pdf', async ({ request, body }) => {
       const fields = body && typeof body === 'object' ? body as Record<string, unknown> : {}
-      const state = readCsrfState(parseCookies(request.headers.get('cookie')))
-      if (!isSameOriginRequest(request) || !verifyCsrfToken(state.secret, extractCsrfToken(request, fields))) {
-        throw new ApiError('FORBIDDEN', 'Invalid CSRF token')
-      }
       const url = printableUrl(fields.printed_url, new URL(request.url).origin)
       if (!url) throw new ApiError('BAD_REQUEST', 'Alamat lembar nilai tidak valid.')
       const bytes = await (options.renderPdf ?? renderPdf)(url)

@@ -5,7 +5,7 @@
  *   GET /api/recaps/medali       medal matrix per kontingen/class
  *   GET /api/recaps/medali-seni  documented 501 (the legacy view never existed)
  *
- * Reads are GETs and need no CSRF token.
+ * Reads are GETs.
  */
 import { Elysia } from 'elysia'
 import {

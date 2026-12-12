@@ -18,8 +18,6 @@ import {
   startAppServer,
 } from '../tests/support/server'
 
-const CSRF_PATH = '/api/csrf'
-
 export interface ApiCall {
   method: string
   url: string
@@ -30,7 +28,7 @@ export interface App {
   readonly baseUrl: string
   /** Temp directory owned by this test (database, uploads, scratch files). */
   readonly dir: string
-  /** Direct API command with a fresh CSRF pair: test setup, not UI. */
+  /** Direct API command: test setup, not UI. */
   command(method: string, path: string, body?: unknown, tournamentId?: number): Promise<Response>
   /** `command` that throws on a non-2xx answer and returns the JSON body. */
   json<T = any>(method: string, path: string, body?: unknown, tournamentId?: number): Promise<T>
@@ -60,19 +58,10 @@ export const test = base.extend<Fixtures>({
     const baseUrl = server.baseUrl
 
     async function command(method: string, path: string, body?: unknown, tournamentId?: number) {
-      const bootstrap = await fetch(baseUrl + CSRF_PATH)
-      const token = ((await bootstrap.json()) as { data: { token: string } }).data.token
-      const cookie = bootstrap.headers
-        .getSetCookie()
-        .map((value) => value.split(';')[0])
-        .find((value) => value?.startsWith('csrf-secret='))
-      if (!cookie) throw new Error('missing csrf cookie')
       return fetch(baseUrl + path, {
         method,
         headers: {
           accept: 'application/json',
-          'x-csrf-token': token,
-          cookie,
           ...(tournamentId ? { 'x-tournament-id': String(tournamentId) } : {}),
           ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         },

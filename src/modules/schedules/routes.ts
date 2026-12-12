@@ -29,7 +29,6 @@ import {
 } from '../../../shared/jadwal'
 import type { Db } from '../../db/client'
 import { db as appDb } from '../../db/client'
-import { guardUnsafeRequest } from '../http'
 import { guardTournamentScope } from '../tournament-scope'
 import {
   generateSeniSchedule,
@@ -65,7 +64,6 @@ export function createSchedulesModule(options: SchedulesModuleOptions = {}) {
 
   return new Elysia({ prefix: '/schedules', name: 'api.schedules' })
     .onBeforeHandle(({ request }) => {
-      guardUnsafeRequest(request)
       if (request.method !== 'GET' && request.method !== 'HEAD') guardTournamentScope(request, database())
     })
     .get('/tanding', ({ query }) => ({ data: loadJadwalTandingScreen(query.kelas ?? null, database()) }))
