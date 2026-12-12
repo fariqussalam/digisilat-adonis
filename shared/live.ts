@@ -217,15 +217,6 @@ export interface TandingPayloadWire {
   hasil_seri?: unknown
 }
 
-/** `timer-command` payload shape; tanding `stop` carries **no** countdown. */
-export interface TimerCommandWire {
-  command: 'start' | 'stop' | 'reset' | 'set'
-  countdown?: number
-}
-
-/** `refresh-pertandingan` payload: a bare match id, not an object. */
-export type RefreshPertandinganWire = PertandinganId
-
 /**
  * Zod twin of {@link TandingPayloadWire}, used to validate the loader's
  * `initialPayload` (the socket payloads themselves are trusted server output).
@@ -261,37 +252,6 @@ export const tandingPayloadSchema = z.strictObject({
   updated_at: z.string().optional(),
   hasil_seri: z.unknown().optional(),
 })
-
-/** Any handshake `type` (room prefix) the server knows. */
-export type PertandinganType = 'tanding' | 'tunggal' | 'ganda' | 'regu' | 'seni'
-
-/** Events the tanding screens listen to (S→C). */
-export interface TandingServerEvents {
-  'data-pertandingan': (payload: TandingPayloadWire) => void
-  'kontrol-ronde': (ronde: number) => void
-  'timer-command': (command: TimerCommandWire) => void
-  /** Global event: legacy does `window.location.reload()`. */
-  refresh: () => void
-}
-
-/** Events the tanding screens emit (C→S). */
-export interface TandingClientEvents {
-  'get-data-pertandingan': (payload: { pertandinganId: PertandinganId }) => void
-  'input-skor': (payload: {
-    pertandinganId: PertandinganId
-    nomorJuri: number | string
-    nilai: NilaiWire
-  }) => void
-  'hapus-skor': (payload: {
-    pertandinganId: PertandinganId
-    nomorJuri: number | string
-    ronde: number
-    sudut: Sudut
-  }) => void
-  'kontrol-ronde': (payload: { pertandinganId: PertandinganId; ronde: number }) => void
-  'timer-command': (payload: TimerCommandWire) => void
-  'refresh-pertandingan': (pertandinganId: RefreshPertandinganWire) => void
-}
 
 /* ------------------------------------------------------------------------- */
 /* Screen payloads                                                            */

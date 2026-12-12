@@ -529,16 +529,11 @@ export function updatePartai(
   )
 }
 
-/**
- * `resetGelanggang:131-140`: count 0 + every tournament match back to
- * `BELUM_DIMULAI` with no venue. Legacy kept `nomor_partai`, winners, scores and
- * `jadwal_generated` — reproduced deliberately.
- */
 export function resetGelanggang(tournamentId: number, database: Db = appDb()): void {
   database.transaction((tx) => {
     updateTournament(tournamentId, { jumlah_gelanggang: 0 }, tx)
     tx.update(pertandinganTable)
-      .set({ nomor_gelanggang: null, status: 'BELUM_DIMULAI' })
+      .set({ nomor_gelanggang: null, nomor_partai: null })
       .where(eq(pertandinganTable.tournament_id, tournamentId))
       .run()
   })
@@ -1091,9 +1086,5 @@ export function updateTandingMatch(
 }
 
 export function resetTandingSchedule(database: Db, tournament: Tournament): void {
-  const matches = listPertandingan({ tournamentId: tournament.id }, database)
-  if (matches.some((match) => match.status === 'BERJALAN' || (match.pemenang && match.alasan_kemenangan !== 'MENANG_BYE'))) {
-    throw new ApiError('CONFLICT', 'Jadwal memiliki pertandingan berjalan atau hasil. Reset tidak tersedia.')
-  }
   resetGelanggang(tournament.id, database)
 }

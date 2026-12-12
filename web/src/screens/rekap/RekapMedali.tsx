@@ -3,29 +3,13 @@ import { useLocation } from '@tanstack/react-router'
 import type { RekapMedaliKelas, RekapMedaliRow } from '@shared/jadwal'
 import {
   useRekapMedaliQuery,
-  useRekapMedaliSeniQuery,
 } from '../../features/recaps/queries'
-import { pageBase, useTid } from '../../lib/tournament'
 import { ScreenError, ScreenLoading } from '../jadwal/controls'
 
-/**
- * `/turnamen/$tid/pertandingan/rekap-medali` and `.../rekap-medali-seni`.
- *
- * The medali page is a plain `table table-bordered` with two header rows
- * (`rowspan`/`colspan`). A missing per-class counter renders as an empty cell;
- * the totals are real numbers and print `0`.
- *
- * The seni variant is the documented 501: there is no seni medal aggregation,
- * so the screen shows that state instead of inventing a ranking.
- */
 export function RekapMedali() {
   const { pathname } = useLocation()
-  return pathname.includes('rekap-medali-seni') ? <RekapMedaliSeni /> : <RekapMedaliTanding />
-}
-
-function RekapMedaliTanding() {
-  const query = useRekapMedaliQuery()
-
+  const seni = pathname.endsWith('/rekap-medali-seni')
+  const query = useRekapMedaliQuery(seni)
   const data = query.data?.data
 
   return (
@@ -33,13 +17,16 @@ function RekapMedaliTanding() {
       <div className="row mb-1 mb-xl-3">
         <div className="col-2 d-none d-sm-block">
           <button type="button" className="btn btn-info float-end d-print-none" onClick={() => window.print()}>Cetak Rekap</button>
-          <h3>Rekap Medali</h3>
+          <h3>Rekap Medali{seni ? ' Seni' : ''}</h3>
         </div>
       </div>
       <div className="row mb-1 pb-2">
         <div className="col-12">
           <div className="card">
             <div className="card-body">
+              {data && data.pending.length > 0 && (
+                <p className="alert alert-warning" role="alert">Peringkat seri belum ditentukan untuk {data.pending.join(', ')}. Jumlah medali sementara.</p>
+              )}
               {query.isPending ? (
                 <ScreenLoading />
               ) : query.isError ? (
@@ -140,40 +127,5 @@ function RekapMedaliTable({ kelasList, kontingenList, rekapList }: RekapMedaliTa
         })}
       </tbody>
     </table>
-  )
-}
-
-function RekapMedaliSeni() {
-  const tid = useTid()
-  const query = useRekapMedaliSeniQuery()
-
-  return (
-    <div className="container-fluid p-0">
-      <div className="row mb-1 mb-xl-3">
-        <div className="col-2 d-none d-sm-block">
-          <h3>Rekap Medali Seni</h3>
-        </div>
-      </div>
-      <div className="row mb-1 pb-2">
-        <div className="col-12">
-          <div className="card">
-            <div className="card-body">
-              {query.isPending ? (
-                <ScreenLoading />
-              ) : (
-                <div className="alert alert-warning mb-0" role="alert">
-                  <div className="alert-message">
-                    {query.error instanceof Error
-                      ? query.error.message
-                      : 'Rekap medali seni belum tersedia pada aplikasi lama.'}{' '}
-                    <a href={`${pageBase(tid)}/pertandingan/jadwal/seni`}>Kembali ke jadwal seni</a>.
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   )
 }

@@ -1,3 +1,4 @@
+import { getRekapMedali } from '../../../src/service/recap'
 /**
  * Seni live engine tests (P5) — exact scoring formulas, publish and the
  * transaction/lost-update behaviour, driven through the real `seni_penilaian`
@@ -271,9 +272,12 @@ describe('diskualifikasi (per juror, audit 04 B16)', () => {
     const payload = await setDiskualifikasi(4, 3, handle.db)
     expect(payload?.dewanJuri?.['3']).toMatchObject({ diskualifikasi: true })
     expect(payload?.dewanJuri?.['1']).not.toHaveProperty('diskualifikasi')
+    expect(payload?.diskualifikasi).toBe(1)
 
     const published = await seniPengumumanSkor(4, 'tunggal', handle.db)
     expect(published?.skor_akhir?.totalNilai).toBe(300)
+    const recap = getRekapMedali(5, handle.db, true)
+    expect(Object.values(recap.rekapList).flatMap(row => row.medali).filter(medal => medal.kelas === -4)).toEqual([])
   })
 
   it('surfaces the DIS flag on ganda payloads too (composer only did tunggal/regu)', async () => {

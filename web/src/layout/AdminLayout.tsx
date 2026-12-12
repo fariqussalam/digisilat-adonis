@@ -5,30 +5,6 @@ import { Feather } from '../components/Feather'
 import { pageBase, useTid } from '../lib/tournament'
 import { useTournamentQuery } from '../queries'
 
-/**
- * React port of `resources/views/layouts/layout.edge` (AdminKit shell).
- *
- * Contract kept from the legacy layout:
- * - `.wrapper` > `nav#sidebar.sidebar` + `.main` (topbar, `main.content`, footer),
- * - the sidebar item order, headers and icons,
- * - `active` when the current pathname *includes* the item's segment (the
- *   legacy Edge template uses `url.includes(...)` on the full URL),
- * - every tournament link is under `/turnamen/<tid>` (the tournament in the URL),
- *   and only the Turnamen link shows on the list page (no tid in the URL),
- * - a `Turnamen : <nama>` badge for the tournament in the URL,
- * - `#sidebar.collapsed` toggled by the hamburger (the legacy CSS collapses via
- *   `body:not([data-sidebar=right]) .sidebar.collapsed { margin-left: -260px }`),
- * - the Peserta submenu is state-driven (`collapse show` / `collapse hide`),
- *   so no Bootstrap JS is needed.
- *
- * Deliberate differences (deferred, documented in `web/README.md`):
- * - the legacy "Buat Jadwal" sidebar CTAs are not rendered: schedule
- *   generation lives on the Jadwal screens, not in the shell,
- * - icons are inline SVG from `feather-icons` instead of `<i data-feather>`
- *   plus the runtime `feather.replace()`,
- * - the settings dropdown in the topbar has no dropdown JS (it only shows on
- *   narrow screens in the legacy UI too).
- */
 export function AdminLayout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const tid = useTid()
@@ -97,6 +73,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                       Seni
                     </a>
                   </li>
+                  <li className="sidebar-item">
+                    <a className="sidebar-link" href={`${base}/peserta/official`}>Official</a>
+                  </li>
                 </ul>
               </li>
 
@@ -114,25 +93,22 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 active={isActive('/undian/seni')}
               />
 
+              <SidebarLink to={`${base}/undian/bagan`} icon="grid" label="Bagan" active={isActive('/undian/bagan')} />
               <li className="sidebar-header">Pertandingan</li>
-              {jadwalGenerated ? (
-                <SidebarLink
-                  to={`${base}/pertandingan/jadwal/tanding`}
-                  icon="users"
-                  label="Jadwal Tanding"
-                  active={isActive('/pertandingan/jadwal/tanding')}
-                />
-              ) : null}
-              {jadwalSeniGenerated ? (
-                <SidebarLink
-                  to={`${base}/pertandingan/jadwal/seni`}
-                  icon="wind"
-                  label="Jadwal Seni"
-                  active={isActive('/pertandingan/jadwal/seni')}
-                />
-              ) : null}
+              <SidebarLink
+                to={`${base}/pertandingan/jadwal/tanding`}
+                icon="users"
+                label="Jadwal Tanding"
+                active={isActive('/pertandingan/jadwal/tanding')}
+              />
+              <SidebarLink
+                to={`${base}/pertandingan/jadwal/seni`}
+                icon="wind"
+                label="Jadwal Seni"
+                active={isActive('/pertandingan/jadwal/seni')}
+              />
 
-              {jadwalGenerated && jadwalSeniGenerated ? (
+              {jadwalGenerated || jadwalSeniGenerated ? (
                 <>
                   <li className="sidebar-header">Rekap</li>
                   <SidebarLink
@@ -145,8 +121,14 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     to={`${base}/pertandingan/rekap-medali`}
                     icon="list"
                     label="Rekap Medali"
-                    active={isActive('/pertandingan/rekap-medali')}
+                    active={pathname.endsWith('/pertandingan/rekap-medali')}
                   />
+                  {jadwalSeniGenerated && <SidebarLink
+                    to={`${base}/pertandingan/rekap-medali-seni`}
+                    icon="list"
+                    label="Rekap Medali Seni"
+                    active={isActive('/pertandingan/rekap-medali-seni')}
+                  />}
               </>
             ) : null}
               </>

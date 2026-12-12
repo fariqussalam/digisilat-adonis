@@ -61,15 +61,8 @@ export interface PengumumanPemenangFields {
   poin_biru?: number | string
   /** One radio per tied judge, values `"merah"` / `"biru"`. */
   pemenang_juri?: Record<number | string, string>
-  /** Explicit same-origin path (legacy rendered an empty `{{url}}`, Q16). */
-  url: string
 }
 
-/**
- * `partials/pengumuman.edge` form POST → `TandingController.pengumumanPemenangBaru`
- * (302 to `url`; the server only accepts same-origin paths). Announcement does
- * not change the match status, so the dewan page keeps resolving (Q17).
- */
 export async function submitPengumumanPemenang(tournamentId: number, fields: PengumumanPemenangFields) {
   await unwrap(
     api.turnamen({ tid: tournamentId }).live.tanding.announce.post({

@@ -739,18 +739,9 @@ export function updateSeniMatch(
 }
 
 export function resetSeniPools(database: Db, tournament: Tournament): void {
-  requireUnstartedSeni(tournament.id, database)
   resetPool(tournament.id, database)
 }
 
 export function resetSeniPerformerNumbers(database: Db, tournament: Tournament): void {
-  requireUnstartedSeni(tournament.id, database)
   resetNomorPenampil(tournament.id, database)
-}
-
-function requireUnstartedSeni(tournamentId: number, database: Db): void {
-  const matches = listPertandinganSeni({ tournamentId }, database)
-  if (matches.some((match) => match.status !== 'BELUM_DIMULAI' || match.skor_akhir !== null)) {
-    throw new ApiError('CONFLICT', 'Jadwal memiliki penampilan berjalan atau hasil. Reset tidak tersedia.')
-  }
 }

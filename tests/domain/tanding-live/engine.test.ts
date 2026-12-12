@@ -30,9 +30,7 @@ import {
   kontrolRonde,
   mulaiPertandingan,
   normaliseReason,
-  pengumumanPemenang,
   pengumumanPemenangBaru,
-  sameOriginRedirectTarget,
 } from '../../../src/service/tanding'
 import {
   getPertandinganAktif,
@@ -300,71 +298,12 @@ describe('mulaiPertandingan — arena lifecycle', () => {
 /* pengumuman-pemenang (legacy JSON API)                                      */
 /* ------------------------------------------------------------------------- */
 
-describe('pengumumanPemenang — legacy JSON announcement', () => {
-  it('stores winner, reason label and parsed points, leaving status untouched', () => {
-    const result = pengumumanPemenang(
-      {
-        pertandingan_id: 13,
-        sudut: 'merah',
-        alasan: 'Menang Teknk',
-        skor_merah: '53',
-        skor_biru: '38',
-        now: new Date('2026-01-02T03:04:05Z'),
-      },
-      db(),
-    )
-    expect(result.ok).toBe(true)
-    if (!result.ok) return
-
-    const row = findPertandingan(13, db())!
-    expect(row.pemenang).toBe('MERAH')
-    expect(row.alasan_kemenangan).toBe('MENANG_TEKNIK')
-    // The raw label (including the seeded typo) is what the views print.
-    expect(row.alasan_kemenangan_label).toBe('Menang Teknk')
-    expect(row.skor_merah).toBe(53)
-    expect(row.skor_biru).toBe(38)
-    expect(row.status).toBe('BELUM_DIMULAI') // legacy never wrote SELESAI
-    expect(row.tanggal_pertandingan).toBe('2026-01-02 10:04:05') // Asia/Jakarta
-
-    const payload = getTandingMatchData(13, db())!
-    expect(payload.pemenang).toBe('MERAH')
-    expect(payload.alasan_kemenangan).toBe('Menang Teknk')
-    expect(payload.skor_merah).toBe(53)
-    expect(payload.skor_biru).toBe(38)
-  })
-
-  it('maps unknown reasons to LAINNYA and missing points to null', () => {
-    const result = pengumumanPemenang(
-      { pertandingan_id: 13, sudut: 'biru', alasan: 'Kemenangan Khusus' },
-      db(),
-    )
-    expect(result.ok).toBe(true)
-    const row = findPertandingan(13, db())!
-    expect(row.alasan_kemenangan).toBe('LAINNYA')
-    expect(row.alasan_kemenangan_label).toBe('Kemenangan Khusus')
-    expect(row.skor_merah).toBeNull()
-    expect(row.skor_biru).toBeNull()
-    // 0 is deliberately stored as 0 (the payload composer omits it, legacy quirk).
-    expect(row.pemenang).toBe('BIRU')
-  })
-
-  it('answers 400/404 for invalid input instead of a null dereference', () => {
-    expect(pengumumanPemenang({ pertandingan_id: 13, sudut: 'pilih sudut' }, db())).toMatchObject({
-      ok: false,
-      status: 400,
-    })
-    expect(pengumumanPemenang({ pertandingan_id: 9999, sudut: 'merah' }, db())).toMatchObject({
-      ok: false,
-      status: 404,
-    })
-  })
-})
-
-/* ------------------------------------------------------------------------- */
-/* pengumuman-pemenang-baru (dewan form)                                      */
-/* ------------------------------------------------------------------------- */
-
 describe('pengumumanPemenangBaru — live announcement + winner propagation', () => {
+  beforeEach(() => {
+    // The shared fixture has a score sheet for the next round. These tests
+    // exercise announcements while that match has yet to start.
+    updatePertandingan(14, { data_pertandingan: null, pemenang: null }, db())
+  })
   const baseValues = {
     pertandingan_id: '13',
     sudut: 'biru',
@@ -375,7 +314,7 @@ describe('pengumumanPemenangBaru — live announcement + winner propagation', ()
     pemenang_juri_2: 'merah',
   }
 
-  it('Menang Angka stores real points + ordered hasil_seri and redirects same-origin', () => {
+  it('Menang Angka stores real points + ordered hasil_seri', () => {
     const result = pengumumanPemenangBaru(
       {
         pertandingan_id: 13,
@@ -383,7 +322,6 @@ describe('pengumumanPemenangBaru — live announcement + winner propagation', ()
         alasan_kemenangan: 'Menang Angka',
         poin_merah: '3',
         poin_biru: '5',
-        url: '/tanding/gelanggang/1/dewan',
         values: baseValues,
         now: new Date('2026-01-02T03:04:05Z'),
       },
@@ -391,7 +329,6 @@ describe('pengumumanPemenangBaru — live announcement + winner propagation', ()
     )
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.redirect).toBe('/tanding/gelanggang/1/dewan')
 
     const row = findPertandingan(13, db())!
     expect(row.pemenang).toBe('BIRU')
@@ -451,7 +388,6 @@ describe('pengumumanPemenangBaru — live announcement + winner propagation', ()
         alasan_kemenangan: 'Menang Teknik',
         poin_merah: '99',
         poin_biru: '2',
-        url: '/tanding/gelanggang/1',
         values: { ...baseValues, sudut: 'merah', alasan_kemenangan: 'Menang Teknik' },
       },
       db(),
@@ -464,29 +400,6 @@ describe('pengumumanPemenangBaru — live announcement + winner propagation', ()
     expect(row.skor_biru).toBe(0)
     // hasil_seri is only written for Menang Angka.
     expect(row.hasil_seri).toBeNull()
-  })
-
-  it('rejects an open redirect: only same-origin paths survive', () => {
-    expect(sameOriginRedirectTarget('/tanding/gelanggang/1/dewan?for_printed=1')).toBe(
-      '/tanding/gelanggang/1/dewan?for_printed=1',
-    )
-    expect(sameOriginRedirectTarget('https://evil.example/phish')).toBe('/')
-    expect(sameOriginRedirectTarget('//evil.example/phish')).toBe('/')
-    expect(sameOriginRedirectTarget('/\\evil.example')).toBe('/')
-    expect(sameOriginRedirectTarget('javascript:alert(1)')).toBe('/')
-    expect(sameOriginRedirectTarget(null)).toBe('/')
-    expect(sameOriginRedirectTarget('')).toBe('/')
-
-    const result = pengumumanPemenangBaru(
-      {
-        pertandingan_id: 13,
-        sudut: 'merah',
-        alasan_kemenangan: 'Menang Mutlak',
-        url: 'https://evil.example/phish',
-      },
-      db(),
-    )
-    expect(result.ok && result.redirect).toBe('/')
   })
 
   it('handles "menang angka" without tie-break radios (hasil_seri = [])', () => {

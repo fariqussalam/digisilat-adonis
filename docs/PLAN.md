@@ -43,7 +43,7 @@ web/                 React + react-bootstrap + Eden client
 
 ## Where we are (2026-12-13)
 
-Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React (Bun HTML imports) works end to end. Every page and API route is under `/turnamen/:tid`; there is no active tournament. Routes are in `src/routes/<surface>.ts`, one handler per file in `src/handlers/`, rules in `src/service/`. Flashwright browser tests cover tournament, registration, draw, schedule and live scoring.
+Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React (Bun HTML imports) works end to end. Tournament pages use `/turnamen/:tid` and their APIs use `/api/turnamen/:tid`. The tournament list and creation page are global. Routes are in `src/routes/<surface>.ts`, one handler per file in `src/handlers/`, rules in `src/service/`. Flashwright browser tests cover tournament, registration, draw, schedule and live scoring.
 
 Admin uses Bootstrap 5 and React Bootstrap. Arena screens still use Bootstrap 3 panels and glyphs, so Bun bundles the official 3.4.1 CSS separately. Only the styles are used. Drop the bootstrap-arena alias once the arena markup moves to Bootstrap 5.
 
@@ -60,15 +60,20 @@ Each step is one commit that leaves the app running.
 - [x] Tournament in the path; drop the active tournament.
 - [x] Bun serves the React pages directly (HTML import, no Vite, no build step). Hot reload is off: Bun's HMR breaks on TanStack Router's circular import.
 - [x] Eden client everywhere; hand-written API client deleted. Typing gaps left: `/participants/:type` returns one union for all types (screens cast), and `/live/token` returns `Response | { data }` (client casts).
-- [x] `routes/` + `handlers/` + `service/`; drop `domain/` and the per-area `modules/` (left: `modules/api.ts`, `errors.ts`, `http.ts`, `outputs.ts`).
+- [x] `routes/` + `handlers/` + `service/`; drop `domain/` and the per-area `modules/` (left: `modules/api.ts`, `errors.ts`, `http.ts`).
 - [x] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
 - [x] Dialog/toast library; one shared table component.
 - [x] Print pages for jadwal, bagan, rekap, match result; Excel in code; drop templates, docx, puppeteer.
 - [x] Bracket: proper single elimination; bracket template in TS; bracket renderer library; simple draw.
-- [ ] One Flashwright run of a full Tanding + Seni tournament from an empty database.
-- [ ] README.
+- [x] One Flashwright run of a full Tanding + Seni tournament from an empty database.
+- [x] README.
 
-## Rules decided by Fariq (2026-12-12), to apply after the port
+## Competition rules (2026-12-12)
+
+The browser run in `e2e/full.e2e.ts` creates a tournament in an empty database, registers two Tanding athletes and one Tunggal performer, runs draws, creates schedules, starts both arenas, records a point, announces a winner, publishes a Seni score and checks both medal tables. It then disqualifies the performer and verifies the display after a refresh and the revised medal count.
+
+**Open decision for S1.** The database stores each judge’s hukuman. There is no separate dewan penalty field. Confirm whether penalties should use points or incident counts, which judges count, and whether a shared first place is followed by second or third. The recap marks affected categories as provisional and withholds unresolved medals. Equal scores without hukuman share their place. A disqualification always removes the performance from medal consideration.
+
 
 Tanding:
 - T1. 5 entrants: hide the empty-vs-empty phantom match from schedule, numbering and printouts.

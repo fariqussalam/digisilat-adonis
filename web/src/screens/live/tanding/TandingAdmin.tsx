@@ -12,7 +12,7 @@
  *   there is nothing to emit — the connection is kept so token/socket/ack
  *   failures surface inline instead of disappearing.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { TandingScheduleRow } from '@shared/live'
 import { DataTable, type TableColumn } from '../../../components/DataTable'
@@ -34,22 +34,19 @@ export function TandingAdmin() {
   const data = screen.data?.data
   const startStopUrl = `${apiBase(tid)}/live/tanding/start-stop`
 
-  const [announcementOpen, setAnnouncementOpen] = useState(false)
+  const [announcementId, setAnnouncementId] = useState<number | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  // Legacy joins the room of the **first start button** id; v2 keeps the same
-  // identity but no longer needs an emit (the server broadcasts state). The
-  // start/stop itself stays the arena-level HTTP write: it also resets the
-  // venue's other running match and lazily initialises `data_pertandingan`,
-  // which no single v2 mutation expresses (and v2 has no `match:reset`).
-  const firstActionableId = data?.pertandinganList.find(isActionable)?.id ?? null
-  const { error: liveError, clearError: clearLiveError } = useLiveMatch({
-    type: 'tanding',
-    matchId: firstActionableId,
-    role: 'admin',
-    enabled: screen.isSuccess && firstActionableId !== null,
+  const matchId = data?.pertandinganAktif?.id ?? data?.pertandinganList.find(isActionable)?.id ?? null
+  const { state, error: liveError, clearError: clearLiveError } = useLiveMatch<{ pemenang?: string }>({
+    type: 'tanding', matchId, role: 'admin', enabled: matchId !== null,
   })
+  const { refetch } = screen
+  useEffect(() => {
+    if (state?.matchId !== data?.pertandinganAktif?.id) return
+    if (state?.payload?.pemenang === 'MERAH' || state?.payload?.pemenang === 'BIRU') void refetch()
+  }, [state, data?.pertandinganAktif?.id, refetch])
 
   const startStop = useMatchStartStop({
     onDone: () => {
@@ -178,7 +175,9 @@ export function TandingAdmin() {
             </button>
           )
         }
-        return null
+        return <button className="btn btn-sm btn-warning" onClick={() => setAnnouncementId(row.id)}>
+          Koreksi Pemenang
+        </button>
       },
     },
   ]
@@ -255,7 +254,7 @@ export function TandingAdmin() {
                   className="btn btn-success js-gelanggang__pengumuman-pemenang"
                   data-pertandingan={aktif.id}
                   data-url={`${apiBase(tid)}/live/tanding/announce`}
-                  onClick={() => setAnnouncementOpen(true)}
+                  onClick={() => setAnnouncementId(aktif.id)}
                 >
                   Pengumuman Pemenang
                 </button>
@@ -287,12 +286,11 @@ export function TandingAdmin() {
         </div>
       ) : null}
 
-      {aktif ? (
+      {announcementId !== null ? (
         <PengumumanPemenangModal
-          pertandinganId={aktif.id}
-          currentUrl={data.currentUrl}
-          open={announcementOpen}
-          onClose={() => setAnnouncementOpen(false)}
+          pertandinganId={announcementId}
+          open
+          onClose={() => { setAnnouncementId(null); void screen.refetch() }}
         />
       ) : null}
     </div>

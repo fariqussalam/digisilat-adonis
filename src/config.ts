@@ -1,11 +1,3 @@
-/**
- * Runtime configuration.
- *
- * Everything path-related is resolved from the repository root so the app can
- * be started from any working directory (Bun, Docker, tests). Values match the
- * legacy Adonis config where behaviour is observable (port 3333, cookie name,
- * body/file limits, Asia/Jakarta timestamps).
- */
 import { join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dir, '..')
@@ -15,7 +7,7 @@ function required(name: string): string {
   if (!value) {
     throw new Error(
       `Missing required environment variable ${name}. ` +
-        `Copy .env.example to .env and set ${name} (the legacy app used Adonis Env.getOrFail('APP_KEY')).`,
+        `Copy .env.example to .env and set ${name}.`,
     )
   }
   return value
@@ -40,7 +32,6 @@ export const config = {
 
   limits: {
     bodyMaxBytes: 20 * 1024 * 1024,
-    fileMaxBytes: 10 * 1024 * 1024,
   },
 
   /** Legacy scoring constants (audit 03 §1.2, audit 04 §3). */
@@ -52,7 +43,6 @@ export const config = {
 
   paths: {
     root,
-    data: join(root, 'data'),
     dbFile: resolve(root, process.env.DB_PATH ?? join('data', 'native.sqlite')),
   },
 

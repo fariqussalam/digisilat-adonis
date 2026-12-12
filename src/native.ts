@@ -47,7 +47,7 @@ export async function startNative(options: StartNativeOptions = {}) {
           return finalizeResponse(await api.fetch(request))
         }
         const asset = styles.get(path)
-        if (asset) return new Response(asset, { headers: { 'Content-Type': 'text/css' } })
+        if (asset) return finalizeResponse(new Response(asset, { headers: { 'Content-Type': 'text/css' } }))
         return finalizeResponse(notFoundResponse())
       } catch (error) {
         console.error('[native] request failed', error)

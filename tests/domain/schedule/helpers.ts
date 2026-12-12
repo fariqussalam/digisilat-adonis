@@ -1,6 +1,3 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { openDatabase, type DatabaseHandle } from '../../../src/db/client'
 import { runMigrations } from '../../../src/db/migrate'
 import {
@@ -9,13 +6,11 @@ import {
   createPesilat,
   createTournament,
   findOrCreateUndianTanding,
-  listPertandingan,
   listPesertaUndian,
   replacePesertaUndian,
 } from '../../../src/db/repos'
 import { generateJadwalForTournament, type BracketUndian } from '../../../src/service/bracket'
 import { createSeededRng, shuffleArray, type Rng } from '../../../src/service/draw'
-import { importSeedIntoTemp, type TempImport } from '../../db/helpers'
 
 export interface ScheduleDb {
   handle: DatabaseHandle
@@ -24,17 +19,6 @@ export interface ScheduleDb {
   close(): void
 }
 
-const createdDirs: string[] = []
-
-export function tempDir(prefix = 'digisilat-schedule-'): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix))
-  createdDirs.push(dir)
-  return dir
-}
-
-
-
-/** Fresh migrated in-memory DB with a tournament + kontingen and the template setting. */
 export function createScheduleDb(options: { jumlahGelanggang?: number } = {}): ScheduleDb {
   const handle = openDatabase(':memory:')
   runMigrations(handle.db)
@@ -116,25 +100,6 @@ export function bracketUndianFor(
     if (row.pesilat_id !== null) peserta[String(row.pesilat_id)] = row.nomor_undian
   }
   return { id: undianId, kelas_id: kelasId, jumlahPeserta: rows.length, peserta }
-}
-
-/** Open the golden seed in a temp file (read tests) — closes via `close()`. */
-export function openGoldenSeed(): TempImport {
-  return importSeedIntoTemp()
-}
-
-/** Persisted rows for "no write during GET" assertions. */
-export function pertandinganRows(db: TempImport | ScheduleDb, tournamentId: number) {
-  const database = db.handle.db
-  return listPertandingan({ tournamentId }, database).map((row) => ({ ...row }))
-}
-
-/** Write a file into a temp dir and return its path. */
-export function writeTempFile(dir: string, name: string, data: Uint8Array | string): string {
-  const path = join(dir, name)
-  if (typeof data === 'string') writeFileSync(path, data)
-  else writeFileSync(path, data)
-  return path
 }
 
 /** Six athletes in draw order; positions 1 and 6 receive BYEs. */

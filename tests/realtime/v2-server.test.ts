@@ -798,7 +798,7 @@ describe('v2 authorization', () => {
 /* ------------------------------------------------------------------------- */
 
 describe('v2 lifecycle', () => {
-  it('rejects illegal transitions and keeps BERJALAN on a tanding finish (V4)', async () => {
+  it('rejects illegal transitions and finishes a Tanding match', async () => {
     const dewan = await connectLive(rt.url, liveToken(LIFECYCLE_MATCH, 'tanding', 'dewan'))
     const juri = await connectLive(rt.url, liveToken(LIFECYCLE_MATCH, 'tanding', 'juri', 3))
     try {
@@ -847,12 +847,8 @@ describe('v2 lifecycle', () => {
       expect(finish.version).toBe(beforeFinish + 1)
       expect(tandingPayload(LIFECYCLE_MATCH).pemenang).toBe('MERAH')
 
-      // Deviation V4 (docs/DEVIATIONS.md): the tanding announcement deliberately
-      // leaves the match BERJALAN, because the gelanggang/halaman loaders resolve
-      // the running match and SELESAI would 404 the page right after announcing.
-      expect(readMatchStatus(LIFECYCLE_MATCH, 'tanding', imported.handle.db)).toBe('BERJALAN')
+      expect(readMatchStatus(LIFECYCLE_MATCH, 'tanding', imported.handle.db)).toBe('SELESAI')
 
-      // It is still running, so `match:start` on it is an illegal transition.
       const startAfterFinish = await emitAck(dewan, 'match:start', {
         matchId: LIFECYCLE_MATCH,
         eventId: 'v2-lifecycle-start-again',
@@ -1066,14 +1062,19 @@ describe('v2 seni commands', () => {
       const published = await seniPayload(SENI_TUNGGAL)
       expect(published.skor_akhir?.totalNilai).toBeGreaterThan(0)
 
-      // Publishing froze the performance.
+      const display = await connectLive(rt.url, liveToken(SENI_TUNGGAL, 'tunggal', 'display'))
+      const updated = onceEvent<LiveState>(display, 'state')
       const afterPublish = await emitAck(juri, 'seni:command', {
         matchId: SENI_TUNGGAL,
         eventId: 'v2-seni-kemantapan-after-publish',
         kind: 'kemantapan',
         data: { nomorJuri: 1, nilai: 9 },
       })
-      assertError(afterPublish, 'INVALID_TRANSITION')
+      assertOk(afterPublish)
+      const corrected = await seniPayload(SENI_TUNGGAL)
+      expect(corrected.dewanJuri?.['1']).toMatchObject({ kemantapan: 9 })
+      expect((await updated).payload).toMatchObject({ skor_akhir: corrected.skor_akhir })
+      display.close()
     } finally {
       dewan.close()
       juri.close()
@@ -1176,7 +1177,7 @@ describe('v2 out-of-band HTTP broadcasts', () => {
     }
   })
 
-  it('broadcasts a tanding winner announcement and keeps BERJALAN (V4)', async () => {
+  it('broadcasts a tanding winner announcement and completes the match', async () => {
     const db = imported.handle.db
     setMatchStatus(ANNOUNCE_MATCH, 'tanding', 'BERJALAN', db)
     const display = await connectLive(rt.url, liveToken(ANNOUNCE_MATCH, 'tanding', 'display'))
@@ -1187,7 +1188,6 @@ describe('v2 out-of-band HTTP broadcasts', () => {
           pertandingan_id: ANNOUNCE_MATCH,
           sudut: 'biru',
           alasan_kemenangan: 'MENANG_TEKNIK',
-          url: '/',
         },
         db,
       )
@@ -1201,8 +1201,7 @@ describe('v2 out-of-band HTTP broadcasts', () => {
       expect(state.version).toBe(before + 1)
       expect((state.payload as any).pemenang).toBe('BIRU')
 
-      // V4: the announcement never sets SELESAI.
-      expect(readMatchStatus(ANNOUNCE_MATCH, 'tanding', db)).toBe('BERJALAN')
+      expect(readMatchStatus(ANNOUNCE_MATCH, 'tanding', db)).toBe('SELESAI')
     } finally {
       display.close()
     }
@@ -1220,6 +1219,7 @@ describe('v2 out-of-band HTTP broadcasts', () => {
 
 describe('v2 rate limit', () => {
   it('acks RATE_LIMITED once the per-socket bucket is empty (sync still works)', async () => {
+    setMatchStatus(FORBIDDEN_MATCH, 'tanding', 'BERJALAN', imported.handle.db)
     const limited = bootRealtime({
       database: imported.handle.db,
       live: { rateLimitPerSecond: 0.001, rateLimitBurst: 2 },

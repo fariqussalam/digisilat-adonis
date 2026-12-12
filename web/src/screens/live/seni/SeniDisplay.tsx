@@ -62,9 +62,9 @@ export function SeniDisplay() {
   }
 
   const skor = payload?.skor_akhir ?? null
-  // Legacy tunggal/regu display handlers `return` on DIS before the publish
-  // reveal, so a disqualified performance never paints the total/announcement.
-  const reveal = page.tipe === 'ganda' || !anyDiskualifikasi(payload) ? skor : null
+  const disqualified = anyDiskualifikasi(payload)
+  const reveal = disqualified ? null : skor
+
   const top = reveal?.juriTeratas.nomorJuri ?? null
   const bottom = reveal?.juriTerendah.nomorJuri ?? null
   const name = payload?.pesilat?.nama ?? page.pertandingan.pesilat?.nama ?? ''
@@ -153,6 +153,7 @@ export function SeniDisplay() {
             </div>
           </div>
           <div className="col-sm-4">
+            {disqualified && <h2 role="status">Diskualifikasi</h2>}
             <table
               className={`js-${page.tipe}-display__tabel-total table table-striped table-bordered table-condensed`}
               style={{ fontSize: '60px' }}

@@ -25,8 +25,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  // Each test runs its own server and browser context; one per CPU is fine.
-  workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : '100%',
+  // Each test runs its own server and browser context; keep the default small on shared hosts.
+  workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 2,
   timeout: 60_000,
   expect: { timeout: 8_000 },
   reporter: process.env.CI ? 'line' : [['list'], ['html', { open: 'never', outputFolder: 'test-results/e2e-report' }]],

@@ -1,42 +1,4 @@
-/**
- * Recap (`rekap`) — parity port of `legacy/app/Services/RekapService.js` and the
- * `rekap-*` actions of `JadwalTandingController`.
- *
- * ## `rekap-juara`
- *
- * Delegates to the data layer's `getRekapJuara` (which reproduces legacy
- * exactly: champion/runner-up from the final winner, bronze = both semifinal
- * losers only when the semifinal round has an `eliminasi` child — so a 3–4
- * person class awards no bronze, audit 03 §5.1). The wrapper fills the legacy
- * "empty object" failure modes with the arrays the frozen view indexes so a
- * broken/short bracket renders `-` rows instead of a 500 (plan §8.4.3):
- * `juaraList: []`, `juara3: []`.
- *
- * Legacy `rekapJuara` then called
- * `_.sortBy(juaraList, m => { m.kelas.nama })` — a block body returning
- * `undefined`, i.e. **no sorting** (audit 03 §8.4.7). The rewrite keeps the
- * insertion order (the distinct-kelas query order) instead of inventing a sort,
- * so the rendered table is identical.
- *
- * ## `rekap-medali`
- *
- * Correct medal counting (1 gold + 1 silver + 2 bronzes per class, per-kontingen
- * E/P/PG + total, per-class breakdown), ordered by kontingen name A→Z with no
- * medal ranking — the legacy display order (audit 03 §5.2). The one legacy
- * failure that is **kept** is the cross-tournament kontingen crash: the seeded
- * DB awards a gold to a `kontingen_id` that belongs to the deleted tournament 3,
- * so `rekapList[id]` is undefined and legacy threw
- * `Cannot read property 'medali' of undefined`. We throw the typed
- * `RekapMedaliError` with the same observable result (HTTP 500) because the
- * captured fixture records exactly that status (audit 03 §8.4.4 / `_errors.json`).
- * Data that attributes a medal to an unknown kontingen is invalid; the rewrite
- * surfaces it instead of pretending a medal disappeared.
- *
- * ## `rekap-medali-seni`
- *
- * The legacy app never had a working seni medal recap view; the React page and
- * the API screen answer the documented 501 from plan §6 #6.
- */
+/** Tournament placements and medal totals, grouped by kontingen. */
 import { db as appDb, type Db } from '../db/client'
 import {
   findKontingen,
@@ -44,6 +6,10 @@ import {
   getRekapJuaraBatch as repoGetRekapJuaraBatch,
   listKontingen,
   listPertandingan,
+  listPertandinganSeni,
+  listPesilatSeni,
+  listKategoriSeni,
+  listSeniPenilaian,
   type JuaraEntry,
   type RekapJuara,
   type RekapJuaraResult,
@@ -105,6 +71,7 @@ export interface RekapMedaliEntry {
 }
 
 export interface RekapMedali {
+  pending: string[]
   tournament: Tournament | null
   kelasList: RekapMedaliKelasRow[]
   kontingenList: RekapMedaliKontingenRow[]
@@ -245,13 +212,59 @@ function findKontingenForError(kontingenId: number, database: Db): string | null
  * `RekapService.getRekapMedali` — see the module header for the one preserved
  * failure mode.
  */
-export function getRekapMedali(tournamentId: number, database: Db = appDb()): RekapMedali {
+/** Negative column ids keep Seni categories distinct from Tanding classes. */
+function addSeniMedals(
+  tournamentId: number, database: Db, columns: RekapMedaliKelasRow[],
+  medals: Record<string, RekapMedaliEntry>,
+) {
+  const people = new Map(listPesilatSeni({ tournamentId }, database).map(person => [person.id, person]))
+  const performances = listPertandinganSeni({ tournamentId }, database)
+  const pending: string[] = []
+  for (const category of listKategoriSeni(tournamentId, database)) {
+    const column = -category.id
+    const matches = performances.filter(row => row.kategori_id === category.id)
+    if (!matches.length) continue
+    columns.push({ kelas_id: column, nama: 'Seni · ' + category.nama })
+    const results = matches.flatMap(match => {
+      if (match.skor_akhir === null || match.diskualifikasi) return []
+      const marks = listSeniPenilaian(match.id, undefined, database)
+      if (marks.some(mark => mark.kind === 'diskualifikasi')) return []
+      const person = people.get(match.pesilat_seni_id)
+      if (!person) return []
+      const penalties = marks.filter(row => row.kind === 'hukuman' || (row.kind === 'ganda_hukuman' && row.value > 0))
+      return [{ person, score: match.skor_akhir, penalties }]
+    }).sort((a, b) => b.score - a.score)
+
+    const podium = ['emas', 'perak', 'perunggu'] as const
+    for (let index = 0; index < Math.min(results.length, 3); index++) {
+      const result = results[index]!
+      const tied = results.filter(row => row.score === result.score)
+      // Do not guess a penalty comparison or a subsequent place after a tie.
+      if (tied.length > 1 && tied.some(row => row.penalties.length)) {
+        pending.push(category.nama)
+        break
+      }
+      for (const { person } of tied) {
+        pushMedal(medals, person.kontingen_id ?? -1, {
+          jenisMedali: podium[index]!, pesilat: { id: person.id, nama: person.nama ?? "" }, kelas: column,
+        }, column, database)
+      }
+      if (tied.length > 1) {
+        if (results.length > index + tied.length && index < 2) pending.push(category.nama)
+        break
+      }
+    }
+  }
+  return pending
+}
+
+export function getRekapMedali(tournamentId: number, database: Db = appDb(), seniOnly = false): RekapMedali {
   const tournament = findTournament(tournamentId, database)
   if (!tournament) {
     throw new RekapMedaliError('TOURNAMENT_NOT_FOUND', `tournament ${tournamentId} not found`)
   }
 
-  const kelasIds = getKelasList(tournamentId, database)
+  const kelasIds = seniOnly ? [] : getKelasList(tournamentId, database)
   // One bracket graph for every class (was: a full per-class bracket walk).
   const batch = repoGetRekapJuaraBatch(kelasIds, tournamentId, database)
   const kelasList: RekapMedaliKelasRow[] = kelasIds.map((kelasId) => {
@@ -316,6 +329,8 @@ export function getRekapMedali(tournamentId: number, database: Db = appDb()): Re
     }
   }
 
+  const pending = addSeniMedals(tournamentId, database, kelasList, rekapList)
+
   // Aggregate exactly like `RekapService.js:202-236`: `total` is the plain sum
   // (no weighting), `jumlahPerKelas` always gets an entry per class (legacy
   // `_.countBy([])` returns `{}`, which is truthy).
@@ -342,7 +357,7 @@ export function getRekapMedali(tournamentId: number, database: Db = appDb()): Re
     entry.jumlahPerKelas = jumlahPerKelas
   }
 
-  return { tournament, kelasList, kontingenList, rekapList }
+  return { tournament, kelasList, kontingenList, rekapList, pending }
 }
 
 /* ------------------------------------------------------------------------- */
@@ -402,8 +417,8 @@ export function rekapJuaraScreen(database: Db, tournament: Tournament): RekapJua
  * Medali screen. Missing per-class counters become `null`; every class always
  * gets a triple.
  */
-export function rekapMedaliScreen(database: Db, tournament: Tournament): RekapMedaliScreen {
-  const rekap = getRekapMedali(tournament.id, database)
+export function rekapMedaliScreen(database: Db, tournament: Tournament, seniOnly = false): RekapMedaliScreen {
+  const rekap = getRekapMedali(tournament.id, database, seniOnly)
 
   const kelasList = rekap.kelasList.map((row) => ({ kelas_id: row.kelas_id, nama: row.nama }))
   const kontingenList = rekap.kontingenList.map((row) => ({ id: row.id, nama: row.nama }))
@@ -434,6 +449,7 @@ export function rekapMedaliScreen(database: Db, tournament: Tournament): RekapMe
 
   return rekapMedaliScreenSchema.parse({
     tournament: tournamentHeader(tournament),
+    pending: rekap.pending,
     kelasList,
     kontingenList,
     rekapList,

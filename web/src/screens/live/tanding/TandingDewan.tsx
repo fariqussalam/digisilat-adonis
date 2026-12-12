@@ -40,11 +40,9 @@ function judgesOf(payload: TandingPayloadWire | null): Map<number, NilaiWire[]> 
 function DewanSheet({
   data,
   match,
-  currentUrl,
 }: {
   data: TandingHalamanScreen
   match: TandingPayloadWire | null
-  currentUrl: string
 }) {
   const judges = judgesOf(match)
   const penilaianOf = (nomorJuri: number): NilaiWire[] => judges.get(nomorJuri) ?? []
@@ -493,7 +491,6 @@ function DewanSheet({
       </div>
       <PengumumanPemenangModal
         pertandinganId={data.pertandingan.id}
-        currentUrl={currentUrl}
         open={announcementOpen}
         onClose={() => setAnnouncementOpen(false)}
       />
@@ -554,7 +551,7 @@ export function TandingDewan() {
       <div className="container" style={{ width: '95%' }}>
         <LiveErrorAlert error={error} onDismiss={clearError} />
       </div>
-      <DewanSheet data={data} match={current} currentUrl={data.currentUrl} />
+      <DewanSheet data={data} match={current} />
     </>
   )
 }

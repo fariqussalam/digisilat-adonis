@@ -1,21 +1,3 @@
-/**
- * `useMatchState` + the tanding score projections (spec §2.3/§3.2-§3.4).
- *
- * The projections are a faithful port of `DigiSilat.Juri` (`globals.js:16-90`):
- * the four score buckets are derived from the last `data-pertandingan`
- * payload and never mutate it. The visible strings are unchanged:
- *
- * - `poin`   → every positive entry's `nilaiString`, comma-joined;
- * - `minus`  → every negative entry's `nilaiString`, comma-joined;
- * - `jatuhan`→ positive entries whose `nilaiString` is `"3"` or `"1+3"`;
- * - `nilaiPoin` (`data-tipe="nilai"`) → everything that is **not** a jatuhan,
- *   which legacy renders with the penalties included (Q6/§3.2 checklist);
- * - `totalRonde`/`total` → plain sums of `nilai`.
- *
- * A judge vote is exactly one side with `1` when its grand total is strictly
- * greater; a tie gives `0/0` (`getRingkasanNilai`, spec §3.3).
- */
-import { useCallback, useEffect, useState } from 'react'
 import type {
   DewanJuriWireEntry,
   HasilSeriWireEntry,
@@ -174,44 +156,4 @@ export function parseHasilSeri(value: unknown): HasilSeriWireEntry[] {
       pemenang: entry['pemenang'] as string | undefined,
     }))
     .filter((entry) => entry.nomor_juri !== undefined)
-}
-
-export interface UseMatchStateResult {
-  /** Last applied `data-pertandingan` payload (or the loader's initial one). */
-  match: TandingPayloadWire | null
-  /** Apply a socket payload; a stale payload from another match is ignored. */
-  applyPayload: (payload: TandingPayloadWire) => void
-}
-
-/**
- * Match state for one resolution of the arena's running match.
- *
- * The server broadcasts to the room derived from the payload id, but a late
- * `data-pertandingan` from the previous match can still arrive around a
- * `refresh` (spec §9.2), so a payload whose `id` differs from the current match
- * is dropped rather than painted.
- */
-export function useMatchState(
-  initialPayload: TandingPayloadWire | null,
-  pertandinganId?: number | null,
-): UseMatchStateResult {
-  const [match, setMatch] = useState<TandingPayloadWire | null>(initialPayload)
-
-  // A loader refetch (refresh flow) re-seeds the state for the same id.
-  useEffect(() => {
-    setMatch(initialPayload)
-  }, [initialPayload])
-
-  const applyPayload = useCallback(
-    (payload: TandingPayloadWire) => {
-      setMatch((current) => {
-        const expected = pertandinganId ?? current?.id ?? payload.id
-        if (payload.id !== expected) return current
-        return payload
-      })
-    },
-    [pertandinganId],
-  )
-
-  return { match, applyPayload }
 }

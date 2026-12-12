@@ -1,7 +1,6 @@
 import { Elysia } from 'elysia'
 import { apiErrorResponse } from '../../shared/http'
 import { isApiError } from './errors'
-import type { Db } from '../db/client'
 import {
   allowedMethodsForPath,
   apiErrorToResponse,
@@ -14,10 +13,6 @@ import { scheduleRoutes } from '../routes/schedule'
 import { matchRoutes } from '../routes/match'
 import { recapRoutes } from '../routes/recap'
 
-export interface ApiModuleOptions {
-  /** Injectable database for tests; defaults to the app-wide handle. */
-  readonly database?: () => Db
-}
 
 function jsonNotFound(pathname: string): Response {
   return apiErrorResponse(
@@ -42,7 +37,7 @@ function jsonInternal(): Response {
   return apiErrorResponse({ code: 'INTERNAL', message: 'Internal Server Error' }, 500)
 }
 
-export function createApiModule(options: ApiModuleOptions = {}) {
+export function createApiModule() {
   // Elysia attaches hooks to routes at registration time, so `onError` must be
   // declared before any route. The route table is assigned after composition;
   // the error handler reads it lazily (405 diagnostics only).

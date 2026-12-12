@@ -711,6 +711,7 @@ export function getJuri(payload: SeniLivePayload | null, nomorJuri: number | nul
 
 /** Is any judge disqualified? (tunggal/regu displays blank every column.) */
 export function anyDiskualifikasi(payload: SeniLivePayload | null): boolean {
+  if (payload?.diskualifikasi) return true
   if (!payload?.dewanJuri) return false
   return Object.values(payload.dewanJuri).some((juri) => juri.diskualifikasi === true)
 }

@@ -32,7 +32,7 @@ import {
   setMatchStatus,
   writeMatchTimer,
 } from '../../db/live-repos'
-import { findPertandingan, listPertandingan } from '../../db/repos'
+import { findPertandingan, findPertandinganSeni, listPertandingan } from '../../db/repos'
 import {
   hapusSkor,
   inputSkor,
@@ -560,18 +560,11 @@ async function matchFinish(data: LiveMatchFinishPayload, context: EventContext):
 
   const version = context.database().transaction((tx) => {
     if (type === 'tanding') {
-      // Reuses the v1 announcement writer (winner side + canonical reason +
-      // legacy skor_* split). Deviation V4 is deliberately preserved here:
-      // the match stays `BERJALAN`, because the gelanggang/halaman loaders
-      // resolve only the running match and setting `SELESAI` would 404 the
-      // operator page right after submitting the announcement. (Seni publish
-      // still sets `SELESAI` — deviation V1.)
       const announcement = pengumumanPemenangBaru(
         {
           pertandingan_id: matchId,
           sudut: data.winner,
           alasan_kemenangan: data.reason,
-          url: '/',
         },
         tx,
       )
@@ -784,7 +777,10 @@ async function seniCommand(data: LiveSeniCommandPayload, context: EventContext):
     return { ok: true, version }
   }
 
-  if (!canScore(status)) {
+  // Judges may correct a published card. A stopped, unpublished
+  // performance still follows the normal scoring gate.
+  const published = status === 'SELESAI' && findPertandinganSeni(matchId, database)?.skor_akhir != null
+  if (!canScore(status) && !published) {
     return ackError(
       'INVALID_TRANSITION',
       `cannot score a match in status ${status}`,
@@ -806,6 +802,7 @@ async function seniCommand(data: LiveSeniCommandPayload, context: EventContext):
     )
   }
 
+  if (published) await seniPengumumanSkor(matchId, type, database)
   const version = bumpVersion(context, database)
   await emitStateAfterChange(context, version)
   return { ok: true, version }

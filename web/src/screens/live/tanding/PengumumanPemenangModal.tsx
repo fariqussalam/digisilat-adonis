@@ -31,15 +31,12 @@ const PLACEHOLDER_ALASAN = 'Pilih Alasan Kemenangan'
 
 export interface PengumumanPemenangModalProps {
   pertandinganId: PertandinganId
-  /** Same-origin path the POST redirects back to. */
-  currentUrl: string
   open: boolean
   onClose: () => void
 }
 
 export function PengumumanPemenangModal({
   pertandinganId,
-  currentUrl,
   open,
   onClose,
 }: PengumumanPemenangModalProps) {
@@ -99,7 +96,6 @@ export function PengumumanPemenangModal({
       poin_merah: menangAngka ? poinMerah : undefined,
       poin_biru: menangAngka ? poinBiru : undefined,
       pemenang_juri: pemenangJuri,
-      url: currentUrl,
     }).then(() => { setSubmitting(false); onClose() }).catch((cause: unknown) => {
       setSubmitting(false)
       setError(cause instanceof Error ? cause.message : 'Gagal menyimpan pengumuman.')
@@ -113,8 +109,6 @@ export function PengumumanPemenangModal({
       </div>
       <form name="form-pengumuman-pemenang" method="POST" onSubmit={handleSubmit}>
         <div className="modal-body">
-          <input type="hidden" name="pertandingan_id" value={String(pertandinganId)} />
-          <input type="hidden" name="url" value={currentUrl} />
           <div className="row m-b-10">
             <div className="m-b-5 col-md-6">
               <label className="form-label">Sudut</label>

@@ -1412,39 +1412,28 @@ export function getRekapJuaraBatch(
   return { kelases, tournament: tournamentRow, results }
 }
 
-/**
- * The legacy per-class algorithm over already-loaded bracket data.
- *
- * Champion = final winner; runner-up = other finalist; bronze = both semifinal
- * losers (legacy only materialises this for n >= 5 — reproduced as-is; the
- * seeded kelas 3 has two round-1 KUALIFIKASI matches and no ELIMINASI semi, so
- * `juara3` is `[]` exactly like `rekap-juara-kelas-3.json`).
- *
- * Legacy wrapped everything in `try { … } catch { return {} }`; that behaviour
- * is preserved for missing/broken brackets (never a crash on a seeded row).
- */
 function buildRekapJuara(
   kelasRow: Kelas,
   tournamentRow: Tournament,
   matches: readonly Pertandingan[],
   graph: TandingGraph,
 ): RekapJuaraResult {
-  // Legacy takes the two highest distinct bracket rounds. With fewer than two
-  // rounds it crashed on `rondeSemiFinal.ronde` ⇒ `{}` via the catch block.
-  const rounds = [...new Set(matches.map((match) => match.ronde))].sort((a, b) => b - a).slice(0, 2)
-  if (rounds.length < 2) return {}
-
-  const finalRound = rounds[0]!
-  const semiRound = rounds[1]!
-  const matchesInRound = (ronde: number) => matches.filter((match) => match.ronde === ronde)
-
-  const finalMatch = matchesInRound(finalRound)[0]
+  // For two entrants the final itself is a qualification row. For three
+  // or four the semifinals are qualification rows. Resolve either shape.
+  function sides(match: Pertandingan): [PesertaRoot, PesertaRoot] {
+    const feeder = graph.eliminasiFor(match.id)
+    if (feeder) return [graph.resolveRoot(feeder.pemenang_a_id), graph.resolveRoot(feeder.pemenang_b_id)]
+    const first = graph.kualifikasiFor(match.id)
+    return [
+      first?.merah_id ? graph.pesertaFor(first.merah_id) : null,
+      first?.biru_id ? graph.pesertaFor(first.biru_id) : null,
+    ]
+  }
+  const finalRound = Math.max(...matches.map(match => match.ronde))
+  const finalMatch = matches.find(match => match.ronde === finalRound)
   if (!finalMatch) return {}
-  const finalEliminasi = graph.eliminasiFor(finalMatch.id)
-  if (!finalEliminasi) return {}
-  const merahFinal = graph.resolveRoot(finalEliminasi.pemenang_a_id)
-  const biruFinal = graph.resolveRoot(finalEliminasi.pemenang_b_id)
-  if (merahFinal === null || biruFinal === null) return {}
+  const [merahFinal, biruFinal] = sides(finalMatch)
+  if (!merahFinal || !biruFinal || 'isBye' in merahFinal || 'isBye' in biruFinal) return {}
 
   const toEntry = (root: PesertaRoot): JuaraEntry['pesilat'] =>
     root && 'isBye' in root ? { isBye: true } : graph.snapshot(root!)
@@ -1458,27 +1447,10 @@ function buildRekapJuara(
     juaraList.push({ nomorJuara: 2, pesilat: toEntry(merahFinal) })
   }
 
-  // Legacy only inspects semifinal matches that have an ELIMINASI child row.
-  const semifinalists: PesertaRoot[] = []
-  for (const semiFinal of matchesInRound(semiRound)) {
-    const eliminasiRow = graph.eliminasiFor(semiFinal.id)
-    if (!eliminasiRow) continue
-    const merah = graph.resolveRoot(eliminasiRow.pemenang_a_id)
-    const biru = graph.resolveRoot(eliminasiRow.pemenang_b_id)
-    semifinalists.push(merah)
-    semifinalists.push(biru)
-  }
-
-  const finalistIds = new Set<number>()
-  for (const root of [merahFinal, biruFinal]) {
-    if (root && !('isBye' in root)) finalistIds.add(root.id)
-  }
-  for (const semifinalist of semifinalists) {
-    // Legacy `if (sm.id)` skipped the `{isBye:true}` sentinel.
-    if (!semifinalist || 'isBye' in semifinalist) continue
-    if (!finalistIds.has(semifinalist.id)) {
-      juaraList.push({ nomorJuara: 3, pesilat: graph.snapshot(semifinalist) })
-    }
+  for (const semi of matches.filter(match => match.ronde === finalRound - 1)) {
+    const [red, blue] = sides(semi)
+    const loser = semi.pemenang === 'MERAH' ? blue : semi.pemenang === 'BIRU' ? red : null
+    if (loser && !('isBye' in loser)) juaraList.push({ nomorJuara: 3, pesilat: graph.snapshot(loser) })
   }
 
   return {

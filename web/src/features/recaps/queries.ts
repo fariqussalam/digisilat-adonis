@@ -20,20 +20,10 @@ export function useRekapJuaraQuery() {
   })
 }
 
-export function useRekapMedaliQuery() {
+export function useRekapMedaliQuery(seni = false) {
   const tid = useTid()
   return useQuery({
-    queryKey: recapKeys.medali(tid),
-    queryFn: ({ signal }) => unwrap(api.turnamen({ tid }).recaps.medali.get({ fetch: { signal } })),
-  })
-}
-
-export function useRekapMedaliSeniQuery() {
-  const tid = useTid()
-  return useQuery({
-    queryKey: recapKeys.medaliSeni(tid),
-    // The endpoint answers the documented 501; its message is the copy.
-    queryFn: ({ signal }) => unwrap(api.turnamen({ tid }).recaps['medali-seni'].get({ fetch: { signal } })),
-    retry: false,
+    queryKey: seni ? recapKeys.medaliSeni(tid) : recapKeys.medali(tid),
+    queryFn: ({ signal }) => unwrap(api.turnamen({ tid }).recaps[seni ? 'medali-seni' : 'medali'].get({ fetch: { signal } })),
   })
 }

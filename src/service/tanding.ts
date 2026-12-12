@@ -1,86 +1,5 @@
-/**
- * Tanding live engine (P4) — the scoring / match-lifecycle / winner-announcement
- * port of `legacy/app/Services/TandingService.js` and
- * `legacy/app/Controllers/Http/TandingController.js`.
- *
- * The frozen consumers are:
- *  - the Socket.IO event surface (`src/realtime/handlers.ts` → the
- *    {@link registerTandingRealtime} seam, audit 05 §2/§3/§9),
- *  - the four live screens + operator page (`tanding/{dewan,display,juri,timer}`
- *    and `tanding/admin`, audit 05 §6, audit 03 §7),
- *  - the winner announcement endpoints and the gelanggang lifecycle
- *    (`docs/audit/01-http-routes.md` §10.8/§13).
- *
- * ## Scoring model (audit 03 §4.3 — preserve)
- *
- * A judge's entry is exactly the legacy `DigiSilat.Nilai` object
- * `{sudut, ronde, indikator, nilai, nilaiString?}` where
- * `sudut ∈ {merah,biru}`, `ronde ∈ 1..3`, `indikator ∈ {+,-}` (stored but never
- * interpreted by the server), `nilai` is the signed point value (penalties are
- * negative) and `nilaiString` is the number|string the juri page printed
- * (`3` for a plain point, `"1+3"` for a combo, omitted for the real socket
- * capture quirk). The official match score is not derived here: legacy stored
- * the operator-entered `skor_merah`/`skor_biru` (audit 03 §4.4) and so do we.
- *
- * ## Persistence (fix: audit 03 §8.3.11 / audit 05 §7.2)
- *
- * Legacy rewrote the whole `pertandingan.data_pertandingan` JSON column on every
- * score event, so two judges inside one event-loop slice lost each other's
- * points. The rewrite stores each entry as a row in `tanding_penilaian`
- * (insert-only, `posisi` = insertion order) and rebuilds the frozen
- * `data-pertandingan` document on read with
- * `src/domain/payloads/tanding.ts`. Every mutating path is transactional and the
- * realtime layer broadcasts only after the transaction commits, so broadcasts
- * are monotonic per match.
- *
- * `pertandingan.updated_at` is touched on every score/round write because legacy
- * `save()` did, and the dewan page prints it (`.js-current-date`); the payload's
- * `updated_at` is part of the socket fixture contract.
- *
- * ## Preserved vs fixed (audit references)
- *
- * Preserved:
- *  - `hapus-skor` removes the **last** matching `(juri, ronde, sudut)` entry and
- *    returns no payload (⇒ no broadcast) when nothing matches — legacy
- *    `findLastIndex` semantics (§4.4).
- *  - `kontrol-ronde` clamps to `1..3`, persists the scoring round (independent of
- *    the bracket round, §1.2) and returns a bare number (§4.4).
- *  - `mulaiPertandingan` resets the other `BERJALAN` match of the arena to
- *    `BELUM_DIMULAI` only when no explicit status is posted; "Hentikan" posts
- *    `status=BELUM_DIMULAI` and only affects that match (§4.2).
- *  - `pengumumanPemenang` responds `{success:true}`, stores the posted reason
- *    verbatim as the label and lower-cases it only for the `menang angka`
- *    comparison (§4.5).
- *  - `pengumumanPemenangBaru` keeps the legacy split of `skor_*`: real points
- *    for `menang angka`, a `1/0 | 0/1` win flag for every other reason (§4.5),
- *    collects `pemenang_juri_<n>` into `hasil_seri`, writes
- *    `tanggal_pertandingan` as `YYYY-MM-DD HH:mm:ss` (§7) and redirects to the
- *    posted `url`.
- *  - the announcement endpoints leave `status` untouched. Setting `SELESAI`
- *    (audit 03 §8.3.1 [F]) would make the *redirect target* — the gelanggang /
- *    dewan page, which resolves only the `BERJALAN` match — 404 immediately
- *    after the operator submits the form: a visible UI break, so the fix is
- *    deliberately not applied here. Winner propagation is driven by `pemenang`
- *    (`prosesPertandingan`/`findRootPertandingan`) and stays correct.
- *
- * Fixed (all on error/no-op paths unless noted):
- *  - the lost-update race (§8.3.11) — normalised rows + transactions, and the
- *    broadcast happens after commit;
- *  - `nomorJuri` is range-checked (1..5), `sudut`/`ronde`/`nilai` are validated
- *    instead of persisting junk (§7.4); an invalid event is a silent no-op (no
- *    broadcast), exactly like legacy's `return false` guards;
- *  - `skor_ronde` is written through the schema CHECK (`2.7` is truncated);
- *  - canonical reason enum + raw label (`alasan_kemenangan` /
- *    `alasan_kemenangan_label`), so `"Menang Teknk"` keeps rendering (§8.3.5);
- *  - a missing match no longer null-dereferences (§8.3.15): `mulaiPertandingan`
- *    returns `null`, the HTTP layer answers 404, score events are no-ops;
- *  - the announcement `url` is constrained to same-origin paths (`/…`) here and
- *    the PDF `printed_url` is constrained in the HTTP layer (plan §6 #2/#3);
- *  - lazy/blank initialisation treats `'{}'` as uninitialised (plan §6 #9),
- *    so a broken legacy blob is replaced by a valid payload instead of being
- *    left to crash the clients.
- */
-import { and, eq, ne } from 'drizzle-orm'
+/** Tanding scoring and lifecycle. Announced winners are resolved by feeder id. */
+import { and, eq, ne, or } from 'drizzle-orm'
 import { config } from '../config'
 import { db as appDb, type Db } from '../db/client'
 import {
@@ -90,7 +9,7 @@ import {
   setScoringRound,
   updatePertandingan,
 } from '../db/repos'
-import { pertandingan as pertandinganTable, type Pertandingan, type Tournament } from '../db/schema'
+import { eliminasi, pertandingan as pertandinganTable, type Pertandingan, type Tournament } from '../db/schema'
 import { nowStamp } from '../db/time'
 import {
   tandingGelanggangScreenSchema,
@@ -506,19 +425,11 @@ export type AnnouncementResult<T> =
 export interface PengumumanPemenangInput {
   pertandingan_id: unknown
   sudut: unknown
-  alasan?: unknown
-  skor_merah?: unknown
-  skor_biru?: unknown
   /** Injectable clock for deterministic tests. */
   now?: Date
-}
-
-export interface PengumumanPemenangBaruInput extends PengumumanPemenangInput {
   alasan_kemenangan?: unknown
   poin_merah?: unknown
   poin_biru?: unknown
-  /** The posted redirect target (legacy `url` hidden field). */
-  url?: unknown
   /** Merged query+body (`request.all()`), used for `pemenang_juri_<n>`. */
   values?: Record<string, unknown>
 }
@@ -526,55 +437,6 @@ export interface PengumumanPemenangBaruInput extends PengumumanPemenangInput {
 export interface HasilSeriEntry {
   nomor_juri: string
   pemenang: string
-}
-
-/**
- * Constrain a posted redirect target to a **same-origin path** (plan §6 #3):
- * only `/…` is accepted (never `//host` or `/\host`), everything else → `/`.
- */
-export function sameOriginRedirectTarget(raw: unknown): string {
-  if (typeof raw !== 'string') return '/'
-  const value = raw.trim()
-  if (value === '' || !value.startsWith('/')) return '/'
-  if (value.startsWith('//') || value.startsWith('/\\')) return '/'
-  if (/[\\\u0000-\u001f]/.test(value)) return '/'
-  return value
-}
-
-/**
- * `TandingController.pengumumanPemenang` (`:80-101`) — legacy JSON API.
- * `skor_merah`/`skor_biru` are the operator-typed points (`parseInt`, `NaN` →
- * `null`); status is left untouched (legacy parity, see module header).
- */
-export function pengumumanPemenang(
-  input: PengumumanPemenangInput,
-  database: Db = appDb(),
-): AnnouncementResult<{ pertandingan: Pertandingan }> {
-  const id = toInteger(input.pertandingan_id)
-  if (id === null) return { ok: false, status: 400, error: 'pertandingan_id is required' }
-  if (!findPertandingan(id, database)) {
-    return { ok: false, status: 404, error: 'pertandingan not found' }
-  }
-  const sudut = parseSudut(input.sudut)
-  if (sudut === null) return { ok: false, status: 400, error: 'sudut must be merah or biru' }
-
-  const reason = normaliseReason(input.alasan)
-  const pertandingan = database.transaction((tx) =>
-    updatePertandingan(
-      id,
-      {
-        pemenang: sudut === 'merah' ? 'MERAH' : 'BIRU',
-        alasan_kemenangan: reason.canonical,
-        alasan_kemenangan_label: reason.label,
-        skor_merah: toIntOrNull(input.skor_merah),
-        skor_biru: toIntOrNull(input.skor_biru),
-        tanggal_pertandingan: nowStamp(input.now ?? new Date()),
-      },
-      tx,
-    ),
-  ) as Pertandingan
-
-  return { ok: true, pertandingan }
 }
 
 /** Collect the posted `pemenang_juri_<n>` radios into the legacy `hasil_seri`. */
@@ -600,25 +462,33 @@ export function collectHasilSeri(values: Record<string, unknown> | undefined): H
  * - `menang angka` stores the real `poin_merah`/`poin_biru` **and** the
  *   per-judge tie-break list;
  * - every other reason stores the `1/0 | 0/1` win flag (audit 03 §8.3.6);
- * - the returned `redirect` is a same-origin path or `/` (open-redirect fix,
- *   plan §6 #3).
  */
 export function pengumumanPemenangBaru(
-  input: PengumumanPemenangBaruInput,
+  input: PengumumanPemenangInput,
   database: Db = appDb(),
-): AnnouncementResult<{ pertandingan: Pertandingan; redirect: string }> {
+): AnnouncementResult<{ pertandingan: Pertandingan }> {
   const id = toInteger(input.pertandingan_id)
   if (id === null) return { ok: false, status: 400, error: 'pertandingan_id is required' }
-  if (!findPertandingan(id, database)) {
-    return { ok: false, status: 404, error: 'pertandingan not found' }
+  const current = findPertandingan(id, database)
+  if (!current) return { ok: false, status: 404, error: 'pertandingan not found' }
+  // Later matches reference this match by id. Updating its winner changes
+  // exactly one feeder without inserting another match or copying results.
+  if (current.pemenang) {
+    const next = database.select({ status: pertandinganTable.status, data: pertandinganTable.data_pertandingan }).from(eliminasi)
+      .innerJoin(pertandinganTable, eq(pertandinganTable.id, eliminasi.pertandingan_id))
+      .where(or(eq(eliminasi.pemenang_a_id, id), eq(eliminasi.pemenang_b_id, id))).get()
+    if (next && (next.status !== 'BELUM_DIMULAI' || !isBlankPertandinganData(next.data))) {
+      return { ok: false, status: 400, error: 'Pemenang tidak dapat diubah karena pertandingan berikutnya sudah dimulai.' }
+    }
   }
   const sudut = parseSudut(input.sudut)
   if (sudut === null) return { ok: false, status: 400, error: 'sudut must be merah or biru' }
 
-  const reason = normaliseReason(input.alasan_kemenangan ?? input.alasan)
+  const reason = normaliseReason(input.alasan_kemenangan)
   const isMenangAngka = reason.canonical === 'MENANG_ANGKA'
 
   const patch: Parameters<typeof updatePertandingan>[1] = {
+    status: 'SELESAI',
     pemenang: sudut === 'merah' ? 'MERAH' : 'BIRU',
     alasan_kemenangan: reason.canonical,
     alasan_kemenangan_label: reason.label,
@@ -643,7 +513,6 @@ export function pengumumanPemenangBaru(
   return {
     ok: true,
     pertandingan,
-    redirect: sameOriginRedirectTarget(input.url),
   }
 }
 

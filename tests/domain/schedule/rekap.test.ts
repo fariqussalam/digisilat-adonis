@@ -1,3 +1,6 @@
+import { pengumumanPemenangBaru, mulaiPertandingan } from '../../../src/service/tanding'
+import { resetGelanggang } from '../../../src/service/schedule-tanding'
+import { findPertandingan } from '../../../src/db/repos'
 /** Placements and medals from a synthetic six-athlete bracket. */
 import { describe, expect, it } from 'bun:test'
 import { createKontingen, createTournament, updatePertandingan, updatePesilat } from '../../../src/db/repos'
@@ -48,4 +51,29 @@ describe('synthetic Tanding recap', () => {
     expect(() => getRekapMedali(99999, db.handle.db)).toThrow(RekapMedaliError)
     db.close()
   })
+})
+
+it('corrects a winner only before the next start and keeps the result when assignments reset', () => {
+  const { db, quarter, semi } = createSyntheticBracket()
+  const database = db.handle.db
+  const id = quarter[1]!.id
+  const next = semi[0]!.id
+  const announce = (sudut: string) => pengumumanPemenangBaru({
+    pertandingan_id: id, sudut, alasan_kemenangan: 'Menang Teknik',
+  }, database)
+  try {
+    updatePertandingan(id, { nomor_gelanggang: 1, nomor_partai: '7' }, database)
+    expect(announce('Merah').ok).toBe(true)
+    expect(announce('Biru').ok).toBe(true)
+    mulaiPertandingan(next, 1, null, database)
+    expect(announce('Merah').ok).toBe(false)
+    mulaiPertandingan(next, 1, 'BELUM_DIMULAI', database)
+    expect(announce('Merah').ok).toBe(false)
+    resetGelanggang(db.tournamentId, database)
+    expect(findPertandingan(id, database)).toMatchObject({
+      nomor_partai: null, nomor_gelanggang: null, status: 'SELESAI', pemenang: 'BIRU', skor_biru: 1,
+    })
+  } finally {
+    db.close()
+  }
 })

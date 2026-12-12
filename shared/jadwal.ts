@@ -17,10 +17,6 @@
  *   `web/src/screens/live/seni/SeniJadwal.tsx`, owned by the live workstream),
  * - `rekap-juara` / `rekap-medali` / `rekap-medali-seni` — static summaries.
  *
- * `rekap-medali-seni` intentionally answers the documented 501 (plan §6 #6):
- * the legacy route rendered a view that never existed and no seni medal
- * aggregation exists in the domain. The shared schema is still exported so the
- * error screen states can be typed and the route contract stays explicit.
  */
 import { z } from 'zod'
 import { apiResponseSchema } from './http'
@@ -291,6 +287,7 @@ export type RekapMedaliRow = z.infer<typeof rekapMedaliRowSchema>
 
 /** `GET /api/recaps/medali` data payload. */
 export const rekapMedaliScreenSchema = z.strictObject({
+  pending: z.array(z.string()),
   tournament: scheduleTournamentSchema,
   kelasList: z.array(rekapMedaliKelasSchema),
   kontingenList: z.array(namedRefSchema),

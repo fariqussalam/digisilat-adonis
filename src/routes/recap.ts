@@ -11,5 +11,5 @@ export const recapRoutes = new Elysia({ name: 'routes.recap' })
     .resolve(resolveTournament)
     .get('/recaps/juara', (ctx) => recapJuaraHandler(ctx), { response: rekapJuaraResponseSchema })
     .get('/recaps/medali', (ctx) => recapMedaliHandler(ctx), { response: rekapMedaliResponseSchema })
-    .get('/recaps/medali-seni', () => recapMedaliSeniHandler(), { response: rekapMedaliResponseSchema }),
+    .get('/recaps/medali-seni', (ctx) => recapMedaliSeniHandler(ctx), { response: rekapMedaliResponseSchema }),
   )

@@ -201,6 +201,7 @@ export function composeLivePayload(
         .map((row) => row.juri_no),
     )
     if (disqualified.size > 0) {
+      payload.diskualifikasi = 1
       for (const juriNo of disqualified) {
         const juri = payload.dewanJuri[String(juriNo)]
         if (!juri || 'diskualifikasi' in juri) continue
