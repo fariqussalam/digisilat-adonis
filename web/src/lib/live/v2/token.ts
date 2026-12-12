@@ -7,15 +7,10 @@
  * the socket uses when a reconnect handshake is rejected).
  *
  * No React, no socket.io: the cache is a plain module-level Map so every screen
- * on the page shares it. Injections (`fetchImpl`, `now`) keep it testable.
+ * on the page shares it. The clock injection (`now`) keeps it testable.
  */
-import {
-  liveTokenPath,
-  liveTokenResponseSchema,
-  type LiveMatchType,
-  type LiveRole,
-  type LiveTokenResponse,
-} from '@shared/live-v2'
+import { liveTokenPath, type LiveMatchType, type LiveRole, type LiveTokenResponse } from '@shared/live-v2'
+import { api } from '../../eden'
 
 /** Refresh the cached token when fewer than this many seconds remain. */
 export const LIVE_TOKEN_REFRESH_MARGIN_SECONDS = 5 * 60
@@ -31,12 +26,11 @@ export interface LiveTokenKey {
   judgeNo?: number
 }
 
-export interface LiveTokenFetchOptions {
-  fetchImpl?: typeof fetch
+export interface LiveTokenProviderOptions {
   now?: () => number
 }
 
-export interface GetLiveTokenOptions extends LiveTokenFetchOptions {
+export interface GetLiveTokenOptions {
   /** Ignore the cached token and mint a fresh one. */
   force?: boolean
 }
@@ -54,54 +48,32 @@ export function liveTokenCacheKey(key: LiveTokenKey): string {
   return `${key.tournamentId}:${key.type}:${key.matchId}:${key.role}:${key.judgeNo ?? ''}`
 }
 
-/** Request URL for a token (query parameters per docs/REALTIME_V2.md §2). */
-export function liveTokenUrl(key: LiveTokenKey): string {
-  const query = new URLSearchParams({
-    type: key.type,
-    matchId: String(key.matchId),
-    role: key.role,
-  })
-  if (key.judgeNo !== undefined) query.set('judgeNo', String(key.judgeNo))
-  return `${liveTokenPath(key.tournamentId)}?${query.toString()}`
-}
-
 /** `expiresAt` is epoch seconds in the contract; tolerate epoch ms too. */
 function expiresAtMs(response: LiveTokenResponse): number {
   return response.expiresAt > 1e12 ? response.expiresAt : response.expiresAt * 1000
 }
 
-function fetchToken(
-  key: LiveTokenKey,
-  fetchImpl: typeof fetch,
-): Promise<LiveTokenResponse> {
-  return fetchImpl(liveTokenUrl(key), {
-    method: 'GET',
-    headers: { accept: 'application/json' },
-    credentials: 'same-origin',
-  }).then(async (response) => {
-    if (!response.ok) {
-      throw new Error(`GET ${liveTokenPath(key.tournamentId)} failed with ${response.status}`)
-    }
-    const body: unknown = await response.json()
-    // Every API read result is wrapped in the standard
-    // `{ data }` success envelope (`shared/http.ts`), so unwrap it before
-    // validating. Accepting a bare payload too keeps the client usable against
-    // a hand-rolled route in tests.
-    const candidate =
-      body !== null && typeof body === 'object' && 'data' in body
-        ? (body as { data: unknown }).data
-        : body
-    const parsed = liveTokenResponseSchema.safeParse(candidate)
-    if (!parsed.success) {
-      throw new Error(`invalid live token response: ${parsed.error.message}`)
-    }
-    return parsed.data
+/**
+ * `GET /api/turnamen/:tid/live/token`. `judgeNo` is left out for non-juri roles
+ * (Eden drops undefined query values). The failure text stays as it was: the
+ * socket hook shows it in the live screen's alert.
+ */
+async function fetchToken(key: LiveTokenKey): Promise<LiveTokenResponse> {
+  const { data, error, status } = await api.turnamen({ tid: key.tournamentId }).live.token.get({
+    query: {
+      type: key.type,
+      matchId: String(key.matchId),
+      role: key.role,
+      judgeNo: key.judgeNo === undefined ? undefined : String(key.judgeNo),
+    },
   })
+  if (error !== null) throw new Error(`GET ${liveTokenPath(key.tournamentId)} failed with ${status}`)
+  // The route's type also lists its 400/404 `Response`s; those arrive as `error`, so the body is `{ data }`.
+  return (data as { data: LiveTokenResponse }).data
 }
 
 /** Build an isolated token cache (the app shares one via `liveTokenProvider`). */
-export function createLiveTokenProvider(options: LiveTokenFetchOptions = {}): LiveTokenProvider {
-  const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis)
+export function createLiveTokenProvider(options: LiveTokenProviderOptions = {}): LiveTokenProvider {
   const now = options.now ?? (() => Date.now())
   const refreshMarginMs = LIVE_TOKEN_REFRESH_MARGIN_SECONDS * 1000
 
@@ -124,7 +96,7 @@ export function createLiveTokenProvider(options: LiveTokenFetchOptions = {}): Li
       if (inFlight !== undefined) return inFlight
     }
 
-    const request = fetchToken(key, fetchImpl)
+    const request = fetchToken(key)
       .then((response) => {
         cache.set(cacheKey, {
           response,

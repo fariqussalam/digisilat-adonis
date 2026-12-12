@@ -6,25 +6,17 @@
  * Every mutation invalidates only the query tree it changes.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  tournamentCommandResponseSchema,
-  tournamentDetailResponseSchema,
-  type CreateTournamentBody,
-  type UpdateTournamentBody,
-} from '@shared/tournament'
-import { apiWrite } from '../../lib/api-client'
-import { apiBase, useTid } from '../../lib/tournament'
+import type { CreateTournamentBody, UpdateTournamentBody } from '@shared/tournament'
+import { api, unwrap } from '../../lib/eden'
+import { useTid } from '../../lib/tournament'
 import { tournamentKeys } from './queries'
 
 export function useCreateTournamentMutation() {
   const queryClient = useQueryClient()
   return useMutation({
+    // Blank `tempat`/`waktu` are optional in the form type; the server stores NULL for both, so send null.
     mutationFn: (body: CreateTournamentBody) =>
-      apiWrite('/api/turnamen', {
-        method: 'POST',
-        body,
-        schema: tournamentDetailResponseSchema,
-      }),
+      unwrap(api.turnamen.post({ ...body, tempat: body.tempat ?? null, waktu: body.waktu ?? null })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: tournamentKeys.list() }),
   })
 }
@@ -33,12 +25,7 @@ export function useUpdateTournamentMutation() {
   const tid = useTid()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: UpdateTournamentBody) =>
-      apiWrite(apiBase(tid), {
-        method: 'PATCH',
-        body,
-        schema: tournamentDetailResponseSchema,
-      }),
+    mutationFn: (body: UpdateTournamentBody) => unwrap(api.turnamen({ tid }).patch(body)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: tournamentKeys.detail(tid) })
       queryClient.invalidateQueries({ queryKey: tournamentKeys.list() })
@@ -49,11 +36,7 @@ export function useUpdateTournamentMutation() {
 export function useDeleteTournamentMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) =>
-      apiWrite(apiBase(id), {
-        method: 'DELETE',
-        schema: tournamentCommandResponseSchema,
-      }),
+    mutationFn: (id: number) => unwrap(api.turnamen({ tid: id }).delete()),
     onSuccess: () => queryClient.invalidateQueries(),
   })
 }
@@ -63,10 +46,7 @@ export function useTournamentDataMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, action }: { id: number; action: 'seed' | 'clear-data' }) =>
-      apiWrite(`${apiBase(id)}/${action}`, {
-        method: 'POST',
-        schema: tournamentCommandResponseSchema,
-      }),
+      unwrap(action === 'seed' ? api.turnamen({ tid: id }).seed.post() : api.turnamen({ tid: id })['clear-data'].post()),
     // Seed and clear change participants and categories too: refresh everything.
     onSuccess: () => queryClient.invalidateQueries(),
   })

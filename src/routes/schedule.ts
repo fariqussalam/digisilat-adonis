@@ -39,8 +39,8 @@ const matchParams = z.object({
 export const scheduleRoutes = new Elysia({ name: 'routes.schedule' })
   .group('/turnamen/:tid', (app) => app
     .resolve(resolveTournament)
-    .get('/schedules/tanding', (ctx) => scheduleTandingGetHandler(ctx))
-    .get('/schedules/seni', (ctx) => scheduleSeniGetHandler(ctx))
+    .get('/schedules/tanding', (ctx) => scheduleTandingGetHandler(ctx), { query: z.object({ kelas: z.string().optional() }) })
+    .get('/schedules/seni', (ctx) => scheduleSeniGetHandler(ctx), { query: z.object({ kategori: z.string().optional() }) })
     .get('/schedules/seni/pools', (ctx) => scheduleSeniPoolsGetHandler(ctx))
     .get('/schedules/seni/pools/:nomor_pool', (ctx) => scheduleSeniPoolGetHandler(ctx))
     .post('/schedules/tanding/generate', (ctx) => scheduleTandingGenerateHandler(ctx), { response: scheduleGenerateResponseSchema })

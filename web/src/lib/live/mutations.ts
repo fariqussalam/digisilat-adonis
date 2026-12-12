@@ -1,16 +1,9 @@
-/**
- * Tanding live-screen mutations + small persistence hooks.
- *
- * Writes keep the legacy POST routes and body shape (spec §2.5) +
- * `application/x-www-form-urlencoded`, followed by a full navigation or a loader
- * refetch — never a new write API.
- */
+/** Tanding live-screen mutations (JSON through Eden) and small persistence hooks. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { z } from 'zod'
 import type { PertandinganId } from '@shared/live'
 import { openScorePdf } from '../mutations'
-import { apiWrite } from '../api-client'
-import { apiBase, useTid } from '../tournament'
+import { api, unwrap } from '../eden'
+import { useTid } from '../tournament'
 
 /** Legacy form route for the PDF export (server side: `src/modules/outputs.ts`). */
 export const EXPORT_PDF_URL = '/pertandingan/export-pdf'
@@ -37,7 +30,7 @@ export interface StartStopMatchInput {
   id: number | string
   nomorGelanggang: string | number
   /** `"BELUM_DIMULAI"` only for Hentikan; absent ⇒ start. */
-  status?: string
+  status?: 'BELUM_DIMULAI'
   /**
    * The **previously active** match id (`data-aktif`), emitted as a bare
    * `refresh-pertandingan` payload after the POST succeeds. May be empty on the
@@ -64,11 +57,13 @@ export function useMatchStartStop(options: UseMatchStartStopOptions = {}) {
   optionsRef.current = options
 
   return useCallback(async (input: StartStopMatchInput) => {
-    await apiWrite(`${apiBase(tid)}/live/tanding/start-stop`, {
-      method: 'POST',
-      schema: z.object({ data: z.object({ success: z.literal(true) }) }),
-      body: { id: input.id, nomor_gelanggang: input.nomorGelanggang, status: input.status },
-    })
+    await unwrap(
+      api.turnamen({ tid }).live.tanding['start-stop'].post({
+        id: Number(input.id),
+        nomor_gelanggang: input.nomorGelanggang,
+        status: input.status,
+      }),
+    )
     optionsRef.current.onRefresh?.(input.aktifId ?? null)
     optionsRef.current.onDone?.()
   }, [tid])
@@ -98,46 +93,38 @@ export interface PengumumanPemenangFields {
  * not change the match status, so the dewan page keeps resolving (Q17).
  */
 export async function submitPengumumanPemenang(tournamentId: number, fields: PengumumanPemenangFields) {
-  await apiWrite(`${apiBase(tournamentId)}/live/tanding/announce`, {
-    method: 'POST',
-    schema: z.object({ data: z.object({ success: z.literal(true) }) }),
-    body: {
-      pertandingan_id: fields.pertandingan_id, sudut: fields.sudut,
+  await unwrap(
+    api.turnamen({ tid: tournamentId }).live.tanding.announce.post({
+      // The server coerces the id with `Number(...)`, so converting here sends the same value.
+      // `sudut` is one of the four spellings the server's enum accepts; the select only offers those.
+      pertandingan_id: Number(fields.pertandingan_id),
+      sudut: fields.sudut as 'Merah' | 'Biru' | 'merah' | 'biru',
       alasan_kemenangan: fields.alasan_kemenangan, poin_merah: fields.poin_merah,
       poin_biru: fields.poin_biru, pemenang_juri: fields.pemenang_juri,
-    },
-  })
+    }),
+  )
 }
 
-/** Response of `GET .../live/tanding/nilai/:id` (Menang Angka tie-break helper). */
-export const juriSeriSchema = z.strictObject({
-  nomor_juri: z.number().int(),
-  nilai_merah: z.number(),
-  nilai_biru: z.number(),
-  hukuman_merah: z.number(),
-  hukuman_biru: z.number(),
-})
-export type JuriSeri = z.infer<typeof juriSeriSchema>
-
-const juriSeriResponseSchema = z.strictObject({ juri_seri: z.array(juriSeriSchema) })
+/** One tied judge in the `GET .../live/tanding/nilai/:id` response (Menang Angka tie-break helper). */
+export interface JuriSeri {
+  nomor_juri: number
+  nilai_merah: number
+  nilai_biru: number
+  hukuman_merah: number
+  hukuman_biru: number
+}
 
 /**
  * Legacy `$.get('/pertandingan/get-nilai', {pertandingan_id})`
  * (`digisilat-admin.js:744-766`). Only called for **Menang Angka**.
  */
 export async function fetchNilaiSeri(tournamentId: number, pertandinganId: number | string): Promise<JuriSeri[]> {
-  const response = await fetch(
-    `${apiBase(tournamentId)}/live/tanding/nilai/${encodeURIComponent(String(pertandinganId))}`,
-    { headers: { accept: 'application/json' } },
-  )
-  if (!response.ok) {
-    throw new Error(`Gagal memuat nilai juri seri (HTTP ${response.status}).`)
-  }
-  const parsed = juriSeriResponseSchema.safeParse(((await response.json()) as { data?: unknown }).data)
-  if (!parsed.success) {
-    throw new Error('Respons nilai juri seri tidak sesuai kontrak.')
-  }
-  return parsed.data.juri_seri
+  const { data, error, status } = await api
+    .turnamen({ tid: tournamentId })
+    .live.tanding.nilai({ id: encodeURIComponent(String(pertandinganId)) })
+    .get()
+  if (error !== null) throw new Error(`Gagal memuat nilai juri seri (HTTP ${status}).`)
+  return data.data.juri_seri
 }
 
 /* ------------------------------------------------------------------------- */

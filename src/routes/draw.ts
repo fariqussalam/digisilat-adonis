@@ -23,8 +23,8 @@ const drawParams = z.object({
 export const drawRoutes = new Elysia({ name: 'routes.draw' })
   .group('/turnamen/:tid', (app) => app
     .resolve(resolveTournament)
-    .get('/draws/tanding', (ctx) => drawTandingGetHandler(ctx))
-    .get('/draws/seni', (ctx) => drawSeniGetHandler(ctx))
+    .get('/draws/tanding', (ctx) => drawTandingGetHandler(ctx), { query: z.object({ kelas: z.string().optional() }) })
+    .get('/draws/seni', (ctx) => drawSeniGetHandler(ctx), { query: z.object({ kategori: z.string().optional() }) })
     .get('/draws/brackets', (ctx) => bracketGalleryGetHandler(ctx))
     .post('/draws', (ctx) => drawCreateHandler(ctx), { body: drawBodySchema, response: drawResponseSchema })
     .post('/draws/:id/lock', (ctx) => drawLockHandler(ctx), { params: drawParams, response: undianLockResponseSchema })

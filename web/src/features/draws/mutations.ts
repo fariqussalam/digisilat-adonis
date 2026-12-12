@@ -6,18 +6,9 @@
  * never retried automatically (React Query mutation default).
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  drawResponseSchema,
-  undianExportResponseSchema,
-  undianLockResponseSchema,
-  type DrawBody,
-} from '@shared/undian'
-import { apiWrite } from '../../lib/api-client'
-import { apiBase, useTid } from '../../lib/tournament'
-
-function drawCommandPath(tid: number, id: string | number, command: 'lock' | 'export'): string {
-  return `${apiBase(tid)}/draws/${encodeURIComponent(String(id))}/${command}`
-}
+import type { DrawBody } from '@shared/undian'
+import { api, unwrap } from '../../lib/eden'
+import { useTid } from '../../lib/tournament'
 
 function useInvalidateDrawReads() {
   const tid = useTid()
@@ -35,8 +26,7 @@ export function useDrawMutation() {
   const tid = useTid()
   const invalidate = useInvalidateDrawReads()
   return useMutation({
-    mutationFn: (body: DrawBody) =>
-      apiWrite(`${apiBase(tid)}/draws`, { method: 'POST', body, schema: drawResponseSchema }),
+    mutationFn: (body: DrawBody) => unwrap(api.turnamen({ tid }).draws.post(body)),
     onSuccess: invalidate,
     onError: invalidate,
   })
@@ -47,7 +37,7 @@ export function useLockDrawMutation() {
   const invalidate = useInvalidateDrawReads()
   return useMutation({
     mutationFn: (id: string | number) =>
-      apiWrite(drawCommandPath(tid, id, 'lock'), { method: 'POST', schema: undianLockResponseSchema }),
+      unwrap(api.turnamen({ tid }).draws({ id: encodeURIComponent(String(id)) }).lock.post()),
     onSuccess: invalidate,
     onError: invalidate,
   })
@@ -57,6 +47,6 @@ export function useExportDrawMutation() {
   const tid = useTid()
   return useMutation({
     mutationFn: (id: string | number) =>
-      apiWrite(drawCommandPath(tid, id, 'export'), { method: 'POST', schema: undianExportResponseSchema }),
+      unwrap(api.turnamen({ tid }).draws({ id: encodeURIComponent(String(id)) }).export.post()),
   })
 }

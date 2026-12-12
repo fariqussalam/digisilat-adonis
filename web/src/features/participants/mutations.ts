@@ -6,16 +6,9 @@
  * separate tables, so a write refreshes only its own type.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  pesertaCommandResponseSchema,
-  pesertaGroupResultResponseSchema,
-  pesertaResourceResponseSchema,
-  type PesertaGroupWriteBody,
-  type PesertaType,
-  type PesertaWriteBody,
-} from '@shared/peserta'
-import { apiWrite } from '../../lib/api-client'
-import { apiBase, useTid } from '../../lib/tournament'
+import type { PesertaGroupWriteBody, PesertaType, PesertaWriteBody } from '@shared/peserta'
+import { api, unwrap } from '../../lib/eden'
+import { useTid } from '../../lib/tournament'
 import { pesertaQueryKeys } from './queries'
 
 export function useCreatePesertaMutation(type: PesertaType) {
@@ -23,11 +16,7 @@ export function useCreatePesertaMutation(type: PesertaType) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ body }: { body: PesertaWriteBody }) =>
-      apiWrite(`${apiBase(tid)}/participants/${type}`, {
-        method: 'POST',
-        body,
-        schema: pesertaResourceResponseSchema,
-      }),
+      unwrap(api.turnamen({ tid }).participants({ type }).post(body)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(tid, type) }),
   })
 }
@@ -42,11 +31,7 @@ export function useUpdatePesertaMutation(type: PesertaType) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, body }: UpdatePesertaVariables) =>
-      apiWrite(`${apiBase(tid)}/participants/${type}/${encodeURIComponent(String(id))}`, {
-        method: 'PATCH',
-        body,
-        schema: pesertaResourceResponseSchema,
-      }),
+      unwrap(api.turnamen({ tid }).participants({ type })({ id: encodeURIComponent(String(id)) }).patch(body)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(tid, type) }),
   })
 }
@@ -56,10 +41,7 @@ export function useDeletePesertaMutation(type: PesertaType) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id }: { id: string | number }) =>
-      apiWrite(`${apiBase(tid)}/participants/${type}/${encodeURIComponent(String(id))}`, {
-        method: 'DELETE',
-        schema: pesertaCommandResponseSchema,
-      }),
+      unwrap(api.turnamen({ tid }).participants({ type })({ id: encodeURIComponent(String(id)) }).delete()),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(tid, type) }),
   })
 }
@@ -74,11 +56,7 @@ export function useCreatePesertaGroupMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ type, body }: CreateGroupVariables) =>
-      apiWrite(`${apiBase(tid)}/participants/groups/${type}`, {
-        method: 'POST',
-        body,
-        schema: pesertaGroupResultResponseSchema,
-      }),
+      unwrap(api.turnamen({ tid }).participants.groups({ type }).post(body)),
     onSuccess: (_result, variables) =>
       queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(tid, variables.type) }),
   })

@@ -3,9 +3,8 @@
  * detail is the tournament in the URL (`/api/turnamen/:tid`).
  */
 import { useQuery } from '@tanstack/react-query'
-import { tournamentDetailResponseSchema, tournamentListResponseSchema } from '@shared/tournament'
-import { fetchScreen } from '../../api'
-import { apiBase, useTid } from '../../lib/tournament'
+import { api, unwrap } from '../../lib/eden'
+import { useTid } from '../../lib/tournament'
 
 export const tournamentKeys = {
   all: ['tournaments'] as const,
@@ -17,7 +16,7 @@ export const tournamentKeys = {
 export function useTournamentsQuery() {
   return useQuery({
     queryKey: tournamentKeys.list(),
-    queryFn: ({ signal }) => fetchScreen('/api/turnamen', tournamentListResponseSchema, { signal }),
+    queryFn: ({ signal }) => unwrap(api.turnamen.get({ fetch: { signal } })),
   })
 }
 
@@ -26,7 +25,7 @@ export function useTournamentQuery() {
   const tid = useTid()
   return useQuery({
     queryKey: tournamentKeys.detail(tid),
-    queryFn: ({ signal }) => fetchScreen(apiBase(tid), tournamentDetailResponseSchema, { signal }),
+    queryFn: ({ signal }) => unwrap(api.turnamen({ tid }).get({ fetch: { signal } })),
     enabled: Number.isInteger(tid) && tid > 0,
   })
 }

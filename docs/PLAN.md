@@ -55,7 +55,7 @@ Each step is one commit that leaves the app running.
 - [x] Freeze uploads; delete `public/uploads`.
 - [x] Tournament in the path; drop the active tournament.
 - [x] Bun serves the React pages directly (HTML import, no Vite, no build step). Hot reload is off: Bun's HMR breaks on TanStack Router's circular import.
-- [ ] Eden client everywhere; drop the hand-written API client (`fetchScreen`, `apiWrite`). Categories done.
+- [x] Eden client everywhere; hand-written API client deleted. Typing gaps left: `/participants/:type` returns one union for all types (screens cast), and `/live/token` returns `Response | { data }` (client casts).
 - [x] `routes/` + `handlers/` + `service/`; drop `domain/` and the per-area `modules/` (left: `modules/api.ts`, `errors.ts`, `http.ts`, `outputs.ts`).
 - [ ] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
 - [ ] Dialog/toast library; one shared table component.

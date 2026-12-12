@@ -9,6 +9,7 @@ import {
   useUpdateTandingSettingsMutation,
 } from '../../features/schedules/mutations'
 import { useJadwalTandingQuery } from '../../features/schedules/queries'
+import { api, unwrap } from '../../lib/eden'
 import { apiBase, pageBase, useTid } from '../../lib/tournament'
 import {
   ActionError,
@@ -140,22 +141,23 @@ export function JadwalTanding() {
       )
   }
 
-  const startStopUrl = `${apiBase(tid)}/live/tanding/start-stop`
-
   const startMatch = (row: TandingMatchRow, nomorGelanggang: number) => {
     // Legacy sent no `status` for Mulai; `BELUM_DIMULAI` stops a running match.
-    void action.run(startStopUrl, {
-      id: row.id,
-      nomor_gelanggang: nomorGelanggang,
-    })
+    void action.run(() =>
+      unwrap(api.turnamen({ tid }).live.tanding['start-stop'].post({ id: row.id, nomor_gelanggang: nomorGelanggang })),
+    )
   }
 
   const stopMatch = (row: TandingMatchRow, nomorGelanggang: number) => {
-    void action.run(startStopUrl, {
-      id: row.id,
-      nomor_gelanggang: nomorGelanggang,
-      status: 'BELUM_DIMULAI',
-    })
+    void action.run(() =>
+      unwrap(
+        api.turnamen({ tid }).live.tanding['start-stop'].post({
+          id: row.id,
+          nomor_gelanggang: nomorGelanggang,
+          status: 'BELUM_DIMULAI',
+        }),
+      ),
+    )
   }
 
   if (query.isPending) {

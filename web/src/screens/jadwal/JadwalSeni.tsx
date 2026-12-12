@@ -10,6 +10,7 @@ import {
   useUpdateSeniSettingsMutation,
 } from '../../features/schedules/mutations'
 import { useJadwalSeniQuery } from '../../features/schedules/queries'
+import { api, unwrap } from '../../lib/eden'
 import { apiBase, pageBase, useTid } from '../../lib/tournament'
 import {
   ActionError,
@@ -130,21 +131,20 @@ export function JadwalSeni() {
       )
   }
 
-  const startStopUrl = `${apiBase(tid)}/live/seni/start-stop`
-
   const startMatch = (row: SeniMatchRow, nomorPool: number) => {
-    void action.run(startStopUrl, {
-      id: row.id,
-      nomor_pool: nomorPool,
-    })
+    void action.run(() => unwrap(api.turnamen({ tid }).live.seni['start-stop'].post({ id: row.id, nomor_pool: nomorPool })))
   }
 
   const stopMatch = (row: SeniMatchRow, nomorPool: number) => {
-    void action.run(startStopUrl, {
-      id: row.id,
-      nomor_pool: nomorPool,
-      status: 'BELUM_DIMULAI',
-    })
+    void action.run(() =>
+      unwrap(
+        api.turnamen({ tid }).live.seni['start-stop'].post({
+          id: row.id,
+          nomor_pool: nomorPool,
+          status: 'BELUM_DIMULAI',
+        }),
+      ),
+    )
   }
 
   if (query.isPending) {

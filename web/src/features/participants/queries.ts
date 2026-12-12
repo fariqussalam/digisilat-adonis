@@ -5,16 +5,14 @@
  * entry. Each type (`tanding`, `seni`, `official`) has its own subtree.
  */
 import { useQuery } from '@tanstack/react-query'
-import {
-  pesertaFormResponseSchema,
-  pesertaGroupFormResponseSchema,
-  pesertaOfficialListResponseSchema,
-  pesertaSeniListResponseSchema,
-  pesertaTandingListResponseSchema,
-  type PesertaType,
+import type {
+  PesertaOfficialListResponse,
+  PesertaSeniListResponse,
+  PesertaTandingListResponse,
+  PesertaType,
 } from '@shared/peserta'
-import { fetchScreen } from '../../api'
-import { apiBase, useTid } from '../../lib/tournament'
+import { api, unwrap } from '../../lib/eden'
+import { useTid } from '../../lib/tournament'
 
 export const pesertaQueryKeys = {
   all: (tid: number) => ['peserta', tid] as const,
@@ -25,12 +23,16 @@ export const pesertaQueryKeys = {
     [...pesertaQueryKeys.all(tid), type, 'group-form'] as const,
 }
 
+// The server's list route `/participants/:type` declares one union response for
+// all three types, so each hook narrows it to the shape its type returns.
+// Narrowing is a type assertion only (no runtime check); the server validates its own responses.
+
 export function usePesertaTandingQuery() {
   const tid = useTid()
   return useQuery({
     queryKey: pesertaQueryKeys.list(tid, 'tanding'),
-    queryFn: ({ signal }) =>
-      fetchScreen(`${apiBase(tid)}/participants/tanding`, pesertaTandingListResponseSchema, { signal }),
+    queryFn: async ({ signal }) =>
+      (await unwrap(api.turnamen({ tid }).participants({ type: 'tanding' }).get({ fetch: { signal } }))) as PesertaTandingListResponse,
   })
 }
 
@@ -38,8 +40,8 @@ export function usePesertaSeniQuery() {
   const tid = useTid()
   return useQuery({
     queryKey: pesertaQueryKeys.list(tid, 'seni'),
-    queryFn: ({ signal }) =>
-      fetchScreen(`${apiBase(tid)}/participants/seni`, pesertaSeniListResponseSchema, { signal }),
+    queryFn: async ({ signal }) =>
+      (await unwrap(api.turnamen({ tid }).participants({ type: 'seni' }).get({ fetch: { signal } }))) as PesertaSeniListResponse,
   })
 }
 
@@ -47,8 +49,8 @@ export function usePesertaOfficialQuery() {
   const tid = useTid()
   return useQuery({
     queryKey: pesertaQueryKeys.list(tid, 'official'),
-    queryFn: ({ signal }) =>
-      fetchScreen(`${apiBase(tid)}/participants/official`, pesertaOfficialListResponseSchema, { signal }),
+    queryFn: async ({ signal }) =>
+      (await unwrap(api.turnamen({ tid }).participants({ type: 'official' }).get({ fetch: { signal } }))) as PesertaOfficialListResponse,
   })
 }
 
@@ -60,14 +62,14 @@ export function usePesertaFormQuery(type: PesertaType, id: string | null) {
   const tid = useTid()
   return useQuery({
     queryKey: pesertaQueryKeys.form(tid, type, id),
-    queryFn: ({ signal }) =>
-      fetchScreen(
-        id === null
-          ? `${apiBase(tid)}/participants/${type}/options`
-          : `${apiBase(tid)}/participants/${type}/${encodeURIComponent(id)}`,
-        pesertaFormResponseSchema,
-        { signal },
-      ),
+    queryFn: async ({ signal }) => {
+      if (id === null) {
+        return unwrap(api.turnamen({ tid }).participants({ type }).options.get({ fetch: { signal } }))
+      }
+      return unwrap(
+        api.turnamen({ tid }).participants({ type })({ id: encodeURIComponent(id) }).get({ fetch: { signal } }),
+      )
+    },
   })
 }
 
@@ -77,10 +79,6 @@ export function usePesertaGroupFormQuery(type: 'tanding' | 'seni') {
   return useQuery({
     queryKey: pesertaQueryKeys.groupForm(tid, type),
     queryFn: ({ signal }) =>
-      fetchScreen(
-        `${apiBase(tid)}/participants/groups/${type}/options`,
-        pesertaGroupFormResponseSchema,
-        { signal },
-      ),
+      unwrap(api.turnamen({ tid }).participants.groups({ type }).options.get({ fetch: { signal } })),
   })
 }

@@ -39,23 +39,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  seniHalamanScreenResponseSchema,
-  seniHalamanScreenUrl,
-  seniPoolScreenUrl,
   seniLivePayloadSchema,
-  seniPoolScreenResponseSchema,
   type SeniHalamanRole,
   type SeniLivePayload,
   type SeniTimerCommand,
   type SeniTipe,
 } from '@shared/live-seni'
 import type { LiveRole } from '@shared/live-v2'
-import { fetchScreen } from '../../../api'
 import { useLiveMatch, type LiveClientError, type LiveTimerView } from '../../../lib/live/v2'
 import { openScorePdf } from '../../../lib/mutations'
-import { apiWrite } from '../../../lib/api-client'
-import { apiBase, useTid } from '../../../lib/tournament'
-import { z } from 'zod'
+import { api, unwrap } from '../../../lib/eden'
+import { useTid } from '../../../lib/tournament'
 
 /* ------------------------------------------------------------------------- */
 /* Socket event maps (kept in sync with src/realtime/contract.ts by hand)     */
@@ -129,7 +123,7 @@ export function useSeniPoolQuery(nomorPool: string) {
   return useQuery({
     queryKey: ['seni', tid, 'pool', nomorPool],
     queryFn: ({ signal }) =>
-      fetchScreen(seniPoolScreenUrl(tid, nomorPool), seniPoolScreenResponseSchema, { signal }),
+      unwrap(api.turnamen({ tid }).live.seni.pools({ nomor: nomorPool }).get({ fetch: { signal } })),
     retry: false,
   })
 }
@@ -142,11 +136,13 @@ export function useSeniHalamanQuery(
   const tid = useTid()
   return useQuery({
     queryKey: ['seni', tid, 'halaman', nomorPool, halaman, forPrinted],
-    queryFn: ({ signal }) => {
-      const url =
-        seniHalamanScreenUrl(tid, nomorPool, halaman) + (forPrinted ? '?for_printed=1' : '')
-      return fetchScreen(url, seniHalamanScreenResponseSchema, { signal })
-    },
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.turnamen({ tid }).live.seni.pools({ nomor: nomorPool })({ halaman }).get({
+          query: forPrinted ? { for_printed: '1' } : undefined,
+          fetch: { signal },
+        }),
+      ),
     retry: false,
   })
 }
@@ -577,13 +573,15 @@ export function useJuriSlot(pertandinganId: number | null): {
 /** `SeniController.mulaiPertandingan` — start (`status` absent) or stop. */
 export async function mulaiPertandinganSeni(
   tournamentId: number,
-  fields: { id: number; nomor_pool: string; status?: string },
+  fields: { id: number; nomor_pool: string; status?: 'BELUM_DIMULAI' },
 ): Promise<void> {
-  await apiWrite(`${apiBase(tournamentId)}/live/seni/start-stop`, {
-    method: 'POST',
-    schema: z.object({ data: z.object({ success: z.literal(true) }) }),
-    body: { id: fields.id, nomor_pool: fields.nomor_pool, status: fields.status },
-  })
+  await unwrap(
+    api.turnamen({ tid: tournamentId }).live.seni['start-stop'].post({
+      id: fields.id,
+      nomor_pool: fields.nomor_pool,
+      status: fields.status,
+    }),
+  )
 }
 
 /**

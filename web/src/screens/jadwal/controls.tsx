@@ -1,7 +1,5 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { scheduleCommandResponseSchema } from '@shared/jadwal'
-import { apiWrite } from '../../lib/api-client'
 
 /** Shared controls for the schedule screens. */
 
@@ -61,7 +59,7 @@ export interface ScheduleAction {
   busy: boolean
   error: string | null
   /** Resolves `true` when the POST succeeded (the page then reloads). */
-  run: (url: string, fields: Record<string, string | number | null | undefined>) => Promise<boolean>
+  run: (send: () => Promise<unknown>) => Promise<boolean>
   clearError: () => void
 }
 
@@ -70,11 +68,11 @@ export function useScheduleAction(): ScheduleAction {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const run = async (url: string, fields: Record<string, string | number | null | undefined>) => {
+  const run = async (send: () => Promise<unknown>) => {
     setBusy(true)
     setError(null)
     try {
-      await apiWrite(url, { method: 'POST', body: fields, schema: scheduleCommandResponseSchema })
+      await send()
       window.location.reload()
       return true
     } catch (failure) {

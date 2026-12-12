@@ -6,18 +6,13 @@
  * (`?kelas=` / `?kategori=`). Keys include the tournament id.
  */
 import { useQuery } from '@tanstack/react-query'
-import {
-  undianBaganResponseSchema,
-  undianSeniResponseSchema,
-  undianTandingResponseSchema,
-} from '@shared/undian'
-import { fetchScreen } from '../../api'
 import { parseBracketTemplate } from '../../components/bracket/bracketData'
-import { apiBase, useTid } from '../../lib/tournament'
+import { api, unwrap } from '../../lib/eden'
+import { useTid } from '../../lib/tournament'
 
-/** Append `?name=value` only when a filter is actually selected. */
-function withQuery(path: string, name: string, value: string | undefined): string {
-  return value ? `${path}?${name}=${encodeURIComponent(value)}` : path
+/** Send the filter only when one is actually selected (an empty value means none). */
+function filterQuery<K extends string>(name: K, value: string | undefined): Record<K, string> | undefined {
+  return value ? ({ [name]: value } as Record<K, string>) : undefined
 }
 
 export const undianTandingQueryKey = (tid: number, kelas: string | undefined) =>
@@ -28,11 +23,7 @@ export function useUndianTandingQuery(kelas: string | undefined) {
   return useQuery({
     queryKey: undianTandingQueryKey(tid, kelas),
     queryFn: ({ signal }) =>
-      fetchScreen(
-        withQuery(`${apiBase(tid)}/draws/tanding`, 'kelas', kelas),
-        undianTandingResponseSchema,
-        { signal },
-      ),
+      unwrap(api.turnamen({ tid }).draws.tanding.get({ query: filterQuery('kelas', kelas), fetch: { signal } })),
   })
 }
 
@@ -44,11 +35,7 @@ export function useUndianSeniQuery(kategori: string | undefined) {
   return useQuery({
     queryKey: undianSeniQueryKey(tid, kategori),
     queryFn: ({ signal }) =>
-      fetchScreen(
-        withQuery(`${apiBase(tid)}/draws/seni`, 'kategori', kategori),
-        undianSeniResponseSchema,
-        { signal },
-      ),
+      unwrap(api.turnamen({ tid }).draws.seni.get({ query: filterQuery('kategori', kategori), fetch: { signal } })),
   })
 }
 
@@ -56,8 +43,7 @@ export function useUndianBaganQuery() {
   const tid = useTid()
   return useQuery({
     queryKey: ['undian-bagan', tid] as const,
-    queryFn: ({ signal }) =>
-      fetchScreen(`${apiBase(tid)}/draws/brackets`, undianBaganResponseSchema, { signal }),
+    queryFn: ({ signal }) => unwrap(api.turnamen({ tid }).draws.brackets.get({ fetch: { signal } })),
   })
 }
 
