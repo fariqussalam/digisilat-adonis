@@ -1,41 +1,37 @@
 /**
- * Category query options.
- *
- * The list payload is the one the kategori screen already rendered (active
- * tournament + KONTINGEN/KELAS groups + seni rows); the difference is the URL:
- * `/api/categories`.
- *
- * Detail keys include the category type, because ids are only unique inside one
- * of the four master tables.
+ * Category queries for the tournament in the URL (`/turnamen/$tid/...`).
+ * Keys include the tournament id so two tournaments never share a cache entry.
  */
 import { useQuery } from '@tanstack/react-query'
 import {
-  KATEGORI_API_PATH,
   kategoriListResponseSchema,
   kategoriResourceResponseSchema,
   type KategoriType,
 } from '@shared/kategori'
 import { fetchScreen } from '../../api'
+import { apiBase, useTid } from '../../lib/tournament'
 
 export const categoryKeys = {
-  all: ['categories'] as const,
-  list: () => [...categoryKeys.all, 'list'] as const,
-  detail: (type: KategoriType, id: string | number) =>
-    [...categoryKeys.all, 'detail', type, String(id)] as const,
+  all: (tid: number) => ['categories', tid] as const,
+  list: (tid: number) => [...categoryKeys.all(tid), 'list'] as const,
+  detail: (tid: number, type: KategoriType, id: string | number) =>
+    [...categoryKeys.all(tid), 'detail', type, String(id)] as const,
 }
 
 export function useCategoriesQuery() {
+  const tid = useTid()
   return useQuery({
-    queryKey: categoryKeys.list(),
-    queryFn: ({ signal }) => fetchScreen(KATEGORI_API_PATH, kategoriListResponseSchema, { signal }),
+    queryKey: categoryKeys.list(tid),
+    queryFn: ({ signal }) => fetchScreen(`${apiBase(tid)}/categories`, kategoriListResponseSchema, { signal }),
   })
 }
 
 export function useCategoryQuery(type: KategoriType, id: string) {
+  const tid = useTid()
   return useQuery({
-    queryKey: categoryKeys.detail(type, id),
+    queryKey: categoryKeys.detail(tid, type, id),
     queryFn: ({ signal }) =>
-      fetchScreen(`${KATEGORI_API_PATH}/${type}/${id}`, kategoriResourceResponseSchema, { signal }),
+      fetchScreen(`${apiBase(tid)}/categories/${type}/${id}`, kategoriResourceResponseSchema, { signal }),
     enabled: id !== '',
   })
 }

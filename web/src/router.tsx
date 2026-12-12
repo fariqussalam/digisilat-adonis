@@ -1,4 +1,4 @@
-import { Outlet, createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router'
+import { Outlet, createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 import { AdminLayout } from './layout/AdminLayout'
 import { LiveAdminLayout } from './layout/LiveAdminLayout'
 import { PertandinganLayout } from './layout/PertandinganLayout'
@@ -63,7 +63,7 @@ function NotFound() {
         <div className="card-body">
           <h3>404</h3>
           <p className="mb-0">
-            Halaman tidak ditemukan. <a href="/tournament">Kembali ke daftar turnamen</a>.
+            Halaman tidak ditemukan. <a href="/">Kembali ke daftar turnamen</a>.
           </p>
         </div>
       </div>
@@ -95,81 +95,82 @@ const pertandinganLayout = createRoute({
 })
 
 /* ------------------------------------------------------------------------- */
-/* Admin pages — every legacy URL keeps its path                              */
+/* Admin pages: everything after the list lives under /turnamen/$tid         */
 /* ------------------------------------------------------------------------- */
 
-const homeRoute = createRoute({ getParentRoute: () => adminLayout, path: '/', component: Home })
+const rootListRoute = createRoute({ getParentRoute: () => adminLayout, path: '/', component: TournamentList })
+const homeRoute = createRoute({ getParentRoute: () => adminLayout, path: '/turnamen/$tid', component: Home })
 const tournamentRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/tournament',
+  path: '/turnamen',
   component: TournamentList,
 })
 const tournamentCreateRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/tournament/create',
+  path: '/turnamen/baru',
   component: TournamentCreate,
 })
 const tournamentEditRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/tournament/edit/$id',
+  path: '/turnamen/$tid/edit',
   component: TournamentEdit,
 })
 
 const kategoriRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/kategori',
+  path: '/turnamen/$tid/kategori',
   component: KategoriList,
 })
 const kategoriSeniCreateRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/kategori-seni/create',
+  path: '/turnamen/$tid/kategori-seni/create',
   component: KategoriSeniCreate,
 })
 const kategoriSeniEditRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/kategori-seni/edit/$id',
+  path: '/turnamen/$tid/kategori-seni/edit/$id',
   component: KategoriSeniEdit,
 })
 
 const pesertaTandingRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/peserta/tanding',
+  path: '/turnamen/$tid/peserta/tanding',
   component: PesertaTanding,
 })
 const pesertaSeniRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/peserta/seni',
+  path: '/turnamen/$tid/peserta/seni',
   component: PesertaSeni,
 })
 const pesertaOfficialRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/peserta/official',
+  path: '/turnamen/$tid/peserta/official',
   component: PesertaOfficial,
 })
 const pesertaCreateRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/peserta/create/$type',
+  path: '/turnamen/$tid/peserta/create/$type',
   component: PesertaForm,
 })
 const pesertaEditRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/peserta/edit/$type/$id',
+  path: '/turnamen/$tid/peserta/edit/$type/$id',
   component: PesertaForm,
 })
 const pesertaCreateGroupRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/peserta/create-group/$type',
+  path: '/turnamen/$tid/peserta/create-group/$type',
   component: PesertaGroupForm,
 })
 const pesertaCreateGroupSeniRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/peserta/create-group-seni',
+  path: '/turnamen/$tid/peserta/create-group-seni',
   component: PesertaGroupForm,
 })
 
 const undianTandingRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/undian/tanding',
+  path: '/turnamen/$tid/undian/tanding',
   // TanStack Router only exposes declared search params; without this the
   // `?kelas=` filter is dropped from `useSearch()` and the table never loads.
   validateSearch: (search: Record<string, unknown>) => ({
@@ -184,7 +185,7 @@ const undianTandingRoute = createRoute({
 })
 const undianSeniRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/undian/seni',
+  path: '/turnamen/$tid/undian/seni',
   validateSearch: (search: Record<string, unknown>) => ({
     kategori:
       search.kategori === undefined || search.kategori === null || search.kategori === ''
@@ -195,38 +196,38 @@ const undianSeniRoute = createRoute({
 })
 const undianBaganRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/undian/bagan',
+  path: '/turnamen/$tid/undian/bagan',
   component: UndianBagan,
 })
 
 const jadwalTandingRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/pertandingan/jadwal/tanding',
+  path: '/turnamen/$tid/pertandingan/jadwal/tanding',
   component: JadwalTanding,
 })
 const jadwalSeniRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/pertandingan/jadwal/seni',
+  path: '/turnamen/$tid/pertandingan/jadwal/seni',
   component: JadwalSeni,
 })
 const rekapJuaraRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/pertandingan/rekap-juara',
+  path: '/turnamen/$tid/pertandingan/rekap-juara',
   component: RekapJuara,
 })
 const rekapMedaliRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/pertandingan/rekap-medali',
+  path: '/turnamen/$tid/pertandingan/rekap-medali',
   component: RekapMedali,
 })
 const rekapMedaliSeniRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/pertandingan/rekap-medali-seni',
+  path: '/turnamen/$tid/pertandingan/rekap-medali-seni',
   component: RekapMedali,
 })
 const lihatJadwalSeniRoute = createRoute({
   getParentRoute: () => adminLayout,
-  path: '/pertandingan/lihat-jadwal/pool/$nomorPool',
+  path: '/turnamen/$tid/pertandingan/lihat-jadwal/pool/$nomorPool',
   component: SeniJadwal,
 })
 
@@ -236,41 +237,33 @@ const lihatJadwalSeniRoute = createRoute({
 
 const tandingAdminRoute = createRoute({
   getParentRoute: () => liveAdminLayout,
-  path: '/tanding/gelanggang/$nomor',
+  path: '/turnamen/$tid/tanding/gelanggang/$nomor',
   component: TandingAdmin,
 })
 const tandingHalamanRoute = createRoute({
   getParentRoute: () => pertandinganLayout,
-  path: '/tanding/gelanggang/$nomor/$halaman',
+  path: '/turnamen/$tid/tanding/gelanggang/$nomor/$halaman',
   component: TandingHalaman,
 })
 const seniAdminRoute = createRoute({
   getParentRoute: () => liveAdminLayout,
-  path: '/seni/pool/$nomor',
+  path: '/turnamen/$tid/seni/pool/$nomor',
   component: SeniAdmin,
 })
 const seniHalamanRoute = createRoute({
   getParentRoute: () => pertandinganLayout,
-  path: '/seni/pool/$nomor/$halaman',
+  path: '/turnamen/$tid/seni/pool/$nomor/$halaman',
   component: SeniHalaman,
 })
 const seniJadwalRoute = createRoute({
   getParentRoute: () => pertandinganLayout,
-  path: '/seni/jadwal',
+  path: '/turnamen/$tid/seni/jadwal',
   component: SeniJadwal,
-})
-
-/** Phase 1 entry point: `/app` was the pilot URL, now it just lands home. */
-const appRedirectRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/app',
-  beforeLoad: () => {
-    throw redirect({ to: '/tournament' })
-  },
 })
 
 const routeTree = rootRoute.addChildren([
   adminLayout.addChildren([
+    rootListRoute,
     homeRoute,
     tournamentRoute,
     tournamentCreateRoute,
@@ -297,7 +290,6 @@ const routeTree = rootRoute.addChildren([
   ]),
   liveAdminLayout.addChildren([tandingAdminRoute, seniAdminRoute]),
   pertandinganLayout.addChildren([tandingHalamanRoute, seniHalamanRoute, seniJadwalRoute]),
-  appRedirectRoute,
 ])
 
 /** Code-based route tree (no file-based generation). */

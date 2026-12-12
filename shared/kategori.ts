@@ -96,9 +96,6 @@ export type KategoriSeniEditResponse = z.infer<typeof kategoriSeniEditResponseSc
 /* Typed category resource API (`/api/categories`)                            */
 /* ------------------------------------------------------------------------- */
 
-/** Canonical collection path; a row is `/api/categories/:type/:id`. */
-export const KATEGORI_API_PATH = '/api/categories'
-
 /** The four master tables the legacy `type` field selected. */
 export const kategoriTypeSchema = z.enum(['KONTINGEN', 'KELAS', 'SENI', 'JABATAN'])
 

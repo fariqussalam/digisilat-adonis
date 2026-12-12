@@ -55,7 +55,15 @@ import {
   type KategoriSeni,
   type Kelas,
   type Kontingen,
+  type Tournament,
 } from '../db/schema'
+import {
+  kategoriListSchema,
+  type KategoriList,
+  type KategoriResource,
+  type KategoriWriteBody,
+} from '../../shared/kategori'
+import { ApiError } from '../modules/errors'
 
 export type KategoriType = 'KONTINGEN' | 'KELAS' | 'SENI' | 'JABATAN'
 
@@ -391,4 +399,122 @@ function toId(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null
   const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+/* ------------------------------------------------------------------------- */
+/* Category resource API (`/api/turnamen/:tid/categories`)                    */
+/* ------------------------------------------------------------------------- */
+
+const SAME_NAME = 'Nama kategori sudah dipakai pada turnamen ini.'
+
+/** Index payload: KONTINGEN/KELAS/JABATAN groups and the Seni categories. */
+export function listCategories(database: Db, tournament: Tournament): KategoriList {
+  return kategoriListSchema.parse({
+    tournament: {
+      id: tournament.id,
+      nama: tournament.nama,
+      tempat: tournament.tempat,
+      waktu: tournament.waktu,
+      is_active: tournament.is_active,
+      jadwal_generated: tournament.jadwal_generated,
+      jadwal_seni_generated: tournament.jadwal_seni_generated,
+    },
+    typeList: [
+      ...getKategoriList(tournament.id, database),
+      { type: 'JABATAN' as const, name: 'Jabatan', list: getKategoriListByType('JABATAN', tournament.id, database) },
+    ].map((group) => ({
+      type: group.type,
+      name: group.name,
+      list: (group.list ?? []).map((row) => ({ id: row.id, nama: row.nama })),
+    })),
+    kategoriSeniList: getKategoriSeniList(tournament.id, database).map((row) => ({
+      id: row.id,
+      nama: row.nama,
+      jenis: row.jenis,
+    })),
+  })
+}
+
+/** One row of this tournament, or `null`. */
+export function getCategory(database: Db, tournamentId: number, type: KategoriType, id: number): KategoriResource | null {
+  const row = findOwnedRow(database, type, id, tournamentId)
+  return row ? toResource(type, row.id, row.nama, row.jenis ?? null) : null
+}
+
+export function createCategory(database: Db, tournamentId: number, body: KategoriWriteBody): KategoriResource {
+  try {
+    if (body.type === 'SENI') {
+      const row = createKategoriSeniRecord({ nama: body.nama, jenis: body.jenis }, tournamentId, database)
+      return toResource('SENI', row.id, row.nama, row.jenis)
+    }
+    const row = createKategori({ nama: body.nama, type: body.type }, tournamentId, database)
+    return toResource(body.type, row.id, row.nama, null)
+  } catch (error) {
+    if (isUniqueError(error)) throw new ApiError('CONFLICT', SAME_NAME)
+    throw error
+  }
+}
+
+/** `null` when the row is missing or belongs to another tournament. */
+export function updateCategory(
+  database: Db,
+  tournamentId: number,
+  type: KategoriType,
+  id: number,
+  body: KategoriWriteBody,
+): KategoriResource | null {
+  if (!findOwnedRow(database, type, id, tournamentId)) return null
+  try {
+    if (type === 'SENI') {
+      const row = updateKategoriSeniRecord({ id, nama: body.nama, jenis: body.jenis }, database)
+      return toResource('SENI', row.id, row.nama, row.jenis)
+    }
+    const row = updateKategori({ id, nama: body.nama, type }, database)
+    return row ? toResource(type, row.id, row.nama, null) : null
+  } catch (error) {
+    if (isUniqueError(error)) throw new ApiError('CONFLICT', SAME_NAME)
+    throw error
+  }
+}
+
+/** `false` when the row is missing or belongs to another tournament. */
+export function deleteCategory(database: Db, tournamentId: number, type: KategoriType, id: number): boolean {
+  if (!findOwnedRow(database, type, id, tournamentId)) return false
+  try {
+    return deleteKategori({ id, type }, database)
+  } catch (error) {
+    if (error instanceof KategoriInUseError) throw new ApiError('CONFLICT', error.message)
+    if (isConstraintError(error)) throw new ApiError('CONFLICT', 'Kategori masih dipakai dan tidak dapat dihapus.')
+    throw error
+  }
+}
+
+interface OwnedRow {
+  id: number
+  nama: string
+  tournament_id: number | null
+  jenis?: string | null
+}
+
+function findOwnedRow(database: Db, type: KategoriType, id: number, tournamentId: number): OwnedRow | undefined {
+  const row: OwnedRow | undefined =
+    type === 'KONTINGEN' ? findKontingen(id, database)
+    : type === 'KELAS' ? findKelas(id, database)
+    : type === 'SENI' ? findKategoriSeni(id, database)
+    : findJabatan(id, database)
+  return row && row.tournament_id === tournamentId ? row : undefined
+}
+
+function toResource(type: KategoriType, id: number, nama: string, jenis: string | null): KategoriResource {
+  return { id, type, nama, jenis: type === 'SENI' ? (jenis as KategoriResource['jenis']) : null }
+}
+
+function isConstraintError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return message.includes('FOREIGN KEY') || message.includes('SQLITE_CONSTRAINT')
+}
+
+function isUniqueError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return message.includes('UNIQUE constraint failed')
 }

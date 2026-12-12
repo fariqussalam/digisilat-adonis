@@ -1,24 +1,22 @@
 import { useNavigate } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { KategoriSeniJenis } from '@shared/kategori'
 import { ApiError } from '../../api'
-import { useCategoriesQuery } from '../../features/categories/queries'
+import { useTid } from '../../lib/tournament'
 import { useCreateCategoryMutation } from '../../features/categories/mutations'
 
 /**
  * Port of `resources/views/kategori/create_seni.edge`.
  *
  * Same card/form markup and Indonesian copy. The submit path calls
- * `POST /api/categories` with `type: 'SENI'`; the mutation invalidates the
+ * `POST /api/turnamen/:tid/categories` with `type: 'SENI'`; the mutation invalidates the
  * category list and the screen navigates back to `/kategori`.
  */
 export function KategoriSeniCreate() {
   const navigate = useNavigate()
   const create = useCreateCategoryMutation()
-  const categories = useCategoriesQuery()
-  const tournamentId = useRef<number | null>(null)
-  if (tournamentId.current === null && categories.data?.data.tournament) tournamentId.current = categories.data.data.tournament.id
+  const tid = useTid()
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
 
@@ -26,19 +24,18 @@ export function KategoriSeniCreate() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting || tournamentId.current === null) return
+    if (submitting) return
 
     const form = new FormData(event.currentTarget)
     setError(null)
     setFieldErrors({})
     try {
       await create.mutateAsync({
-        tournamentId: tournamentId.current,
         body: { type: 'SENI',
         nama: String(form.get('nama') ?? ''),
         jenis: String(form.get('jenis') ?? 'TUNGGAL') as KategoriSeniJenis },
       })
-      await navigate({ to: '/kategori' })
+      await navigate({ to: '/turnamen/$tid/kategori', params: { tid: String(tid) } })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Gagal menyimpan kategori seni.')
       if (caught instanceof ApiError && caught.fields) setFieldErrors(caught.fields)
@@ -98,7 +95,7 @@ export function KategoriSeniCreate() {
                     ) : null}
                   </div>
                 </div>
-                <button type="submit" className="btn btn-primary" disabled={submitting || tournamentId.current === null}>
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
                   {submitting ? 'Menyimpan…' : 'Simpan'}
                 </button>
               </form>

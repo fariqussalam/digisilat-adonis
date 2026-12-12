@@ -1,35 +1,32 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { KategoriResource, KategoriSeniJenis } from '@shared/kategori'
 import { ApiError } from '../../api'
-import { useCategoriesQuery, useCategoryQuery } from '../../features/categories/queries'
+import { useCategoryQuery } from '../../features/categories/queries'
+import { useTid } from '../../lib/tournament'
 import { useUpdateCategoryMutation } from '../../features/categories/mutations'
 
 /**
  * Port of `resources/views/kategori/edit_seni.edge`.
  *
- * Current values come from `GET /api/categories/SENI/:id`;
- * the form posts the same `id/nama/jenis` fields to
- * `POST /kategori-seni/update` and follows the handler's 302 to `/kategori`.
+ * Current values come from `GET /api/turnamen/:tid/categories/SENI/:id`;
+ * the form PATCHes the same resource and returns to the category list.
  */
 export function KategoriSeniEdit() {
   const params = useParams({ strict: false })
   const id = typeof params.id === 'string' ? params.id : ''
   const query = useCategoryQuery('SENI', id)
-  const categories = useCategoriesQuery()
-  const tournamentId = useRef<number | null>(null)
-  if (tournamentId.current === null && categories.data?.data.tournament) tournamentId.current = categories.data.data.tournament.id
 
   if (!id) {
     return <EditShell>{renderMessage('Kategori seni tidak ditemukan.', true)}</EditShell>
   }
 
-  if (query.isPending || categories.isPending) {
+  if (query.isPending) {
     return <EditShell>{renderMessage('Memuat…', false)}</EditShell>
   }
 
-  if (query.isError || categories.isError || tournamentId.current === null) {
+  if (query.isError) {
     return (
       <EditShell>
         {renderError(
@@ -43,7 +40,7 @@ export function KategoriSeniEdit() {
 
   return (
     <EditShell>
-      <KategoriSeniEditForm kategori={query.data!.data.kategori} tournamentId={tournamentId.current} />
+      <KategoriSeniEditForm kategori={query.data.data.kategori} />
     </EditShell>
   )
 }
@@ -70,7 +67,7 @@ function renderMessage(message: string, withLink: boolean) {
       <div className="card-body">
         <p className={withLink ? 'mb-1' : 'mb-0'}>{message}</p>
         {withLink ? (
-          <a href="/kategori" className="btn btn-sm btn-link p-0">
+          <a href="../../kategori" className="btn btn-sm btn-link p-0">
             Kembali ke daftar kategori
           </a>
         ) : null}
@@ -95,7 +92,7 @@ function renderError(message: string, retry: () => void, retrying: boolean) {
               {retrying ? 'Memuat…' : 'Coba lagi'}
             </button>
             <div className="small mt-1">
-              <a href="/kategori">Kembali ke daftar kategori</a>
+              <a href="../../kategori">Kembali ke daftar kategori</a>
             </div>
           </div>
         </div>
@@ -104,8 +101,9 @@ function renderError(message: string, retry: () => void, retrying: boolean) {
   )
 }
 
-function KategoriSeniEditForm({ kategori, tournamentId }: { kategori: KategoriResource; tournamentId: number }) {
+function KategoriSeniEditForm({ kategori }: { kategori: KategoriResource }) {
   const navigate = useNavigate()
+  const tid = useTid()
   const update = useUpdateCategoryMutation()
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
@@ -122,7 +120,6 @@ function KategoriSeniEditForm({ kategori, tournamentId }: { kategori: KategoriRe
     try {
       await update.mutateAsync({
         type: 'SENI',
-        tournamentId,
         id: kategori.id,
         body: {
           type: 'SENI',
@@ -130,7 +127,7 @@ function KategoriSeniEditForm({ kategori, tournamentId }: { kategori: KategoriRe
           jenis: String(form.get('jenis') ?? 'TUNGGAL') as KategoriSeniJenis,
         },
       })
-      await navigate({ to: '/kategori' })
+      await navigate({ to: '/turnamen/$tid/kategori', params: { tid: String(tid) } })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Gagal menyimpan kategori seni.')
       if (caught instanceof ApiError && caught.fields) setFieldErrors(caught.fields)

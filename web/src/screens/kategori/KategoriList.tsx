@@ -1,5 +1,5 @@
-import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type {
   KategoriList as KategoriScreenData,
@@ -10,6 +10,7 @@ import type {
 } from '@shared/kategori'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import { useCategoriesQuery } from '../../features/categories/queries'
+import { pageBase, useTid } from '../../lib/tournament'
 import {
   useCreateCategoryMutation,
   useDeleteCategoryMutation,
@@ -38,12 +39,10 @@ interface KategoriDialogState {
   /** Row id for `POST /kategori/update`; absent for create. */
   id?: number
   initialNama: string
-  tournamentId: number
 }
 
 export function KategoriList() {
   const query = useCategoriesQuery()
-  const navigate = useNavigate()
   const createCategory = useCreateCategoryMutation()
   const updateCategory = useUpdateCategoryMutation()
   const deleteCategory = useDeleteCategoryMutation()
@@ -55,26 +54,18 @@ export function KategoriList() {
   const busy = createCategory.isPending || updateCategory.isPending
   const listError = error ?? (deleteCategory.error instanceof Error ? deleteCategory.error.message : null)
 
-  // Legacy `requireTournament`: the Edge handler 302s to `/tournament` when no
-  // tournament is active. The JSON loader cannot redirect, so the screen does.
   const activeTournament = query.data?.data.tournament
-  useEffect(() => {
-    if (query.data && activeTournament === null) {
-      void navigate({ to: '/tournament', replace: true })
-    }
-  }, [navigate, query.data, activeTournament])
 
   function openCreate(group: KategoriTypeGroup) {
     setDialogError(null)
     if (!activeTournament) return
-    setDialog({ mode: 'create', type: group.type, name: group.name, initialNama: '', tournamentId: activeTournament.id })
+    setDialog({ mode: 'create', type: group.type, name: group.name, initialNama: '' })
   }
 
   function openEdit(group: KategoriTypeGroup, row: KategoriMasterRow) {
     setDialogError(null)
     if (!activeTournament) return
     setDialog({
-      tournamentId: activeTournament.id,
       mode: 'edit',
       type: group.type,
       name: group.name,
@@ -90,12 +81,11 @@ export function KategoriList() {
       if (dialog.mode === 'edit' && dialog.id !== undefined) {
         await updateCategory.mutateAsync({
           type: dialog.type,
-          tournamentId: dialog.tournamentId,
           id: dialog.id,
           body: { type: dialog.type, nama },
         })
       } else {
-        await createCategory.mutateAsync({ body: { type: dialog.type, nama }, tournamentId: dialog.tournamentId })
+        await createCategory.mutateAsync({ body: { type: dialog.type, nama } })
       }
       setDialog(null)
     } catch (caught) {
@@ -108,7 +98,7 @@ export function KategoriList() {
     if (!activeTournament || !window.confirm('Yakin ingin menghapus data ?')) return
     setError(null)
     try {
-      await deleteCategory.mutateAsync({ type, id: row.id, tournamentId: activeTournament.id })
+      await deleteCategory.mutateAsync({ type, id: row.id })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Gagal menghapus data.')
     }
@@ -171,7 +161,7 @@ export function KategoriList() {
                       {query.isFetching ? 'Memuat…' : 'Coba lagi'}
                     </button>
                     <div className="small mt-1">
-                      <a href="/tournament">Kembali ke daftar turnamen</a>
+                      <a href="/">Kembali ke daftar turnamen</a>
                     </div>
                   </div>
                 </div>
@@ -186,7 +176,7 @@ export function KategoriList() {
               <div className="card-body">
                 <p className="mb-0">
                   Belum ada turnamen aktif. Mengalihkan ke{' '}
-                  <a href="/tournament">daftar turnamen</a>…
+                  <a href="/">daftar turnamen</a>…
                 </p>
               </div>
             </div>
@@ -225,6 +215,7 @@ interface KategoriTablesProps {
 
 /** The three legacy cards: Kontingen, Kelas, Kategori Seni. */
 function KategoriTables({ data, onCreate, onEdit, onDelete, onDeleteSeni }: KategoriTablesProps) {
+  const tid = useTid()
   return (
     <>
       <div className="row">
@@ -242,14 +233,14 @@ function KategoriTables({ data, onCreate, onEdit, onDelete, onDeleteSeni }: Kate
         <div className="col-12">
           <div className="card">
             <div className="card-header">
-              <a href="/kategori-seni/create" className="btn btn-primary float-end">
+              <a href={`${pageBase(tid)}/kategori-seni/create`} className="btn btn-primary float-end">
                 Tambah Kategori Seni
               </a>
               <h5 className="card-title">Daftar Kategori Seni</h5>
             </div>
             <div className="card-body">
               <DataTable
-                columns={seniColumns(onDeleteSeni)}
+                columns={seniColumns(tid, onDeleteSeni)}
                 data={[...data.kategoriSeniList]}
                 keyField="id"
                 searchPlaceholder="Cari kategori seni…"
@@ -356,7 +347,7 @@ function MasterTable({ group, onCreate, onEdit, onDelete }: MasterTableProps) {
 }
 
 /** Kategori seni columns: typed edit/delete actions (no state-changing GET). */
-function seniColumns(onDelete: (row: KategoriSeniRow) => void): TableColumn<KategoriSeniRow>[] {
+function seniColumns(tid: number, onDelete: (row: KategoriSeniRow) => void): TableColumn<KategoriSeniRow>[] {
   return [
   {
     id: 'no',
@@ -390,8 +381,8 @@ function seniColumns(onDelete: (row: KategoriSeniRow) => void): TableColumn<Kate
     cell: (row) => (
       <>
         <Link
-          to="/kategori-seni/edit/$id"
-          params={{ id: String(row.id) }}
+          to="/turnamen/$tid/kategori-seni/edit/$id"
+          params={{ tid: String(tid), id: String(row.id) }}
           className="btn btn-sm btn-info"
           aria-label={`Edit ${row.nama}`}
         >
