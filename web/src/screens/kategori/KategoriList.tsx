@@ -1,3 +1,4 @@
+import { Feather } from '../../components/Feather'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -285,7 +286,7 @@ function MasterTable({ group, onCreate, onEdit, onDelete }: MasterTableProps) {
             onClick={() => onEdit(group, row)}
             aria-label={`Edit ${row.nama}`}
           >
-            <i className="fas fa-edit" />
+            <Feather name="edit" />
           </button>{' '}
           <button
             type="button"
@@ -295,7 +296,7 @@ function MasterTable({ group, onCreate, onEdit, onDelete }: MasterTableProps) {
             onClick={() => onDelete(group.type, row)}
             aria-label={`Hapus ${row.nama}`}
           >
-            <i className="fas fa-trash" />
+            <Feather name="trash" />
           </button>
         </>
       ),
@@ -373,7 +374,7 @@ function seniColumns(tid: number, onDelete: (row: KategoriSeniRow) => void): Tab
           className="btn btn-sm btn-info"
           aria-label={`Edit ${row.nama}`}
         >
-          <i className="fas fa-edit" />
+          <Feather name="edit" />
         </Link>{' '}
         <button
           type="button"
@@ -381,7 +382,7 @@ function seniColumns(tid: number, onDelete: (row: KategoriSeniRow) => void): Tab
           aria-label={`Hapus ${row.nama}`}
           onClick={() => onDelete(row)}
         >
-          <i className="fas fa-trash" />
+          <Feather name="trash" />
         </button>
       </>
     ),

@@ -43,7 +43,9 @@ web/                 React + react-bootstrap + Eden client
 
 ## Where we are (2026-12-13)
 
-Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React (Vite) works end to end. Every page and API route is under `/turnamen/:tid`; there is no active tournament. Routes are in `src/routes/<surface>.ts`, one handler per file in `src/handlers/`, rules in `src/service/`. Flashwright browser tests cover tournament, registration, draw, schedule and live scoring.
+Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React (Bun HTML imports) works end to end. Every page and API route is under `/turnamen/:tid`; there is no active tournament. Routes are in `src/routes/<surface>.ts`, one handler per file in `src/handlers/`, rules in `src/service/`. Flashwright browser tests cover tournament, registration, draw, schedule and live scoring.
+
+Admin uses Bootstrap 5 and React Bootstrap. Arena screens still use Bootstrap 3 panels and glyphs, so Bun bundles the official 3.4.1 CSS separately. Only the styles are used. Drop the bootstrap-arena alias once the arena markup moves to Bootstrap 5.
 
 ## Steps
 
@@ -57,7 +59,7 @@ Each step is one commit that leaves the app running.
 - [x] Bun serves the React pages directly (HTML import, no Vite, no build step). Hot reload is off: Bun's HMR breaks on TanStack Router's circular import.
 - [x] Eden client everywhere; hand-written API client deleted. Typing gaps left: `/participants/:type` returns one union for all types (screens cast), and `/live/token` returns `Response | { data }` (client casts).
 - [x] `routes/` + `handlers/` + `service/`; drop `domain/` and the per-area `modules/` (left: `modules/api.ts`, `errors.ts`, `http.ts`, `outputs.ts`).
-- [ ] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
+- [x] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
 - [ ] Dialog/toast library; one shared table component.
 - [ ] Print pages for jadwal, bagan, rekap, match result; Excel in code; drop templates, docx, puppeteer.
 - [ ] Bracket: proper single elimination; bracket template in TS; bracket renderer library; simple draw.
@@ -85,7 +87,7 @@ Seni:
 
 Found while porting. Not fixed on purpose.
 
-- Medal recap throws a 500 when a kontingen is not in the tournament (`src/domain/rekap.ts`).
+- Medal recap throws a 500 when a kontingen is not in the tournament (`src/service/recap.ts`).
 - The Seni pool admin page renders the "Hentikan Pertandingan" button twice.
 - Reopening Edit Turnamen right after saving shows the old values until a reload (uncontrolled inputs keep the cached first render).
 - The Seni kategori dropdown on Undian Seni has the placeholder "Pilih Kelas" (copied from Tanding).

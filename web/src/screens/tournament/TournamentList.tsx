@@ -1,3 +1,4 @@
+import { Feather } from '../../components/Feather'
 import { Link } from '@tanstack/react-router'
 import type { TournamentRow } from '@shared/tournament'
 import { DataTable, type TableColumn } from '../../components/DataTable'
@@ -34,7 +35,7 @@ export function TournamentList() {
           <div className="card">
             <div className="card-header">
               <Link to="/turnamen/baru" className="float-end btn btn-primary">
-                <i className="fas fa-plus" /> Tambah Turnamen
+                <Feather name="plus" /> Tambah Turnamen
               </Link>
               <h5 className="card-title">Daftar Turnamen</h5>
             </div>
@@ -181,7 +182,7 @@ function TournamentListBody({
             className="btn btn-sm btn-info"
             aria-label={`Edit ${tournament.nama}`}
           >
-            <i className="fas fa-edit" />
+            <Feather name="edit" />
           </Link>
           <button
               type="button"
@@ -192,7 +193,7 @@ function TournamentListBody({
               title={deletingId === tournament.id ? 'Menghapus…' : undefined}
               onClick={() => onDelete(tournament.id)}
             >
-              <i className="fas fa-trash" />
+              <Feather name="trash" />
             </button>
         </div>
       ),

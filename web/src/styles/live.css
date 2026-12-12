@@ -1,3 +1,4 @@
+@import "bootstrap-arena/dist/css/bootstrap.css";
 .list-nama-pesilat {
     margin-left: -25px;
 }
@@ -107,3 +108,45 @@ table.tanding-admin.table-bordered > tbody > tr > td {
     font-size: 20px;
     margin-bottom: 30px;
 }
+/* Sticky footer styles
+-------------------------------------------------- */
+html {
+  position: relative;
+  min-height: 100%;
+}
+body {
+  /* Margin bottom by footer height */
+  margin-bottom: 60px;
+}
+.footer {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  /* Set the fixed height of the footer here */
+  height: 60px;
+  background-color: #f5f5f5;
+}
+
+
+/* Custom page CSS
+-------------------------------------------------- */
+/* Not required for template or sticky footer method. */
+
+body > .container {
+  padding: 10px 15px 0;
+}
+.container .text-muted {
+  margin: 20px 0;
+}
+
+.footer > .container {
+  padding-right: 15px;
+  padding-left: 15px;
+}
+
+code {
+  font-size: 80%;
+}
+.m-b-10 { margin-bottom: 10px !important }
+.m-b-5 { margin-bottom: 5px !important }
+.p-r-5 { padding-right: 5px !important }

@@ -52,7 +52,6 @@ export const config = {
 
   paths: {
     root,
-    public: join(root, 'public'),
     templates: join(root, 'templates'),
     exported: resolve(root, process.env.EXPORTED_DIR ?? 'exported'),
     data: join(root, 'data'),

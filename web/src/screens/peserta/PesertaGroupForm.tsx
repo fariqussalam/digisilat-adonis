@@ -1,3 +1,4 @@
+import { Feather } from '../../components/Feather'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
@@ -255,7 +256,7 @@ function PesertaGroupFormBody({
                   onClick={() => removeRow(row.key)}
                   aria-label={`Hapus baris ${row.nama || row.key}`}
                 >
-                  <i className="fas fa-trash" />
+                  <Feather name="trash" />
                 </button>
               </div>
             ) : null}

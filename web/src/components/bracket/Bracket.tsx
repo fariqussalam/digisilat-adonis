@@ -17,7 +17,6 @@ import {
   type BracketParticipant,
   type BracketRound,
 } from './bracketData'
-import './bracket.css'
 
 export interface BracketProps {
   /** `brackets[<jumlahPeserta>]` from the parsed `TEMPLATE_BAGAN` setting. */

@@ -1,3 +1,4 @@
+import Modal from 'react-bootstrap/Modal'
 /**
  * "Undi" dialog: a slot-machine box cycles through the athlete names, then the
  * Draw button posts the redraw. Closing the dialog never draws.
@@ -46,46 +47,29 @@ export function UndianDrawDialog({
     return () => window.clearInterval(timer)
   }, [open, candidates])
 
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onClose()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, busy, onClose])
-
-  if (!open) return null
-
   const displayed = candidates[index] ?? 'Undi'
 
   return (
-    <>
-      <div className="modal fade show d-block" role="dialog" aria-modal="true" aria-label="Undi peserta">
-        <div className="modal-dialog modal-dialog-centered">
-          <div className="modal-content vex-undian-wrapper">
-            <div className="modal-body">
-              <div className="undian-box-wrapper text-center">
-                <div className="undian-box text-center btn btn-success undian-nama">{displayed}</div>
-              </div>
-              {error ? (
-                <div className="alert alert-danger mb-0" role="alert">
-                  {error}
-                </div>
-              ) : null}
-            </div>
-            <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
-                Tutup
-              </button>
-              <button type="button" className="btn btn-primary" onClick={onDraw} disabled={busy}>
-                {busy ? 'Mengundi…' : 'Draw'}
-              </button>
-            </div>
-          </div>
+    <Modal show={open} centered animation={false} aria-label="Undi peserta"
+      onHide={busy ? undefined : onClose} keyboard={!busy} backdrop={busy ? 'static' : true}>
+      <div className="modal-body">
+        <div className="undian-box-wrapper text-center">
+          <div className="undian-box text-center btn btn-success undian-nama">{displayed}</div>
         </div>
+        {error ? (
+          <div className="alert alert-danger mb-0" role="alert">
+            {error}
+          </div>
+        ) : null}
       </div>
-      <div className="modal-backdrop fade show" onClick={busy ? undefined : onClose} />
-    </>
+      <div className="modal-footer">
+        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
+          Tutup
+        </button>
+        <button type="button" className="btn btn-primary" onClick={onDraw} disabled={busy}>
+          {busy ? 'Mengundi…' : 'Draw'}
+        </button>
+      </div>
+    </Modal>
   )
 }

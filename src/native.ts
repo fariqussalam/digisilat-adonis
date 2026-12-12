@@ -7,7 +7,7 @@ import { basicAuthAllows, basicAuthChallenge } from './http/basic-auth'
 import { finalizeResponse, internalServerErrorResponse, notFoundResponse } from './http/response'
 import { createApiModule } from './modules/api'
 import { createRealtime } from './realtime'
-import { handleStatic } from './static'
+import { buildStyles } from './static'
 import webApp from '../web/index.html'
 
 export interface StartNativeOptions {
@@ -20,6 +20,7 @@ export interface StartNativeOptions {
 export async function startNative(options: StartNativeOptions = {}) {
   openDb()
   runMigrations(db())
+  const styles = await buildStyles()
   const api = createApiModule()
   const outputs = createOutputsModule()
   const realtime = options.realtime === false ? null : createRealtime()
@@ -48,8 +49,8 @@ export async function startNative(options: StartNativeOptions = {}) {
           return finalizeResponse(await api.fetch(request))
         }
         if (isOutputPath(path)) return finalizeResponse(await outputs.fetch(request))
-        const asset = await handleStatic(request)
-        if (asset) return finalizeResponse(asset)
+        const asset = styles.get(path)
+        if (asset) return new Response(asset, { headers: { 'Content-Type': 'text/css' } })
         return finalizeResponse(notFoundResponse())
       } catch (error) {
         console.error('[native] request failed', error)

@@ -1,8 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import DataTableBase, { type TableColumn } from 'react-data-table-component'
-import 'react-data-table-component/css'
-import '../styles/data-table.css'
 
 export type { TableColumn }
 

@@ -1,3 +1,4 @@
+import { Feather } from '../../components/Feather'
 import { Link } from '@tanstack/react-router'
 import type { PesertaTandingRow } from '@shared/peserta'
 import { DataTable, type TableColumn } from '../../components/DataTable'
@@ -104,7 +105,7 @@ function PesertaTandingTable({ rows, onDelete }: PesertaTandingTableProps) {
             className="btn btn-sm btn-info"
             aria-label={`Edit ${row.nama}`}
           >
-            <i className="fas fa-edit" />
+            <Feather name="edit" />
           </Link>
           <button
             type="button"
@@ -112,7 +113,7 @@ function PesertaTandingTable({ rows, onDelete }: PesertaTandingTableProps) {
             onClick={() => onDelete(row)}
             aria-label={`Hapus ${row.nama}`}
           >
-            <i className="fas fa-trash" />
+            <Feather name="trash" />
           </button>
         </div>
       ),

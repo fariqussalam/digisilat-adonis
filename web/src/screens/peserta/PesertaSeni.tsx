@@ -1,3 +1,4 @@
+import { Feather } from '../../components/Feather'
 import { Link } from '@tanstack/react-router'
 import type { PesertaSeniRow } from '@shared/peserta'
 import { DataTable, type TableColumn } from '../../components/DataTable'
@@ -110,7 +111,7 @@ function PesertaSeniTable({ rows, onDelete }: PesertaSeniTableProps) {
             className="btn btn-sm btn-info"
             aria-label={`Edit ${row.nama ?? ''}`}
           >
-            <i className="fas fa-edit" />
+            <Feather name="edit" />
           </Link>
           <button
             type="button"
@@ -118,7 +119,7 @@ function PesertaSeniTable({ rows, onDelete }: PesertaSeniTableProps) {
             onClick={() => onDelete(row)}
             aria-label={`Hapus ${row.nama ?? ''}`}
           >
-            <i className="fas fa-trash" />
+            <Feather name="trash" />
           </button>
         </div>
       ),
