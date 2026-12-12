@@ -6,7 +6,6 @@ import {
   drawResponseSchema,
   undianLockResponseSchema,
 } from '../../shared/undian'
-import { bracketGalleryGetHandler } from '../handlers/bracket_gallery_get_handler'
 import { drawCreateHandler } from '../handlers/draw_create_handler'
 import { drawExportHandler } from '../handlers/draw_export_handler'
 import { drawLockHandler } from '../handlers/draw_lock_handler'
@@ -24,7 +23,6 @@ export const drawRoutes = new Elysia({ name: 'routes.draw' })
     .resolve(resolveTournament)
     .get('/draws/tanding', (ctx) => drawTandingGetHandler(ctx), { query: z.object({ kelas: z.string().optional() }) })
     .get('/draws/seni', (ctx) => drawSeniGetHandler(ctx), { query: z.object({ kategori: z.string().optional() }) })
-    .get('/draws/brackets', (ctx) => bracketGalleryGetHandler(ctx))
     .post('/draws', (ctx) => drawCreateHandler(ctx), { body: drawBodySchema, response: drawResponseSchema })
     .post('/draws/:id/lock', (ctx) => drawLockHandler(ctx), { params: drawParams, response: undianLockResponseSchema })
     .get('/draws/:id/export', (ctx) => drawExportHandler(ctx), { params: drawParams }),

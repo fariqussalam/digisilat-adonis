@@ -3,7 +3,6 @@ import ExcelJS from 'exceljs'
 import {
   addKelasWithPesilat,
   createScheduleDb,
-  goldenTemplateBaganSetting,
   seedDraw,
 } from './helpers'
 import {
@@ -170,13 +169,11 @@ describe('draw page locals', () => {
     expect(noDraw.undian).toBeNull()
     expect(noDraw.pesilatList!.length).toBe(3)
     expect(noDraw.jumlahPeserta).toBe(3)
-    expect(noDraw.templateBagan).toBeUndefined()
     expect(noDraw.pesilatList!.every((pesilat) => pesilat.nomor_undian === undefined)).toBe(true)
 
     const draw = seedDraw(db, kelasId, pesilatIds, 8)
     const page = getUndianTandingPage(db.tournamentId, String(kelasId), db.handle.db)
     expect(page.undian!.id).toBe(draw.undianId)
-    expect(page.templateBagan).toBe(goldenTemplateBaganSetting())
     expect(page.pesilatNamaList).toEqual(page.pesilatList!.map((pesilat) => pesilat.nama))
     for (const pesilat of page.pesilatList!) {
       expect(pesilat.nomor_undian).toBe(draw.nomorByPesilat[pesilat.id]!)

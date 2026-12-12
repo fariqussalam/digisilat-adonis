@@ -1,7 +1,7 @@
 @import "bootstrap/dist/css/bootstrap.css";
 @import "react-data-table-component/css";
 @import "./data-table.css";
-@import "../components/bracket/bracket.css";
+@import "@react-brackets/theme/theme.css";
 .turnamen-active-text {
     width: 100%;
     white-space: nowrap;

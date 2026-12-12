@@ -6,7 +6,6 @@
  * (`?kelas=` / `?kategori=`). Keys include the tournament id.
  */
 import { useQuery } from '@tanstack/react-query'
-import { parseBracketTemplate } from '../../components/bracket/bracketData'
 import { api, unwrap } from '../../lib/eden'
 import { useTid } from '../../lib/tournament'
 
@@ -36,36 +35,5 @@ export function useUndianSeniQuery(kategori: string | undefined) {
     queryKey: undianSeniQueryKey(tid, kategori),
     queryFn: ({ signal }) =>
       unwrap(api.turnamen({ tid }).draws.seni.get({ query: filterQuery('kategori', kategori), fetch: { signal } })),
-  })
-}
-
-export function useUndianBaganQuery() {
-  const tid = useTid()
-  return useQuery({
-    queryKey: ['undian-bagan', tid] as const,
-    queryFn: ({ signal }) => unwrap(api.turnamen({ tid }).draws.brackets.get({ fetch: { signal } })),
-  })
-}
-
-/**
- * Gallery source: the static `/template-bagan.json` covers sizes 2..50, while
- * the `TEMPLATE_BAGAN` setting only covers 2..19. The gallery tries the file
- * first and falls back to the setting (see `UndianBagan`).
- */
-export function useBracketGalleryTemplateQuery() {
-  return useQuery({
-    queryKey: ['undian-bagan-static-template'] as const,
-    queryFn: async ({ signal }) => {
-      const response = await fetch('/template-bagan.json', {
-        signal,
-        headers: { accept: 'application/json' },
-      })
-      if (!response.ok) {
-        throw new Error(`Template bagan statis tidak tersedia (HTTP ${response.status}).`)
-      }
-      return parseBracketTemplate(await response.text())
-    },
-    staleTime: Infinity,
-    retry: false,
   })
 }

@@ -1,30 +1,17 @@
-/**
- * Bracket generation matrix — template parity (n=2..19), deterministic fallback
- * (n>=20), BYE/phantom behaviour, round/feeder integrity and transactional
- * generation.
- */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import {
   addKelasWithPesilat,
   bracketUndianFor,
   createScheduleDb,
-  goldenTemplateBaganSetting,
   seedDraw,
   type ScheduleDb,
 } from './helpers'
 import {
   BracketError,
-  buildFallbackMatchups,
   collectBracketUndians,
-  FALLBACK_MIN_PESERTA,
   generateJadwalForTournament,
   getTemplateBagan,
   mapMatchups,
-  nextPowerOfTwo,
-  parseTemplateBaganSetting,
-  standardSeedOrder,
-  TEMPLATE_MAX_PESERTA,
-  TEMPLATE_MIN_PESERTA,
   type MatchupTeam,
 } from '../../../src/service/bracket'
 import {
@@ -35,85 +22,24 @@ import {
   listPertandingan,
 } from '../../../src/db/repos'
 
-const templateSetting = goldenTemplateBaganSetting()
-const templateJson = parseTemplateBaganSetting(templateSetting)!
-
-function slotsFor(n: number): number {
-  return nextPowerOfTwo(Math.max(n, 2))
+function slotsFor(n: number) {
+  return 2 ** Math.ceil(Math.log2(n))
 }
 
-function expectedTemplateMatchups(n: number): MatchupTeam[][] {
-  return (templateJson.brackets[String(n)]!.data.teams as MatchupTeam[][]) ?? []
-}
-
-function expectedMatchupsFor(n: number): MatchupTeam[][] {
-  return n <= TEMPLATE_MAX_PESERTA ? expectedTemplateMatchups(n) : buildFallbackMatchups(n)
-}
-
-describe('TEMPLATE_BAGAN (n = 2..19, verbatim legacy template)', () => {
-  it('parses the golden setting and exposes exactly the 2..19 brackets', () => {
-    expect(Object.keys(templateJson.brackets).map(Number).sort((a, b) => a - b)).toEqual(
-      Array.from({ length: TEMPLATE_MAX_PESERTA - TEMPLATE_MIN_PESERTA + 1 }, (_, i) => i + 2),
-    )
-  })
-
-  for (let n = TEMPLATE_MIN_PESERTA; n <= TEMPLATE_MAX_PESERTA; n++) {
-    it(`n=${n}: matchups are the template verbatim; slots/byes/matches invariants hold`, () => {
-      const bagan = getTemplateBagan(n, { settingValue: templateSetting })
-      const expected = expectedTemplateMatchups(n)
-      expect(bagan.jumlahPeserta).toBe(n)
-      expect(bagan.matchups).toEqual(expected)
-
-      const slots = slotsFor(n)
-      const byes = slots - n
-      expect(bagan.matchups.length).toBe(slots / 2)
-      const nullCells = bagan.matchups.flat().filter((team) => team === null).length
-      expect(nullCells).toBe(byes)
-    })
-  }
-
-  it('rejects n < 2 and a missing template entry with typed errors', () => {
-    expect(() => getTemplateBagan(1, { settingValue: templateSetting })).toThrow(BracketError)
-    expect(() => getTemplateBagan(0, { settingValue: templateSetting })).toThrow(BracketError)
-    expect(() => getTemplateBagan(2, { settingValue: '{"brackets":{}}' })).toThrow(BracketError)
-    expect(() => getTemplateBagan(2, { settingValue: 'not json' })).toThrow(BracketError)
-  })
-})
-
-describe('deterministic fallback bracket (n >= 20)', () => {
-  it('starts at 20 and is a standard seeded power-of-two bracket', () => {
-    expect(FALLBACK_MIN_PESERTA).toBe(20)
-    for (let n = 20; n <= 40; n++) {
-      const matchups = buildFallbackMatchups(n)
-      const slots = slotsFor(n)
-      expect(matchups.length).toBe(slots / 2)
-      expect(matchups.flat().filter((team) => team === null).length).toBe(slots - n)
-      const seeds = matchups.flat().filter((team): team is string => team !== null)
-      expect(seeds.length).toBe(n)
-      // Exactly one cell per seed, in classic bracket order.
-      expect(new Set(seeds).size).toBe(n)
-      for (const seed of seeds) expect(seed).toMatch(/^Undian:\d+$/)
-      // Adjacent pairs are the standard seed pairs.
-      const order = standardSeedOrder(slots)
-      expect(matchups.map((pair) => pair.map((team) => (team ? Number(team.split(':')[1]) : null)))).toEqual(
-        Array.from({ length: slots / 2 }, (_, index) => [
-          order[index * 2]!,
-          order[index * 2 + 1]!,
-        ]).map((pair) => pair.map((seed) => (seed > n ? null : seed))),
+describe('single elimination', () => {
+  it('puts each draw number in exactly one slot with no empty match', () => {
+    for (let n = 2; n <= 50; n++) {
+      const { matchups } = getTemplateBagan(n)
+      expect(matchups.length * 2).toBe(slotsFor(n))
+      expect(matchups.every(pair => pair.some(Boolean))).toBe(true)
+      expect(matchups.flat().filter(Boolean).sort()).toEqual(
+        Array.from({ length: n }, (_, i) => 'Undian:' + (i + 1)).sort(),
       )
     }
-  })
-
-  it('is deterministic and matches the classic 8-slot order', () => {
-    expect(standardSeedOrder(8)).toEqual([1, 8, 4, 5, 2, 7, 3, 6])
-    expect(standardSeedOrder(16)).toEqual([1, 16, 8, 9, 4, 13, 5, 12, 2, 15, 7, 10, 3, 14, 6, 11])
-    expect(buildFallbackMatchups(20)).toEqual(buildFallbackMatchups(20))
-    expect(buildFallbackMatchups(23)).toEqual(buildFallbackMatchups(23))
-  })
-
-  it('getTemplateBagan(20+) uses the fallback when the setting stops at 19', () => {
-    const bagan = getTemplateBagan(20, { settingValue: templateSetting })
-    expect(bagan).toEqual({ jumlahPeserta: 20, matchups: buildFallbackMatchups(20) })
+    expect(getTemplateBagan(5).matchups).toEqual([
+      ['Undian:1', null], ['Undian:4', 'Undian:5'], ['Undian:2', null], ['Undian:3', null],
+    ])
+    expect(() => getTemplateBagan(1)).toThrow(BracketError)
   })
 })
 
@@ -202,7 +128,7 @@ describe('generation matrix n = 2..20 (deterministic draws)', () => {
       const rounds = Math.ceil(Math.log2(slots))
       expect(Math.max(...rows.map((row) => row.ronde))).toBe(rounds)
 
-      const expected = expectedMatchupsFor(n)
+      const expected = getTemplateBagan(n).matchups
       const round1 = rows.filter((row) => row.ronde === 1)
       expect(round1.length).toBe(slots / 2)
 
@@ -248,12 +174,7 @@ describe('generation matrix n = 2..20 (deterministic draws)', () => {
         }
       })
 
-      // The classic n=5/9/10 templates contain full [null,null] phantom pairs;
-      // the >=20 fallback never does.
-      if (n === 5) expect(phantoms).toBe(1)
-      if (n === 9) expect(phantoms).toBe(3)
-      if (n === 10) expect(phantoms).toBe(2)
-      if (n >= 20) expect(phantoms).toBe(0)
+      expect(phantoms).toBe(0)
       expect(singleByes + phantoms * 2).toBe(slots - n)
 
       // Later rounds: ELIMINASI feeding the two adjacent matches of the previous round.

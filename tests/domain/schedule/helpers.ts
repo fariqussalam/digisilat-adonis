@@ -1,16 +1,3 @@
-/**
- * Shared helpers for the schedule (P3) domain tests.
- *
- * Two fixtures are used:
- *  - a disposable **in-memory** SQLite DB migrated from `drizzle/` for anything
- *    that writes (draws, bracket generation, schedules, exports);
- *  - the golden seed imported into a temp file for read-parity tests against the
- *    legacy captures (jadwal/rekap rows, no writes).
- *
- * The shipped `settings.TEMPLATE_BAGAN` value is copied from the golden seed so
- * the bracket matrix exercises the exact hand-authored templates (2..19).
- */
-import { bracketTemplates } from '../../../src/db/brackets'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -25,7 +12,6 @@ import {
   listPertandingan,
   listPesertaUndian,
   replacePesertaUndian,
-  setSetting,
 } from '../../../src/db/repos'
 import { generateJadwalForTournament, type BracketUndian } from '../../../src/service/bracket'
 import { createSeededRng, shuffleArray, type Rng } from '../../../src/service/draw'
@@ -46,10 +32,7 @@ export function tempDir(prefix = 'digisilat-schedule-'): string {
   return dir
 }
 
-/** Read the golden `TEMPLATE_BAGAN` setting as the raw JSON text. */
-export function goldenTemplateBaganSetting(): string {
-  return bracketTemplates
-}
+
 
 /** Fresh migrated in-memory DB with a tournament + kontingen and the template setting. */
 export function createScheduleDb(options: { jumlahGelanggang?: number } = {}): ScheduleDb {
@@ -63,7 +46,6 @@ export function createScheduleDb(options: { jumlahGelanggang?: number } = {}): S
     handle.db,
   )
   const kontingen = createKontingen({ tournament_id: tournament.id, nama: 'Kontingen Uji' }, handle.db)
-  setSetting('TEMPLATE_BAGAN', goldenTemplateBaganSetting(), handle.db)
   return {
     handle,
     tournamentId: tournament.id,

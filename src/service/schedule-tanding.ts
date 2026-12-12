@@ -758,7 +758,7 @@ export function getBracketInfo(kelasId: number, database: Db = appDb()): Bracket
 
   let bagan: TemplateBagan | null = null
   try {
-    bagan = getTemplateBagan(pesertaUndian.length, { database })
+    bagan = getTemplateBagan(pesertaUndian.length)
   } catch {
     bagan = null
   }

@@ -47,6 +47,8 @@ Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React
 
 Admin uses Bootstrap 5 and React Bootstrap. Arena screens still use Bootstrap 3 panels and glyphs, so Bun bundles the official 3.4.1 CSS separately. Only the styles are used. Drop the bootstrap-arena alias once the arena markup moves to Bootstrap 5.
 
+The schedule, Excel file and React bracket use the same single-elimination generator. Draw numbers set the seeds. For five entrants, seeds 1, 2 and 3 receive byes and 4 plays 5. Existing match records are left untouched. The old templates are in Git if historical pairings need inspection.
+
 ## Steps
 
 Each step is one commit that leaves the app running.
@@ -62,7 +64,7 @@ Each step is one commit that leaves the app running.
 - [x] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
 - [x] Dialog/toast library; one shared table component.
 - [x] Print pages for jadwal, bagan, rekap, match result; Excel in code; drop templates, docx, puppeteer.
-- [ ] Bracket: proper single elimination; bracket template in TS; bracket renderer library; simple draw.
+- [x] Bracket: proper single elimination; bracket template in TS; bracket renderer library; simple draw.
 - [ ] One Flashwright run of a full Tanding + Seni tournament from an empty database.
 - [ ] README.
 

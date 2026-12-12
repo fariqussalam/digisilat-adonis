@@ -1,25 +1,10 @@
-/**
- * Single-elimination bracket generation for tanding.
- *
- * - Template first: `settings.TEMPLATE_BAGAN` holds hand-made brackets for
- *   n = 2..19. Their bye placement is not standard, so it is used as stored.
- * - n >= 20 has no template: a standard seeded power-of-two bracket is
- *   generated (seeds 1..n, byes on the highest seeds). The old app crashed here.
- * - Round 1 is KUALIFIKASI with two pesilat ids; later rounds are ELIMINASI
- *   with two feeder match ids. A round-1 match with a missing side is finished
- *   at once (`pemenang`, `status="SELESAI"`, `alasan="Menang BYE"`), so a
- *   `[null, null]` pair becomes a finished BYE match.
- * - Whole-tournament generation runs in one transaction and sets
- *   `jadwal_generated` once at the end, so a failure cannot leave a half-built
- *   tournament behind.
- */
+import { drawStage } from '../../shared/bracket'
 import {
   createEliminasi,
   createKualifikasi,
   createPertandingan,
   findKelas,
   findUndianTanding,
-  getSetting,
   listKelas,
   listPesertaUndian,
   updatePertandingan,
@@ -27,18 +12,6 @@ import {
 } from '../db/repos'
 import { db as appDb, transaction as appTransaction, type Db } from '../db/client'
 import type { Eliminasi, Kualifikasi, Pertandingan, Tournament } from '../db/schema'
-import { undianBaganPageSchema, type UndianBaganPage } from '../../shared/undian'
-
-/** `Setting.findBy('setting_type', 'TEMPLATE_BAGAN')` key. */
-export const TEMPLATE_BAGAN_SETTING = 'TEMPLATE_BAGAN'
-
-/** The shipped template covers exactly these participant counts. */
-export const TEMPLATE_MIN_PESERTA = 2
-export const TEMPLATE_MAX_PESERTA = 19
-
-/** Above the template range we synthesise a deterministic standard bracket. */
-export const FALLBACK_MIN_PESERTA = 20
-
 /** Template team cell: `"Undian:<n>"` or an empty slot (`null`). */
 export type MatchupTeam = string | null
 
@@ -52,14 +25,8 @@ export interface TemplateBagan {
   matchups: MatchupTeam[][]
 }
 
-/** Persisted template JSON (`settings.TEMPLATE_BAGAN`). */
-export interface TemplateBaganSetting {
-  brackets: Record<string, { jumlah: number; data: { teams: MatchupTeam[][]; results?: unknown[] } }>
-}
-
 export type BracketErrorCode =
   | 'INVALID_PESERTA'
-  | 'TEMPLATE_MISSING'
   | 'INVALID_MATCHUP'
   | 'INVALID_UNDIAN'
 
@@ -92,132 +59,17 @@ export interface CreatedMatch {
   eliminasi?: Eliminasi
 }
 
-function isTemplateSetting(value: unknown): value is TemplateBaganSetting {
-  if (typeof value !== 'object' || value === null) return false
-  const brackets = (value as { brackets?: unknown }).brackets
-  return typeof brackets === 'object' && brackets !== null
-}
-
-/** `JSON.parse(setting_value)` with a typed error instead of a TypeError. */
-export function parseTemplateBaganSetting(settingValue: string | null | undefined): TemplateBaganSetting | null {
-  if (!settingValue) return null
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(settingValue)
-  } catch {
-    return null
+export function getTemplateBagan(jumlahPeserta: number): TemplateBagan {
+  if (!Number.isInteger(jumlahPeserta) || jumlahPeserta < 2) {
+    throw new BracketError('INVALID_PESERTA', 'Bagan membutuhkan minimal dua peserta.')
   }
-  return isTemplateSetting(parsed) ? parsed : null
-}
-
-/** Read `brackets[n]` from the setting for a raw lookup. */
-export function lookupTemplateBracket(
-  setting: TemplateBaganSetting,
-  jumlahPeserta: number,
-): { jumlah: number; data: { teams: MatchupTeam[][] } } | undefined {
-  return setting.brackets[String(jumlahPeserta)]
-}
-
-/**
- * `PertandinganService.getTemplateBagan(jumlahPeserta)`.
- *
- * - n in the setting (2..19 seeded; any future entry wins) -> verbatim template;
- * - n >= 20 without a template entry -> deterministic standard bracket;
- * - n < 2 -> typed `BracketError`.
- *
- * `settingValue` may be injected by tests; otherwise it is read from the DB.
- */
-export function getTemplateBagan(
-  jumlahPeserta: number,
-  options: { settingValue?: string | null; database?: Db } = {},
-): TemplateBagan {
-  if (!Number.isInteger(jumlahPeserta) || jumlahPeserta < TEMPLATE_MIN_PESERTA) {
-    throw new BracketError(
-      'INVALID_PESERTA',
-      `cannot build a bracket for ${jumlahPeserta} peserta (minimum ${TEMPLATE_MIN_PESERTA})`,
-    )
+  const first = drawStage(jumlahPeserta).groups[0]!.rounds[0]!
+  return {
+    jumlahPeserta,
+    matchups: first.matches.map(match => match.slots.map(slot =>
+      slot.participantId === null ? null : 'Undian:' + slot.participantId
+    )),
   }
-
-  const settingValue =
-    options.settingValue !== undefined
-      ? options.settingValue
-      : getSetting(TEMPLATE_BAGAN_SETTING, options.database ?? appDb())
-  const setting = parseTemplateBaganSetting(settingValue)
-  const template = setting ? lookupTemplateBracket(setting, jumlahPeserta) : undefined
-
-  if (template) {
-    if (!Array.isArray(template.data?.teams)) {
-      throw new BracketError(
-        'TEMPLATE_MISSING',
-        `TEMPLATE_BAGAN bracket ${jumlahPeserta} has no data.teams array`,
-      )
-    }
-    return { jumlahPeserta: template.jumlah, matchups: template.data.teams }
-  }
-
-  if (jumlahPeserta >= FALLBACK_MIN_PESERTA) {
-    // Not in the shipped template: standard seeded bracket (documented above).
-    return {
-      jumlahPeserta,
-      matchups: buildFallbackMatchups(jumlahPeserta),
-    }
-  }
-
-  throw new BracketError(
-    'TEMPLATE_MISSING',
-    `TEMPLATE_BAGAN has no bracket for ${jumlahPeserta} peserta (template covers ${TEMPLATE_MIN_PESERTA}..${TEMPLATE_MAX_PESERTA})`,
-  )
-}
-
-/** Smallest power of two >= n (n >= 2). */
-export function nextPowerOfTwo(n: number): number {
-  let slots = 1
-  while (slots < n) slots *= 2
-  return slots
-}
-
-/**
- * Classic bracket seed order for a power-of-two size.
- *
- * `standardSeedOrder(8)` -> `[1,8,4,5,2,7,3,6]`, i.e. adjacent entries form the
- * standard round-1 pairs `1v8, 4v5, 2v7, 3v6`. Byes (seeds > n) therefore fall
- * against the best seeds, which is the canonical single-elimination placement.
- */
-export function standardSeedOrder(slots: number): number[] {
-  let order = [1]
-  let size = 1
-  while (size < slots) {
-    const doubled = size * 2
-    const next: number[] = []
-    for (const seed of order) {
-      next.push(seed, doubled + 1 - seed)
-    }
-    order = next
-    size = doubled
-  }
-  return order
-}
-
-/**
- * Deterministic fallback round-1 matchups for n >= 20 (and any n, the function
- * is size-agnostic). Same cell shape as the shipped template: `"Undian:k"` for
- * seeds 1..n, `null` for byes.
- */
-export function buildFallbackMatchups(n: number): MatchupTeam[][] {
-  if (!Number.isInteger(n) || n < TEMPLATE_MIN_PESERTA) {
-    throw new BracketError('INVALID_PESERTA', `cannot build a fallback bracket for ${n} peserta`)
-  }
-  const slots = nextPowerOfTwo(n)
-  const order = standardSeedOrder(slots)
-  const teams: MatchupTeam[][] = []
-  for (let i = 0; i < order.length; i += 2) {
-    teams.push(
-      order
-        .slice(i, i + 2)
-        .map((seed) => (seed <= n ? `Undian:${seed}` : null)) as MatchupTeam[],
-    )
-  }
-  return teams
 }
 
 /**
@@ -380,7 +232,7 @@ export function generateBracketForUndian(
   tournament: Pick<Tournament, 'id'>,
   database: Db = appDb(),
 ): Pertandingan[] {
-  const bagan = getTemplateBagan(undian.jumlahPeserta, { database })
+  const bagan = getTemplateBagan(undian.jumlahPeserta)
   const mapped = mapMatchups(undian, bagan)
   const kelas = findKelas(undian.kelas_id, database)
   if (!kelas) {
@@ -467,15 +319,4 @@ export function collectBracketUndians(
     })
   }
   return undians
-}
-
-/**
- * `GET /draws/brackets`: the bracket gallery's page locals. The raw
- * `TEMPLATE_BAGAN` text is passed through; the React side parses it.
- */
-export function bracketGalleryScreen(database: Db, tournament: Tournament): UndianBaganPage {
-  return undianBaganPageSchema.parse({
-    tournament: { id: tournament.id, nama: tournament.nama },
-    templateBagan: getSetting(TEMPLATE_BAGAN_SETTING, database),
-  })
 }

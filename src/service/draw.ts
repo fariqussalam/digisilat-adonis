@@ -28,7 +28,6 @@ import {
   findUndianSeni,
   findOrCreateUndianSeni,
   findOrCreateUndianTanding,
-  getSetting,
   listKategoriSeni,
   listKelas,
   listPesertaUndian,
@@ -51,7 +50,6 @@ import {
   type UndianTandingPage as UndianTandingScreen,
   type UndianTournament,
 } from '../../shared/undian'
-import { TEMPLATE_BAGAN_SETTING } from './bracket'
 
 /* ------------------------------------------------------------------------- */
 /* Errors                                                                     */
@@ -259,7 +257,6 @@ export interface UndianTandingPage {
   undian?: Undian | null
   pesilatNamaList?: string[]
   jumlahPeserta?: number
-  templateBagan?: string | null
 }
 
 export interface UndianSeniPage {
@@ -269,7 +266,6 @@ export interface UndianSeniPage {
   undian?: Undian | null
   pesilatNamaList?: string[]
   jumlahPeserta?: number
-  templateBagan?: string | null
 }
 
 export interface PesilatSeniRow extends PesilatSeni {
@@ -289,9 +285,7 @@ function asId(value: string | number | null | undefined): number | null {
  *
  * - no `kelas` query -> `{kelasList}` only;
  * - class selected but without a draw -> `{kelasList, kelas, pesilatList,
- *   undian:null, pesilatNamaList, jumlahPeserta}` and no `templateBagan`;
- * - draw present -> additionally `templateBagan` (raw `settings` text) and a
- *   `nomor_undian` per athlete (`'-'` when missing).
+ *   undian:null, pesilatNamaList, jumlahPeserta}. After a draw each athlete has a number.
  */
 export function getUndianTandingPage(
   tournamentId: number,
@@ -340,7 +334,6 @@ export function getUndianTandingPage(
     const nomor = pesertaMap[String(pesilat.id)]
     pesilat.nomor_undian = nomor ? nomor : '-'
   }
-  page.templateBagan = getSetting(TEMPLATE_BAGAN_SETTING, database)
   return page
 }
 
@@ -395,7 +388,6 @@ export function getUndianSeniPage(
     const nomor = pesertaMap[String(pesilat.id)]
     pesilat.nomor_undian = nomor ? nomor : '-'
   }
-  page.templateBagan = getSetting(TEMPLATE_BAGAN_SETTING, database)
   return page
 }
 
@@ -512,7 +504,7 @@ export async function exportUndianXlsx(
         kontingen: peserta.kontingen ?? '',
       })),
     },
-    getTemplateBagan(pesertaUndian.length, { database }),
+    getTemplateBagan(pesertaUndian.length),
     options.now,
   )
 
@@ -581,7 +573,6 @@ export function undianTandingScreen(
     ...(page.undian !== undefined ? { undian: projectUndian(page.undian) } : {}),
     ...(page.pesilatNamaList !== undefined ? { pesilatNamaList: page.pesilatNamaList } : {}),
     ...(page.jumlahPeserta !== undefined ? { jumlahPeserta: page.jumlahPeserta } : {}),
-    ...(page.templateBagan !== undefined ? { templateBagan: page.templateBagan } : {}),
   })
 }
 
@@ -621,7 +612,6 @@ export function undianSeniScreen(
     ...(page.undian !== undefined ? { undian: projectUndian(page.undian) } : {}),
     ...(page.pesilatNamaList !== undefined ? { pesilatNamaList: page.pesilatNamaList } : {}),
     ...(page.jumlahPeserta !== undefined ? { jumlahPeserta: page.jumlahPeserta } : {}),
-    ...(page.templateBagan !== undefined ? { templateBagan: page.templateBagan } : {}),
   })
 }
 

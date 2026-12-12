@@ -12,9 +12,6 @@
  * - the optional fields are *branch-dependent*, so the React screen can tell
  *   "class not picked" (`pesilatList` missing) from "class picked but empty"
  *   (`pesilatList: []`).
- *
- * `GET .../draws/brackets` returns the `TEMPLATE_BAGAN` setting text; the
- * gallery parses it client-side.
  */
 import { z } from 'zod'
 import { apiResponseSchema } from './http'
@@ -103,9 +100,7 @@ export type UndianTandingPesilat = z.infer<typeof undianTandingPesilatSchema>
  * - no `kelas`: `{ tournament, kelasList }`;
  * - `kelas` picked: adds `kelas`, `pesilatList`, `undian` (null when there is
  *   no draw row), `pesilatNamaList`, `jumlahPeserta`;
- * - draw row present: adds `templateBagan` (the raw setting text, possibly
- *   `null` when the setting is missing) and every row has a real
- *   `nomor_undian`.
+ * - after a draw, each athlete has a draw number.
  */
 export const undianTandingPageSchema = z.strictObject({
   tournament: undianTournamentSchema,
@@ -115,7 +110,6 @@ export const undianTandingPageSchema = z.strictObject({
   undian: undianRowSchema.nullable().optional(),
   pesilatNamaList: z.array(z.string()).optional(),
   jumlahPeserta: z.number().int().nonnegative().optional(),
-  templateBagan: z.string().nullable().optional(),
 })
 
 export type UndianTandingPage = z.infer<typeof undianTandingPageSchema>
@@ -148,7 +142,6 @@ export const undianSeniPageSchema = z.strictObject({
   undian: undianRowSchema.nullable().optional(),
   pesilatNamaList: z.array(z.string()).optional(),
   jumlahPeserta: z.number().int().nonnegative().optional(),
-  templateBagan: z.string().nullable().optional(),
 })
 
 export type UndianSeniPage = z.infer<typeof undianSeniPageSchema>
@@ -156,55 +149,6 @@ export type UndianSeniPage = z.infer<typeof undianSeniPageSchema>
 export const undianSeniResponseSchema = apiResponseSchema(undianSeniPageSchema)
 
 export type UndianSeniResponse = z.infer<typeof undianSeniResponseSchema>
-
-/* ------------------------------------------------------------------------- */
-/* Bracket gallery page                                                */
-/* ------------------------------------------------------------------------- */
-
-/**
- * Bagan gallery locals: the tournament plus the raw
- * `TEMPLATE_BAGAN` setting text (`null` when the setting is missing).
- */
-export const undianBaganPageSchema = z.strictObject({
-  tournament: undianTournamentSchema,
-  templateBagan: z.string().nullable(),
-})
-
-export type UndianBaganPage = z.infer<typeof undianBaganPageSchema>
-
-export const undianBaganResponseSchema = apiResponseSchema(undianBaganPageSchema)
-
-export type UndianBaganResponse = z.infer<typeof undianBaganResponseSchema>
-
-/* ------------------------------------------------------------------------- */
-/* Bracket template (`settings.TEMPLATE_BAGAN` / `/template-bagan.json`)      */
-/* ------------------------------------------------------------------------- */
-
-/**
- * `{brackets: {"<n>": {jumlah, data: {teams, results?}}}}`.
- *
- * `teams` is the jquery.bracket *first round*: one `[teamA, teamB]` pair per
- * match, each side `"Undian:<nomor_undian>"` or `null` (a bye). The plugin
- * synthesises the later rounds from these; `results` drives the renderer's
- * scores, which the migration keeps read-only/empty.
- */
-export const bracketTemplateSideSchema = z.string().nullable()
-
-export const bracketTemplateEntrySchema = z.strictObject({
-  jumlah: z.number().int().positive(),
-  data: z.strictObject({
-    teams: z.array(z.array(bracketTemplateSideSchema)),
-    results: z.array(z.unknown()).optional(),
-  }),
-})
-
-export type BracketTemplateEntry = z.infer<typeof bracketTemplateEntrySchema>
-
-export const bracketTemplateSchema = z.strictObject({
-  brackets: z.record(z.string(), bracketTemplateEntrySchema),
-})
-
-export type BracketTemplate = z.infer<typeof bracketTemplateSchema>
 
 /* ------------------------------------------------------------------------- */
 /* Typed draw API (`/api/turnamen/:tid/draws`)                                */

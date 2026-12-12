@@ -4,11 +4,11 @@
  * Redraw, lock and export are typed POSTs; the screen query is refetched after
  * a redraw or lock. Kunci and Export appear only once a draw row exists.
  */
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import type { UndianTandingPesilat } from '@shared/undian'
-import { Bracket } from '../../components/bracket/Bracket'
-import { parseBracketTemplate } from '../../components/bracket/bracketData'
+import { Bracket } from 'react-brackets'
+import { drawStage } from '@shared/bracket'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import {
   useDrawMutation,
@@ -52,31 +52,10 @@ export function UndianTanding() {
   const pesilatList = page?.pesilatList ?? []
   const showTable = pesilatList.length > 0
 
-  /** `undefined` = no draw yet. */
-  const bracketState = useMemo(() => {
-    const template = page?.templateBagan
-    if (template === undefined) return { kind: 'none' as const }
-    if (template === null) {
-      return { kind: 'error' as const, message: 'Template bagan tidak tersedia.' }
-    }
-    try {
-      const parsed = parseBracketTemplate(template)
-      const jumlah = page?.jumlahPeserta ?? 0
-      const entry = parsed.brackets[String(jumlah)]
-      if (!entry) {
-        return {
-          kind: 'error' as const,
-          message: `Bagan untuk ${jumlah} peserta tidak tersedia pada template.`,
-        }
-      }
-      return { kind: 'ready' as const, entry }
-    } catch (error) {
-      return {
-        kind: 'error' as const,
-        message: error instanceof Error ? error.message : 'Template bagan tidak valid.',
-      }
-    }
-  }, [page?.templateBagan, page?.jumlahPeserta])
+  const count = page?.jumlahPeserta ?? 0
+  const stage = undian && count >= 2 ? drawStage(count, new Map(
+    pesilatList.map(person => [Number(person.nomor_undian), (person.nama ?? '') + ' | ' + (person.kontingen?.nama ?? '')])
+  )) : null
 
   async function handleDraw(): Promise<void> {
     if (!page?.kelas) return
@@ -292,25 +271,12 @@ export function UndianTanding() {
           <div className="col-12">
             <div className="card bracket-print">
               <div className="card-header">
-                {bracketState.kind === 'ready' && <button className="btn btn-info float-end d-print-none" onClick={() => window.print()}>Cetak Bagan</button>}
+                {stage && <button className="btn btn-info float-end d-print-none" onClick={() => window.print()}>Cetak Bagan</button>}
                 <h5 className="card-title">Bagan</h5>
               </div>
               <div className="card-body js-bracket-wrapper">
-                {bracketState.kind === 'ready' ? (
-                  <div className="js-bracket" data-jumlah={page?.jumlahPeserta}>
-                    <Bracket
-                      entry={bracketState.entry}
-                      peserta={pesilatList}
-                      teamWidth={300}
-                      ariaLabel="Bagan undian tanding"
-                    />
-                  </div>
-                ) : null}
-                {bracketState.kind === 'error' ? (
-                  <div className="alert alert-danger mb-0" role="alert">
-                    {bracketState.message}
-                  </div>
-                ) : null}
+                {stage && <Bracket stage={stage} mode="scroll" aria-label="Bagan undian tanding" />}
+                {undian && !stage && <p role="alert">Bagan membutuhkan minimal dua peserta.</p>}
               </div>
             </div>
           </div>
