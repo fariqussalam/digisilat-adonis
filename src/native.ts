@@ -1,4 +1,3 @@
-import { createOutputsModule, isOutputPath } from './modules/outputs'
 /** Native Bun entry point. Typed API, React and Socket.IO share one listener. */
 import { config } from './config'
 import { db, openDb } from './db/client'
@@ -22,7 +21,6 @@ export async function startNative(options: StartNativeOptions = {}) {
   runMigrations(db())
   const styles = await buildStyles()
   const api = createApiModule()
-  const outputs = createOutputsModule()
   const realtime = options.realtime === false ? null : createRealtime()
 
   const server = Bun.serve({
@@ -48,7 +46,6 @@ export async function startNative(options: StartNativeOptions = {}) {
         if (path === '/api' || path.startsWith('/api/')) {
           return finalizeResponse(await api.fetch(request))
         }
-        if (isOutputPath(path)) return finalizeResponse(await outputs.fetch(request))
         const asset = styles.get(path)
         if (asset) return new Response(asset, { headers: { 'Content-Type': 'text/css' } })
         return finalizeResponse(notFoundResponse())

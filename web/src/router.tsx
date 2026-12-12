@@ -1,3 +1,4 @@
+import { SchedulePrint } from './screens/jadwal/SchedulePrint'
 import { Outlet, createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 import { AdminLayout } from './layout/AdminLayout'
 import { LiveAdminLayout } from './layout/LiveAdminLayout'
@@ -262,6 +263,7 @@ const seniJadwalRoute = createRoute({
 })
 
 const routeTree = rootRoute.addChildren([
+  createRoute({ getParentRoute: () => rootRoute, path: '/turnamen/$tid/cetak/$jenis', component: SchedulePrint }),
   adminLayout.addChildren([
     rootListRoute,
     homeRoute,

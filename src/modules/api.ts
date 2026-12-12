@@ -17,8 +17,6 @@ import { recapRoutes } from '../routes/recap'
 export interface ApiModuleOptions {
   /** Injectable database for tests; defaults to the app-wide handle. */
   readonly database?: () => Db
-  /** Injectable export directory for tests; defaults to `exported/`. */
-  readonly exportedDir?: string
 }
 
 function jsonNotFound(pathname: string): Response {

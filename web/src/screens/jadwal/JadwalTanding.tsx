@@ -11,7 +11,7 @@ import {
 } from '../../features/schedules/mutations'
 import { useJadwalTandingQuery } from '../../features/schedules/queries'
 import { api, unwrap } from '../../lib/eden'
-import { apiBase, pageBase, useTid } from '../../lib/tournament'
+import { pageBase, useTid } from '../../lib/tournament'
 import {
   ActionError,
   ScheduleDialog,
@@ -499,7 +499,7 @@ function VenueSection({ tid, data, busy, onStart, onStop, cetakSuffix }: VenueSe
           <div>
             <h4>Jumlah Gelanggang : {jumlahGelanggang}</h4>
             <a
-              href={`${apiBase(tid)}/schedules/print/tanding-all${cetakSuffix}`}
+              href={`${pageBase(tid)}/cetak/tanding${cetakSuffix}`}
               className="mb-1 btn btn-sm btn-info"
             >
               Cetak Jadwal
@@ -522,7 +522,7 @@ function VenueSection({ tid, data, busy, onStart, onStop, cetakSuffix }: VenueSe
                     Luncurkan Gelanggang
                   </a>
                   <a
-                    href={`${apiBase(tid)}/schedules/print/gelanggang${cetakSuffix}&nomor_gelanggang=${nomorGelanggang}`}
+                    href={`${pageBase(tid)}/cetak/tanding${cetakSuffix}&nomor=${nomorGelanggang}`}
                     className="mb-1 btn btn-sm btn-info"
                   >
                     Cetak Jadwal

@@ -19,11 +19,9 @@ import {
   TANDING_SUDUT,
   getNilai,
   getTotal,
-  usePdfExport,
 } from '../../../lib/live'
 import { useLiveMatch } from '../../../lib/live/v2'
 import { getJudges } from '../../../lib/live/match-state'
-import { apiBase, useTid } from '../../../lib/tournament'
 import { useTandingHalamanScreen } from '../../../lib/live/loader'
 import {
   kelasNama,
@@ -53,8 +51,6 @@ function DewanSheet({
   const side = winnerSide(match)
   const winner = winnerPeserta(match)
   const [announcementOpen, setAnnouncementOpen] = useState(false)
-  const exportPdf = usePdfExport(currentUrl)
-  const tid = useTid()
   const nomorPartai = match?.nomor_partai ?? data.pertandingan.nomor_partai ?? ''
   const kelas = match?.kelas?.nama ?? kelasNama(data.pertandingan)
 
@@ -479,7 +475,6 @@ function DewanSheet({
                 style={{ margin: 5 }}
                 id="admin_pertandingan_baru"
                 data-pertandingan={data.pertandingan.id}
-                data-url={`${apiBase(tid)}/live/tanding/announce`}
                 onClick={() => setAnnouncementOpen(true)}
               >
                 Pengumuman Pemenang
@@ -488,9 +483,9 @@ function DewanSheet({
                 type="button"
                 className="btn btn-white js-dewan-tanding__save-pdf"
                 style={{ margin: 5 }}
-                onClick={() => void exportPdf()}
+                onClick={() => window.print()}
               >
-                Export to PDF
+                Cetak Hasil
               </button>
             </div>
           </div>

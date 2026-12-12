@@ -8,12 +8,14 @@
  */
 import './e2e/env'
 import { defineConfig, devices } from '@playwright/test'
-import { resolveChromiumLibraryPath } from './src/exports/pdf'
+// Test-only library path for minimal Linux images.
+import { readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-// This machine lacks some Chromium system libraries; reuse the same fallback
-// directory the PDF export uses. Workers inherit the variable.
-const libs = await resolveChromiumLibraryPath().catch(() => null)
-if (libs && !(process.env.LD_LIBRARY_PATH ?? '').split(':').includes(libs)) {
+const runtime = readdirSync(tmpdir()).find(name => name.startsWith('visfes-browser-libs.'))
+if (runtime) {
+  const libs = join(tmpdir(), runtime, 'runtime/usr/lib/x86_64-linux-gnu')
   process.env.LD_LIBRARY_PATH = [libs, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':')
 }
 

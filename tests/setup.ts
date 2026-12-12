@@ -8,5 +8,4 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'digisilat-tests-'))
 process.env.DB_PATH = join(dir, 'test.sqlite')
-process.env.EXPORTED_DIR = join(dir, 'exported')
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }))

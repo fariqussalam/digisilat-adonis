@@ -67,3 +67,12 @@ body { background: #f5f7fb; font-size: .9rem; color: #495057 }
   .sidebar { margin-left: -260px }
   .sidebar.collapsed { margin-left: 0 }
 }
+@media print {
+  body { background: white }
+  .sidebar, .navbar, .footer, .btn { display: none !important }
+  .wrapper, .main { display: block }
+  .content { padding: 0 }
+  .card { box-shadow: none }
+  tr { break-inside: avoid }
+  body:has(.bracket-print) .content :is(.row, .col-12, .card, form):not(:has(.bracket-print), .bracket-print, .bracket-print *) { display: none }
+}

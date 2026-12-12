@@ -47,7 +47,6 @@ import {
 } from '@shared/live-seni'
 import type { LiveRole } from '@shared/live-v2'
 import { useLiveMatch, type LiveClientError, type LiveTimerView } from '../../../lib/live/v2'
-import { openScorePdf } from '../../../lib/mutations'
 import { api, unwrap } from '../../../lib/eden'
 import { useTid } from '../../../lib/tournament'
 
@@ -592,14 +591,6 @@ export async function mulaiPertandinganSeni(
 export function publishSeniScore(emit: SeniEmit, pertandinganId: number | null): void {
   if (pertandinganId === null) return
   emit('seni-pengumuman-skor', { pertandinganId })
-}
-
-/**
- * Export the dewan sheet to PDF: the legacy hidden form posts the current URL
- * with `?for_printed=1` to `/pertandingan/export-pdf`.
- */
-export async function exportSeniPdf(currentUrl: string): Promise<void> {
-  openScorePdf(currentUrl)
 }
 
 /** Truthy legacy `for_printed` query flag. */

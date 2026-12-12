@@ -185,7 +185,7 @@ test('draws and locks a tanding class, then makes a first seni draw', async ({ p
   await expect(page.getByText('Daftar Pesilat')).toBeVisible()
   await page.locator('button.js-undian-undi').click()
   await page.locator('.modal-footer button.btn-primary').click()
-  await expect(page.locator('.vex-undian-wrapper')).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Undi peserta' })).toHaveCount(0)
   await expectCall(apiCalls, 'POST', `/api/turnamen/${id}/draws`)
 
   // The lock button appears once the refreshed screen has the draw.
@@ -194,6 +194,14 @@ test('draws and locks a tanding class, then makes a first seni draw', async ({ p
   await expectCall(apiCalls, 'POST', /^\/api\/turnamen\/\d+\/draws\/\d+\/lock$/)
   await page.reload()
   await expect(page.getByText('Undian Dikunci')).toBeVisible()
+
+  const download = page.waitForEvent('download')
+  await page.getByText('Export To Excel').click()
+  expect((await download).suggestedFilename()).toMatch(/^Bagan-.*[.]xlsx$/)
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.bracket-print')).toBeVisible()
+  await expect(page.locator('#sidebar')).toBeHidden()
+  await page.emulateMedia({ media: 'screen' })
 
   // Seni permits the first draw before a draw record exists.
   const seni = (await app.json('POST', `/api/turnamen/${id}/categories`, { type: 'SENI', nama: 'Seni Undian', jenis: 'TUNGGAL' })).data.kategori.id as number
@@ -223,6 +231,10 @@ test('edits and resets tanding and seni schedules', async ({ page, apiCalls }) =
   await expect(page.locator('#nomor_partai')).toHaveCount(0)
   await expectCall(apiCalls, 'PATCH', /^\/api\/turnamen\/5\/schedules\/tanding\/matches\/\d+$/)
 
+  await page.goto('/turnamen/5/cetak/tanding?nomor=2')
+  await expect(page.locator('tbody td:nth-child(2)').filter({ hasText: /^55$/ }).first()).toBeVisible()
+  await page.goto('/turnamen/5/pertandingan/jadwal/tanding')
+
   await page.getByRole('button', { name: 'Reset Gelanggang' }).click()
   await page.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(page.getByText('Setup Gelanggang')).toBeVisible()
@@ -240,6 +252,10 @@ test('edits and resets tanding and seni schedules', async ({ page, apiCalls }) =
   await page.locator('.modal-content button[type=submit]').click()
   await expect(page.locator('#nomor_penampil')).toHaveCount(0)
   await expectCall(apiCalls, 'PATCH', /^\/api\/turnamen\/5\/schedules\/seni\/matches\/\d+$/)
+
+  await page.goto('/turnamen/5/cetak/seni?nomor=1')
+  await expect(page.locator('tbody td:nth-child(2)').filter({ hasText: /^9$/ }).first()).toBeVisible()
+  await page.goto('/turnamen/5/pertandingan/jadwal/seni')
 
   await page.getByRole('button', { name: 'Reset Nomor Penampil' }).click()
   await page.getByRole('button', { name: 'Ya', exact: true }).click()

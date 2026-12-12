@@ -1,18 +1,16 @@
+import { getTemplateBagan } from './bracket'
 /**
  * Draws (`undian`): shuffle the athletes of one class or seni category and
- * number them, lock, page locals for the draw screens, the xlsx export and the
- * `/file/download` path check.
+ * number them, lock the draw and export Excel workbooks in memory.
  *
  * Choices that differ from the old app:
  * - A redraw replaces the old draw rows, so no athlete is left behind from an
  *   earlier draw. A redraw is refused once the schedule is generated.
  * - A locked draw is not redrawn.
- * - `/file/download` only serves `exported/<basename>` (xlsx, docx, pdf). The old
- *   arbitrary file read is not kept.
  */
-import { isAbsolute, join, normalize, sep } from 'node:path'
+
 import { eq } from 'drizzle-orm'
-import { config } from '../config'
+
 import {
   loadKategoriSeniMap,
   loadKelasMap,
@@ -483,14 +481,10 @@ export interface UndianExport extends BracketXlsxResult {
   tournament: Tournament
 }
 
-/**
- * Build the bracket workbook in `config.paths.exported` and return its relative
- * path (`exported/Bagan-<turnamen>-<kelas>-<YYYYMMDDHHmmss>.xlsx`).
- */
 export async function exportUndianXlsx(
   undianId: number,
   database: Db = appDb(),
-  options: { now?: Date; exportedDir?: string } = {},
+  options: { now?: Date } = {},
 ): Promise<UndianExport> {
   const undian = findUndian(undianId, database)
   if (!undian) throw new UndianError('NOT_FOUND', `undian ${undianId} not found`)
@@ -505,6 +499,9 @@ export async function exportUndianXlsx(
   }
 
   const pesertaUndian = collectPesertaUndian(undian.id, database)
+  if (pesertaUndian.length < 2 || pesertaUndian.length > 50) {
+    throw new BracketExportError('Excel mendukung 2 sampai 50 peserta.')
+  }
   const result = await writeBracketXlsx(
     {
       tournamentNama: tournament.nama,
@@ -515,78 +512,11 @@ export async function exportUndianXlsx(
         kontingen: peserta.kontingen ?? '',
       })),
     },
-    {
-      now: options.now,
-      exportedDir: options.exportedDir,
-    },
+    getTemplateBagan(pesertaUndian.length, { database }),
+    options.now,
   )
 
   return { ...result, undian, kelas, tournament }
-}
-
-/* ------------------------------------------------------------------------- */
-/* `/file/download` hardening (plan §6 deviation 1)                           */
-/* ------------------------------------------------------------------------- */
-
-/** Extensions the export can produce. */
-export const DOWNLOAD_EXPORT_EXTENSIONS = ['.xlsx', '.docx', '.pdf'] as const
-
-/**
- * Resolve a user-supplied `filename` query value to an absolute path inside the
- * two allowed roots, or `null`.
- *
- * Allowed forms (basename only — no subdirectories, no traversal):
- *   - `exported/<name>.(xlsx|docx|pdf)`
- *
- * Everything else (`.env`, `database/digisilat.sqlite`, `../../etc/passwd`,
- * absolute paths, encoded separators, NUL bytes) is rejected, so the download
- * cannot read arbitrary files.
- */
-export function resolveDownloadTarget(
-  filename: string | null | undefined,
-  roots: { exportedDir?: string } = {},
-): string | null {
-  if (!filename) return null
-  if (filename.includes('\0')) return null
-
-  const exportedDir = roots.exportedDir ?? config.paths.exported
-  const value = filename.startsWith('/') ? filename.slice(1) : filename
-  const slash = value.indexOf('/')
-  if (slash <= 0) {
-    // A bare basename is not addressable: the path must include the folder
-    // ("exported/…"), and guessing roots would widen the allow-list.
-    return null
-  }
-  let prefix = value.slice(0, slash).toLowerCase()
-  let rest = value.slice(slash + 1)
-
-  let root: string
-  if (prefix === 'exported') {
-    root = exportedDir
-  } else {
-    return null
-  }
-
-  const target = rest
-  if (!target || target.includes('/') || target.includes('\\')) return null
-  // `basename` only: reject `.`/`..` and any path-normalisation escape.
-  if (target === '.' || target === '..') return null
-  const base = normalize(target)
-  if (base !== target || base.startsWith('..') || isAbsolute(base)) return null
-  if (base.split(sep).length !== 1) return null
-
-  if (prefix === 'exported') {
-    const lower = base.toLowerCase()
-    if (!DOWNLOAD_EXPORT_EXTENSIONS.some((extension) => lower.endsWith(extension))) return null
-  }
-
-  return join(root, base)
-}
-
-/** `FileController.download` basename (`Content-Disposition` filename). */
-export function downloadBasename(target: string): string {
-  const parts = target.split(/[\\/]/)
-  return parts[parts.length - 1] ?? target
 }
 
 /* ------------------------------------------------------------------------- */
@@ -745,23 +675,11 @@ export function lockDraw(database: Db, tournament: Tournament, id: number): Undi
   }
 }
 
-/**
- * `POST /draws/:id/export`: write the bracket workbook and return its path.
- * `filename: null` (an empty 200) when the class' bracket sheet is missing.
- */
-export async function exportDrawFile(
-  database: Db,
-  tournament: Tournament,
-  id: number,
-): Promise<{ filename: string | null }> {
+export async function exportDrawFile(database: Db, tournament: Tournament, id: number) {
   const undian = requireOwnedUndian(database, id, tournament.id)
   try {
-    const result = await exportUndianXlsx(undian.id, database)
-    return { filename: result.relativePath }
+    return await exportUndianXlsx(undian.id, database)
   } catch (error) {
-    if (error instanceof BracketExportError && error.code === 'NO_BRACKET_SHEET') {
-      return { filename: null }
-    }
     throw mapUndianError(error)
   }
 }

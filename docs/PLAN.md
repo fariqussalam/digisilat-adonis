@@ -61,7 +61,7 @@ Each step is one commit that leaves the app running.
 - [x] `routes/` + `handlers/` + `service/`; drop `domain/` and the per-area `modules/` (left: `modules/api.ts`, `errors.ts`, `http.ts`, `outputs.ts`).
 - [x] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
 - [x] Dialog/toast library; one shared table component.
-- [ ] Print pages for jadwal, bagan, rekap, match result; Excel in code; drop templates, docx, puppeteer.
+- [x] Print pages for jadwal, bagan, rekap, match result; Excel in code; drop templates, docx, puppeteer.
 - [ ] Bracket: proper single elimination; bracket template in TS; bracket renderer library; simple draw.
 - [ ] One Flashwright run of a full Tanding + Seni tournament from an empty database.
 - [ ] README.
@@ -91,6 +91,4 @@ Found while porting. Not fixed on purpose.
 - The Seni pool admin page renders the "Hentikan Pertandingan" button twice.
 - Reopening Edit Turnamen right after saving shows the old values until a reload (uncontrolled inputs keep the cached first render).
 - The Seni kategori dropdown on Undian Seni has the placeholder "Pilih Kelas" (copied from Tanding).
-- Gelanggang schedule download filenames contain a stray space and dash (`jadwal-tanding-gelanggang -1-<ms>.docx`).
 - Schedule query params (`kelas`, `kategori`, `nomor_gelanggang`) have no validation.
-- The "Pengumuman Pemenang" buttons carried `data-url` attributes for routes that never existed (unused).

@@ -57,7 +57,6 @@ export async function startAppServer(dbFile: string, entry: 'src/native.ts' = 's
         PORT: String(port),
         DB_PATH: dbFile,
         HOST: '127.0.0.1',
-        EXPORTED_DIR: join(dirname(dbFile), 'exported'),
         APP_KEY: TEST_APP_KEY,
         NODE_ENV: 'test',
         TZ: 'Asia/Jakarta',

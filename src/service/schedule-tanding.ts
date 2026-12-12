@@ -54,8 +54,6 @@
  *   primary key (`kelas_id`, then `nomor_partai` as a *string* `"10"<"2"`, then
  *   `nomor_gelanggang`, then `ronde`), and `idx` for the per-venue print is
  *   assigned before the re-sort exactly like `:243,261`.
- * - **DOCX content type** stays `application/octet-stream` (legacy
- *   `response.type`), even though the file is a `.docx`.
  */
 import { eq } from 'drizzle-orm'
 import { TandingGraph, type PesertaRoot } from '../db/batch'
@@ -91,8 +89,6 @@ import {
   type MatchupTeam,
   type TemplateBagan,
 } from './bracket'
-import { renderDocx, type TandingJadwalRow } from '../exports/docx'
-import { jadwalTandingAllFilename, jadwalTandingGelanggangFilename } from '../exports/filenames'
 import { ApiError } from '../modules/errors'
 import {
   jadwalTandingScreenSchema,
@@ -934,82 +930,31 @@ export function sortJadwalRows(rows: TandingJadwalRow[]): TandingJadwalRow[] {
   return ordered
 }
 
-export interface CetakJadwalResult {
-  filename: string
-  buffer: Buffer
+export interface TandingJadwalRow {
+  /** Only assigned by `cetakJadwal` (per-gelanggang print); not by the "all" print. */
+  idx?: number
+  id?: number | string
+  ronde?: number | string | null
+  kelas: string
+  jenis?: string | null
+  nomor_partai: number | string | null
+  kelas_id?: number | string | null
+  nomor_gelanggang: number | string | null
+  merah_nama: string
+  merah_kontingen: string
+  biru_nama: string
+  biru_kontingen: string
 }
 
-export interface CetakOptions {
-  /** Injectable epoch-ms for deterministic `.docx` names in tests. */
-  nowMs?: number
-  database?: Db
+export function printTanding(database: Db, tournamentId: number, kelas?: string, venue?: string) {
+  const matches = getPertandinganList({ kelas }, tournamentId, true, database)
+  const rows = matches.filter(match =>
+    match.nomor_partai !== null && match.nomor_gelanggang !== null &&
+    (venue === undefined || String(match.nomor_gelanggang) === venue)
+  ).map((match, index) => toJadwalRow(match, venue === undefined ? undefined : index + 1))
+  return sortJadwalRows(rows)
 }
 
-/**
- * `JadwalTandingController.cetakSemuaJadwal:193-234`.
- *
- * Only matches with a `nomor_partai` **and** a `nomor_gelanggang` are printed;
- * unnumbered/unassigned matches are silently dropped exactly like legacy.
- */
-export async function buildCetakSemuaJadwal(
-  filter: { kelas?: string | number | null },
-  tournamentId: number,
-  options: CetakOptions = {},
-): Promise<CetakJadwalResult> {
-  const database = options.database ?? appDb()
-  const pertandinganList = getPertandinganList({ kelas: filter.kelas }, tournamentId, true, database)
-  const rows = pertandinganList
-    .filter((pertandingan) => pertandingan.nomor_partai !== null && pertandingan.nomor_gelanggang !== null)
-    .map((pertandingan) => toJadwalRow(pertandingan))
-  const orderedList = sortJadwalRows(rows)
-  const buffer = await renderDocx('template-gelanggang-list-all.docx', {
-    pertandinganList: orderedList,
-  })
-  return {
-    filename: jadwalTandingAllFilename(options.nowMs ?? Date.now()),
-    buffer,
-  }
-}
-
-/**
- * `JadwalTandingController.cetakJadwal:236-281` — per-venue print. `idx` is
- * assigned over the filtered list *before* the sort (legacy quirk), so the
- * "No" column can be out of order.
- */
-export async function buildCetakJadwalGelanggang(
-  filter: { kelas?: string | number | null; nomor_gelanggang?: string | number | null },
-  tournamentId: number,
-  options: CetakOptions = {},
-): Promise<CetakJadwalResult> {
-  const database = options.database ?? appDb()
-  const pertandinganList = getPertandinganList({ kelas: filter.kelas }, tournamentId, true, database)
-  const nomorGelanggang = filter.nomor_gelanggang ?? null
-  const rows: TandingJadwalRow[] = []
-  let idx = 1
-  for (const pertandingan of pertandinganList) {
-    if (pertandingan.nomor_partai === null) continue
-    // Legacy loose `==` against the query string.
-    if (pertandingan.nomor_gelanggang === null) continue
-    if (String(pertandingan.nomor_gelanggang) !== String(nomorGelanggang)) continue
-    rows.push(toJadwalRow(pertandingan, idx))
-    idx++
-  }
-  const orderedList = sortJadwalRows(rows)
-  const buffer = await renderDocx('template-gelanggang-list.docx', {
-    jadwalList: [
-      {
-        nomor_gelanggang: nomorGelanggang ?? '',
-        pertandinganList: orderedList,
-      },
-    ],
-  })
-  return {
-    filename: jadwalTandingGelanggangFilename(nomorGelanggang ?? '', options.nowMs ?? Date.now()),
-    buffer,
-  }
-}
-
-/* ------------------------------------------------------------------------- */
 /* Schedule API (`/api/turnamen/:tid/schedules/tanding...`)                   */
 /* ------------------------------------------------------------------------- */
 

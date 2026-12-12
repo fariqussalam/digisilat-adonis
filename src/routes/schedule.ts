@@ -1,3 +1,4 @@
+import { schedulePrintHandler } from '../handlers/schedule_print_handler'
 /** schedule surface. One line per route; the work happens in `src/handlers/*_handler.ts`. */
 import { Elysia } from 'elysia'
 import { z } from 'zod'
@@ -22,10 +23,6 @@ import { scheduleTandingGetHandler } from '../handlers/schedule_tanding_get_hand
 import { scheduleTandingMatchUpdateHandler } from '../handlers/schedule_tanding_match_update_handler'
 import { scheduleTandingResetHandler } from '../handlers/schedule_tanding_reset_handler'
 import { scheduleTandingSettingsUpdateHandler } from '../handlers/schedule_tanding_settings_update_handler'
-import { schedulePrintGelanggangHandler } from '../handlers/schedule_print_gelanggang_handler'
-import { schedulePrintPoolAllHandler } from '../handlers/schedule_print_pool_all_handler'
-import { schedulePrintPoolHandler } from '../handlers/schedule_print_pool_handler'
-import { schedulePrintTandingAllHandler } from '../handlers/schedule_print_tanding_all_handler'
 import { resolveTournament, tidSchema } from './context'
 
 const matchParams = z.object({
@@ -52,8 +49,12 @@ export const scheduleRoutes = new Elysia({ name: 'routes.schedule' })
     .patch('/schedules/seni/matches/:id', (ctx) => scheduleSeniMatchUpdateHandler(ctx), { params: matchParams, body: seniMatchBodySchema, response: scheduleCommandResponseSchema })
     .post('/schedules/seni/reset-pool', (ctx) => scheduleSeniPoolResetHandler(ctx), { response: scheduleCommandResponseSchema })
     .post('/schedules/seni/reset-penampil', (ctx) => scheduleSeniPenampilResetHandler(ctx), { response: scheduleCommandResponseSchema })
-    .get('/schedules/print/tanding-all', (ctx) => schedulePrintTandingAllHandler(ctx))
-    .get('/schedules/print/gelanggang', (ctx) => schedulePrintGelanggangHandler(ctx))
-    .get('/schedules/print/pool-all', (ctx) => schedulePrintPoolAllHandler(ctx))
-    .get('/schedules/print/pool/:nomorPool', (ctx) => schedulePrintPoolHandler(ctx)),
+    .get('/schedules/print', (ctx) => schedulePrintHandler(ctx), {
+      query: z.object({
+        jenis: z.enum(['tanding', 'seni']),
+        kelas: z.string().optional(),
+        kategori: z.string().optional(),
+        nomor: z.string().regex(/^[1-9]\d*$/).optional(),
+      }),
+    }),
   )

@@ -1,30 +1,8 @@
 /** Tanding live-screen mutations (JSON through Eden) and small persistence hooks. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PertandinganId } from '@shared/live'
-import { openScorePdf } from '../mutations'
 import { api, unwrap } from '../eden'
 import { useTid } from '../tournament'
-
-/** Legacy form route for the PDF export (server side: `src/modules/outputs.ts`). */
-export const EXPORT_PDF_URL = '/pertandingan/export-pdf'
-
-/* ------------------------------------------------------------------------- */
-/* PDF export (dewan)                                                         */
-/* ------------------------------------------------------------------------- */
-
-/**
- * `.js-dewan-tanding__save-pdf` semantics (`tanding-admin.js:104-109`): set
- * `printed_url = currentUrl?for_printed=1` on the hidden form and submit it to
- * `POST /pertandingan/export-pdf`. The server renders the sheet with Chromium
- * and answers an inline PDF (`application/octet-stream`, no Content-Disposition).
- */
-export function usePdfExport(currentUrl: string) {
-  return useCallback(() => openScorePdf(currentUrl), [currentUrl])
-}
-
-/* ------------------------------------------------------------------------- */
-/* Operator "Mulai / Hentikan"                                                */
-/* ------------------------------------------------------------------------- */
 
 export interface StartStopMatchInput {
   id: number | string

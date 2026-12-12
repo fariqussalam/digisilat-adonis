@@ -42,11 +42,3 @@ export function useLockDrawMutation() {
     onError: invalidate,
   })
 }
-
-export function useExportDrawMutation() {
-  const tid = useTid()
-  return useMutation({
-    mutationFn: (id: string | number) =>
-      unwrap(api.turnamen({ tid }).draws({ id: encodeURIComponent(String(id)) }).export.post()),
-  })
-}

@@ -52,15 +52,8 @@ export const config = {
 
   paths: {
     root,
-    templates: join(root, 'templates'),
-    exported: resolve(root, process.env.EXPORTED_DIR ?? 'exported'),
     data: join(root, 'data'),
     dbFile: resolve(root, process.env.DB_PATH ?? join('data', 'native.sqlite')),
-  },
-
-  exports: {
-    /** Chromium used for PDF export / screenshots; Playwright's cached build by default. */
-    chromiumPath: process.env.CHROMIUM_PATH ?? '',
   },
 
   /** Optional HTTP Basic Auth gate (default off, parity with legacy). */

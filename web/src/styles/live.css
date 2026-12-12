@@ -150,3 +150,7 @@ code {
 .m-b-10 { margin-bottom: 10px !important }
 .m-b-5 { margin-bottom: 5px !important }
 .p-r-5 { padding-right: 5px !important }
+@media print {
+  .btn, .footer { display: none !important }
+  tr { break-inside: avoid }
+}

@@ -1,7 +1,6 @@
 import { useParams, useSearch } from '@tanstack/react-router'
 import type { SeniHalamanScreen } from '@shared/live-seni'
 import {
-  exportSeniPdf,
   isForPrinted,
   isForPrintedLocation,
   publishSeniScore,
@@ -59,7 +58,7 @@ export function SeniDewan() {
 
   const onPublish = () => publishSeniScore(emit, page.pertandingan.id)
   const onExportPdf = () => {
-    void exportSeniPdf(page.currentUrl)
+    window.print()
   }
 
   const sheetProps = {

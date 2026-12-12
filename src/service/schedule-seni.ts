@@ -628,39 +628,6 @@ export function buildSeniPrintList(
   return sortSeniPrintRows(rows, options.includePool ?? false)
 }
 
-export interface SeniPoolDocxEntry {
-  idx: number
-  nomor_pool: string
-  pertandinganList: SeniPrintRow[]
-}
-
-/**
- * `cetakSemuaJadwal` grouping: `_.groupBy(orderedList, 'nomor_pool')` then
- * `_.each(_.keys(poolMap))` assigning a 1-based `idx`. Integer-like object keys
- * enumerate in ascending numeric order, so pools are ascending here.
- */
-export function groupSeniPoolRows(rows: readonly SeniPrintRow[]): SeniPoolDocxEntry[] {
-  const grouped = new Map<number, SeniPrintRow[]>()
-  for (const row of rows) {
-    const pool = row.nomor_pool
-    if (pool === null || pool === undefined || !Number.isFinite(Number(pool))) continue
-    const key = Number(pool)
-    const list = grouped.get(key)
-    if (list) list.push(row)
-    else grouped.set(key, [row])
-  }
-
-  return [...grouped.keys()]
-    .sort((a, b) => a - b)
-    .map((nomorPool, index) => ({
-      idx: index + 1,
-      // Legacy used the object key, i.e. a string.
-      nomor_pool: String(nomorPool),
-      pertandinganList: grouped.get(nomorPool)!,
-    }))
-}
-
-/* ------------------------------------------------------------------------- */
 /* Schedule API (`/api/turnamen/:tid/schedules/seni...`)                      */
 /* ------------------------------------------------------------------------- */
 

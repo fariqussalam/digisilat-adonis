@@ -4,7 +4,6 @@ import { z } from 'zod'
 import {
   drawBodySchema,
   drawResponseSchema,
-  undianExportResponseSchema,
   undianLockResponseSchema,
 } from '../../shared/undian'
 import { bracketGalleryGetHandler } from '../handlers/bracket_gallery_get_handler'
@@ -28,5 +27,5 @@ export const drawRoutes = new Elysia({ name: 'routes.draw' })
     .get('/draws/brackets', (ctx) => bracketGalleryGetHandler(ctx))
     .post('/draws', (ctx) => drawCreateHandler(ctx), { body: drawBodySchema, response: drawResponseSchema })
     .post('/draws/:id/lock', (ctx) => drawLockHandler(ctx), { params: drawParams, response: undianLockResponseSchema })
-    .post('/draws/:id/export', (ctx) => drawExportHandler(ctx), { params: drawParams, response: undianExportResponseSchema }),
+    .get('/draws/:id/export', (ctx) => drawExportHandler(ctx), { params: drawParams }),
   )

@@ -32,6 +32,7 @@ function RekapMedaliTanding() {
     <div className="container-fluid p-0">
       <div className="row mb-1 mb-xl-3">
         <div className="col-2 d-none d-sm-block">
+          <button type="button" className="btn btn-info float-end d-print-none" onClick={() => window.print()}>Cetak Rekap</button>
           <h3>Rekap Medali</h3>
         </div>
       </div>

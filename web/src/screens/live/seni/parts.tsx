@@ -336,7 +336,7 @@ export function DewanActions({
           style={{ margin: '5px' }}
           onClick={onExportPdf}
         >
-          Export to PDF
+          Cetak Hasil
         </button>
       </div>
     </div>

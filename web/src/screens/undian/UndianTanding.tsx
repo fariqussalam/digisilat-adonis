@@ -12,10 +12,9 @@ import { parseBracketTemplate } from '../../components/bracket/bracketData'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import {
   useDrawMutation,
-  useExportDrawMutation,
   useLockDrawMutation,
 } from '../../features/draws/mutations'
-import { useTid } from '../../lib/tournament'
+import { apiBase, useTid } from '../../lib/tournament'
 import { UndianDrawDialog } from './UndianDrawDialog'
 import { UndianScreenState } from './UndianScreenState'
 import { useUndianTandingQuery } from './queries'
@@ -34,7 +33,6 @@ export function UndianTanding() {
   const page = screen.data?.data
   const drawMutation = useDrawMutation()
   const lockMutation = useLockDrawMutation()
-  const exportMutation = useExportDrawMutation()
 
   function goToKelas(kelas: string | undefined) {
     return navigate({
@@ -48,7 +46,6 @@ export function UndianTanding() {
   const [actionError, setActionError] = useState<string | null>(null)
 
   const drawBusy = drawMutation.isPending || lockMutation.isPending
-  const exporting = exportMutation.isPending
 
   const undian = page?.undian ?? null
   const locked = undian?.is_locked === 1
@@ -107,19 +104,13 @@ export function UndianTanding() {
     }
   }
 
-  async function handleExport(): Promise<void> {
+  function handleExport() {
     if (!undian) return
-    setActionError(null)
-    try {
-      const response = await exportMutation.mutateAsync(undian.id)
-      // Missing bracket sheet returns `filename: null`: nothing to download.
-      const filename = response.data.filename
-      if (filename) {
-        window.location.assign(`/file/download?filename=${encodeURIComponent(filename)}`)
-      }
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Gagal mengekspor undian.')
+    if (pesilatList.length < 2 || pesilatList.length > 50) {
+      setActionError('Excel mendukung 2 sampai 50 peserta.')
+      return
     }
+    window.location.assign(`${apiBase(tid)}/draws/${undian.id}/export`)
   }
 
   const columns: TableColumn<UndianTandingPesilat>[] = [
@@ -243,9 +234,8 @@ export function UndianTanding() {
                       className="btn btn-success js-undian-export-to-excel"
                       data-undian={undian.id}
                       onClick={() => void handleExport()}
-                      disabled={exporting}
                     >
-                      {exporting ? 'Exporting...' : 'Export To Excel'}
+                      Export To Excel
                     </button>
                   ) : null}
                   {!locked ? (
@@ -300,8 +290,9 @@ export function UndianTanding() {
           </div>
 
           <div className="col-12">
-            <div className="card">
+            <div className="card bracket-print">
               <div className="card-header">
+                {bracketState.kind === 'ready' && <button className="btn btn-info float-end d-print-none" onClick={() => window.print()}>Cetak Bagan</button>}
                 <h5 className="card-title">Bagan</h5>
               </div>
               <div className="card-body js-bracket-wrapper">

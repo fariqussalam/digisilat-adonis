@@ -12,7 +12,7 @@ import {
 } from '../../features/schedules/mutations'
 import { useJadwalSeniQuery } from '../../features/schedules/queries'
 import { api, unwrap } from '../../lib/eden'
-import { apiBase, pageBase, useTid } from '../../lib/tournament'
+import { pageBase, useTid } from '../../lib/tournament'
 import {
   ActionError,
   ScheduleDialog,
@@ -276,7 +276,7 @@ export function JadwalSeni() {
             <div className="col-8">
               <div>
                 <h4>Jumlah Pool : {jumlahPool}</h4>
-                <a href={`${apiBase(tid)}/schedules/print/pool-all${cetakSuffix}`} className="mb-1 btn btn-sm btn-info">
+                <a href={`${pageBase(tid)}/cetak/seni${cetakSuffix}`} className="mb-1 btn btn-sm btn-info">
                   Cetak Jadwal
                 </a>
               </div>
@@ -288,6 +288,9 @@ export function JadwalSeni() {
                 <div className="card">
                   <div className="card-header">
                     <h4>Pool {nomorPool}</h4>
+                    <a className="mb-1 btn btn-sm btn-info me-2" href={`${pageBase(tid)}/cetak/seni${cetakSuffix}&nomor=${nomorPool}`}>
+                      Cetak Jadwal
+                    </a>
                     <a
                       href={`${pageBase(tid)}/seni/pool/${nomorPool}`}
                       className="mb-1 btn btn-sm btn-success"

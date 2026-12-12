@@ -15,5 +15,4 @@ process.env.TZ ??= 'Asia/Jakarta'
 
 const dir = mkdtempSync(join(tmpdir(), 'digisilat-e2e-runner-'))
 process.env.DB_PATH = join(dir, 'unused.sqlite')
-process.env.EXPORTED_DIR = join(dir, 'exported')
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }))

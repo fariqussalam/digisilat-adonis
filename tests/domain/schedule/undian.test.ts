@@ -1,30 +1,19 @@
-/**
- * Draws (`undian`): deterministic Fisher–Yates, redraw semantics, lock,
- * page locals, `collectPesertaUndian`, XLSX structural parity and the hardened
- * `/file/download` path resolver.
- */
 import { describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import ExcelJS from 'exceljs'
 import {
   addKelasWithPesilat,
   createScheduleDb,
   goldenTemplateBaganSetting,
   seedDraw,
-  tempDir,
 } from './helpers'
 import {
   collectPesertaUndian,
   createSeededRng,
-  DOWNLOAD_EXPORT_EXTENSIONS,
-  downloadBasename,
   drawUndian,
   exportUndianXlsx,
   getUndianSeniPage,
   getUndianTandingPage,
   lockUndian,
-  resolveDownloadTarget,
   shuffleArray,
   UndianError,
 } from '../../../src/service/draw'
@@ -235,18 +224,15 @@ describe('collectPesertaUndian + XLSX export', () => {
     const byNomor = new Map(collected.map((row) => [row.nomor_undian, row]))
     expect(byNomor.get(1)!.pesilat_id).toBe(draw.peserta[0]!)
 
-    const exportedDir = tempDir('digisilat-xlsx-')
     const result = await exportUndianXlsx(draw.undianId, db.handle.db, {
       now: new Date('2021-06-16T17:30:24+07:00'),
-      exportedDir,
     })
-    expect(result.relativePath).toBe('exported/Bagan-Turnamen Uji-Export-20210616173024.xlsx')
     expect(result.filename).toBe('Bagan-Turnamen Uji-Export-20210616173024.xlsx')
-    expect(readFileSync(result.absolutePath).subarray(0, 2).toString()).toBe('PK')
 
     const workbook = new ExcelJS.Workbook()
-    await workbook.xlsx.readFile(join(exportedDir, result.filename))
+    await workbook.xlsx.load(Buffer.from(result.bytes) as never)
     expect(workbook.worksheets.map((sheet) => sheet.name).sort()).toEqual(['B_4', 'D_4'])
+    expect(workbook.getWorksheet('B_4')!.getCell('A4').formula).toMatch(/^D_4!B[3-6]$/)
     const dataSheet = workbook.getWorksheet('D_4')!
     for (let nomor = 1; nomor <= 4; nomor++) {
       const row = dataSheet.getRow(nomor + 2)
@@ -265,49 +251,9 @@ describe('collectPesertaUndian + XLSX export', () => {
       db.handle.db,
     )
     const undian = findOrCreateUndianSeni(db.tournamentId, kategori.id, db.handle.db)
-    await expect(exportUndianXlsx(undian.id, db.handle.db, { exportedDir: tempDir() })).rejects.toBeInstanceOf(
+    await expect(exportUndianXlsx(undian.id, db.handle.db)).rejects.toBeInstanceOf(
       UndianError,
     )
     db.close()
-  })
-})
-
-describe('hardened /file/download resolver', () => {
-  const roots = { exportedDir: '/srv/exported' }
-
-  it('accepts only exported/<basename> (xlsx/docx/pdf)', () => {
-    expect(resolveDownloadTarget('exported/Bagan-a.xlsx', roots)).toBe('/srv/exported/Bagan-a.xlsx')
-    expect(resolveDownloadTarget('exported/jadwal.docx', roots)).toBe('/srv/exported/jadwal.docx')
-    expect(resolveDownloadTarget('exported/sheet.pdf', roots)).toBe('/srv/exported/sheet.pdf')
-    expect(DOWNLOAD_EXPORT_EXTENSIONS).toEqual(['.xlsx', '.docx', '.pdf'])
-  })
-
-  it('rejects traversal, absolute paths, arbitrary dirs and unexpected extensions', () => {
-    const rejected = [
-      '',
-      null,
-      undefined,
-      '.env',
-      '../../.env',
-      'database/digisilat.sqlite',
-      'exported/../data/digisilat.sqlite',
-      'exported/..%2Fdata.sqlite',
-      'exported/sub/dir/a.xlsx',
-      '/etc/passwd',
-      'exported/.env',
-      'exported/a.exe',
-      'uploads/../.env',
-      'public/uploads/../.env',
-      'exported/a.xlsx\0.png',
-      'exported\\a.xlsx',
-    ]
-    for (const value of rejected) {
-      expect(resolveDownloadTarget(value as string | null | undefined, roots)).toBeNull()
-    }
-  })
-
-  it('downloadBasename returns the last path component', () => {
-    expect(downloadBasename('/srv/exported/Bagan a.xlsx')).toBe('Bagan a.xlsx')
-    expect(downloadBasename('C:\\tmp\\file.docx')).toBe('file.docx')
   })
 })

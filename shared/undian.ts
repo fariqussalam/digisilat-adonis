@@ -244,13 +244,3 @@ export const undianLockResponseSchema = apiResponseSchema(
 )
 
 export type UndianLockResponse = z.infer<typeof undianLockResponseSchema>
-
-/**
- * `POST .../draws/:id/export` — `filename` is `null` when the class has no
- * bracket sheet.
- */
-export const undianExportResponseSchema = apiResponseSchema(
-  z.strictObject({ filename: z.string().nullable() }),
-)
-
-export type UndianExportResponse = z.infer<typeof undianExportResponseSchema>
