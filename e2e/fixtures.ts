@@ -2,10 +2,11 @@
  * Shared browser-test fixtures.
  *
  * `app` boots the real `src/native.ts` on a fresh disposable database for each
- * test: `seeded` uses the fictional example tournament (Piala Contoh, id 5,
- * active), `empty` starts from bare migrations. Choose with
+ * test: `seeded` uses the fictional example tournament (Piala Contoh, id 5),
+ * `empty` starts from bare migrations. Choose with
  * `test.use({ appData: 'empty' })`. `baseURL` follows the app, so
- * `page.goto('/tournament')` works.
+ * `page.goto('/turnamen/5/kategori')` works. The tournament is always part of
+ * the path: there is no "active" tournament to set up first.
  */
 import './env'
 import { test as base, expect, type Page } from '@playwright/test'
@@ -28,10 +29,10 @@ export interface App {
   readonly baseUrl: string
   /** Temp directory owned by this test (database, uploads, scratch files). */
   readonly dir: string
-  /** Direct API command: test setup, not UI. */
-  command(method: string, path: string, body?: unknown, tournamentId?: number): Promise<Response>
+  /** Direct API command: test setup, not UI. Paths include `/api/turnamen/:tid`. */
+  command(method: string, path: string, body?: unknown): Promise<Response>
   /** `command` that throws on a non-2xx answer and returns the JSON body. */
-  json<T = any>(method: string, path: string, body?: unknown, tournamentId?: number): Promise<T>
+  json<T = any>(method: string, path: string, body?: unknown): Promise<T>
   /** GET JSON from the API. */
   get<T = any>(path: string): Promise<T>
 }
@@ -57,12 +58,11 @@ export const test = base.extend<Fixtures>({
     const server = await startAppServer(database.dbFile)
     const baseUrl = server.baseUrl
 
-    async function command(method: string, path: string, body?: unknown, tournamentId?: number) {
+    async function command(method: string, path: string, body?: unknown) {
       return fetch(baseUrl + path, {
         method,
         headers: {
           accept: 'application/json',
-          ...(tournamentId ? { 'x-tournament-id': String(tournamentId) } : {}),
           ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -74,8 +74,8 @@ export const test = base.extend<Fixtures>({
         baseUrl,
         dir: database.dir,
         command,
-        async json<T = any>(method: string, path: string, body?: unknown, tournamentId?: number): Promise<T> {
-          const response = await command(method, path, body, tournamentId)
+        async json<T = any>(method: string, path: string, body?: unknown): Promise<T> {
+          const response = await command(method, path, body)
           if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`)
           return (await response.json()) as T
         },

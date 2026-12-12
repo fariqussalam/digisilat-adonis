@@ -1,33 +1,32 @@
 /**
  * Categories and registration from an empty database: individual and group
  * entries, a failed group save that keeps every row, edit/delete, and forms
- * opened under tournament A that must not write into B.
+ * opened under tournament A that save only into A, never into B.
  * Ported from tests/modules/registration-browser.test.ts (Puppeteer).
  */
 import { acceptDialogs, expect, test } from './fixtures'
 
 test.use({ appData: 'empty' })
 
-test('creates categories and participants, reports errors and rejects stale forms', async ({ page, app }) => {
+test('creates categories and participants, reports errors and keeps each form on its own tournament', async ({ page, app }) => {
   acceptDialogs(page)
-  const a = (await app.json('POST', '/api/tournaments', { nama: 'Piala Contoh', tempat: 'Jakarta', waktu: '2026' })).data.tournament.id as number
-  const b = (await app.json('POST', '/api/tournaments', { nama: 'Piala Kedua', tempat: 'Bandung', waktu: '2026' })).data.tournament.id as number
-  await app.json('POST', `/api/tournaments/${a}/activate`)
+  const a = (await app.json('POST', '/api/turnamen', { nama: 'Piala Contoh', tempat: 'Jakarta', waktu: '2026' })).data.tournament.id as number
+  const b = (await app.json('POST', '/api/turnamen', { nama: 'Piala Kedua', tempat: 'Bandung', waktu: '2026' })).data.tournament.id as number
 
-  await page.goto('/kategori')
+  await page.goto(`/turnamen/${a}/kategori`)
   for (const [type, name] of [['KONTINGEN', 'Garuda'], ['KELAS', 'A Putra'], ['JABATAN', 'Pelatih']] as const) {
     await page.locator(`button.js-kategori-create[data-type="${type}"]`).click()
     await page.locator('#kategori-dialog-nama').fill(name)
     await page.locator('.modal-content button[type=submit]').click()
     await expect(page.getByLabel(`Edit ${name}`)).toBeVisible()
   }
-  await page.goto('/kategori-seni/create')
+  await page.goto(`/turnamen/${a}/kategori-seni/create`)
   await page.locator('#nama').fill('Tunggal Contoh')
   await page.locator('#jenis').selectOption('TUNGGAL')
   await page.locator('button[type=submit]').click()
   await expect(page.getByLabel('Edit Tunggal Contoh')).toBeVisible()
 
-  const categories = await app.get('/api/categories')
+  const categories = await app.get(`/api/turnamen/${a}/categories`)
   const first = (type: string) => String(categories.data.typeList.find((item: any) => item.type === type).list[0].id)
   const kontingen = first('KONTINGEN')
   const kelas = first('KELAS')
@@ -39,7 +38,7 @@ test('creates categories and participants, reports errors and rejects stale form
     ['seni', 'Citra', 'kategoriSeni', seni],
     ['official', 'Dina', 'jabatan', jabatan],
   ] as const) {
-    await page.goto(`/peserta/create/${type}`)
+    await page.goto(`/turnamen/${a}/peserta/create/${type}`)
     await page.locator('#nama').fill(name)
     await page.locator(`select[name=${field}]`).selectOption(id)
     await page.locator('select[name=kontingen]').selectOption(kontingen)
@@ -48,7 +47,7 @@ test('creates categories and participants, reports errors and rejects stale form
   }
 
   // Group tanding: a missing class fails without saving either row or losing names.
-  await page.goto('/peserta/create-group/tanding')
+  await page.goto(`/turnamen/${a}/peserta/create-group/tanding`)
   await page.locator('select[name=kontingen]').selectOption(kontingen)
   const names = page.locator('input[name=nama]')
   await names.first().fill('Budi')
@@ -64,7 +63,7 @@ test('creates categories and participants, reports errors and rejects stale form
   await expect(page.getByLabel('Edit Eka')).toBeVisible()
 
   // Group seni, then edit and delete one member.
-  await page.goto('/peserta/create-group-seni')
+  await page.goto(`/turnamen/${a}/peserta/create-group-seni`)
   await page.locator('select[name=kontingen]').selectOption(kontingen)
   await names.first().fill('Fani')
   await page.locator('select[name=kategori]').first().selectOption(seni)
@@ -82,24 +81,19 @@ test('creates categories and participants, reports errors and rejects stale form
   await page.reload()
   await expect(page.getByLabel('Edit Gita')).toBeVisible()
 
-  // A form opened under A must not create an official in B after B is activated.
-  await page.goto('/peserta/create/official')
+  // A form opened under A saves into A only: B's official list stays empty.
+  await page.goto(`/turnamen/${a}/peserta/create/official`)
   await page.locator('#nama').fill('Tidak Boleh Pindah')
-  await app.json('POST', `/api/tournaments/${b}/activate`)
   await page.locator('button[type=submit]').click()
-  await expect(page.getByRole('alert')).toBeVisible()
-  await expect(page.locator('#nama')).toHaveValue('Tidak Boleh Pindah')
-  expect((await app.get('/api/participants/official')).data.officialList).toEqual([])
+  await expect(page.getByLabel('Edit Tidak Boleh Pindah')).toBeVisible()
+  expect((await app.get(`/api/turnamen/${b}/participants/official`)).data.officialList).toEqual([])
 
-  // Same for a category dialog.
-  await app.json('POST', `/api/tournaments/${a}/activate`)
-  await page.goto('/kategori')
+  // Same for a category dialog: the save lands in A, and B's categories stay empty.
+  await page.goto(`/turnamen/${a}/kategori`)
   await page.locator('button.js-kategori-create[data-type="KONTINGEN"]').click()
-  await page.locator('#kategori-dialog-nama').fill('Kontingen Salah')
-  await app.json('POST', `/api/tournaments/${b}/activate`)
+  await page.locator('#kategori-dialog-nama').fill('Kontingen Milik A')
   await page.locator('.modal-content button[type=submit]').click()
-  await expect(page.locator('.modal-content').getByRole('alert')).toBeVisible()
-  await expect(page.locator('#kategori-dialog-nama')).toHaveValue('Kontingen Salah')
-  const bCategories = await app.get('/api/categories')
+  await expect(page.getByLabel('Edit Kontingen Milik A')).toBeVisible()
+  const bCategories = await app.get(`/api/turnamen/${b}/categories`)
   expect(bCategories.data.typeList.flatMap((item: any) => item.list)).toEqual([])
 })

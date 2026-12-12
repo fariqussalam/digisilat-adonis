@@ -18,13 +18,13 @@ test('runs Tanding roles and publishes a Seni score to a separate display', asyn
   }
 
   try {
-    const admin = await open('/tanding/gelanggang/1')
+    const admin = await open('/turnamen/5/tanding/gelanggang/1')
     await admin.locator('button[data-id="13"]').first().click()
     await expect(admin.locator('button[data-id="13"][data-status="BELUM_DIMULAI"]').first()).toBeVisible()
 
-    const judge = await open('/tanding/gelanggang/1/juri')
-    await open('/tanding/gelanggang/1/dewan')
-    await open('/tanding/gelanggang/1/display')
+    const judge = await open('/turnamen/5/tanding/gelanggang/1/juri')
+    await open('/turnamen/5/tanding/gelanggang/1/dewan')
+    await open('/turnamen/5/tanding/gelanggang/1/display')
     await judge.locator('.js-tanding-juri-modal-submit').click()
     await judge.locator('.js-tanding-juri-tombol[data-sudut="merah"][data-poin="1"]').click()
     const redTotal = judge.locator('.js-tanding-juri__nilai-total[data-sudut="merah"]')
@@ -32,15 +32,15 @@ test('runs Tanding roles and publishes a Seni score to a separate display', asyn
     await judge.reload()
     await expect(redTotal).toHaveText('1')
 
-    const seniAdmin = await open('/seni/pool/1')
+    const seniAdmin = await open('/turnamen/5/seni/pool/1')
     // The pool page lists performance 4 in two sections; use the first, as before.
     await seniAdmin.locator('button[data-id="4"]').first().click()
     await expect(seniAdmin.locator('button[data-id="4"][data-status="BELUM_DIMULAI"]').first()).toBeVisible()
-    const display = await open('/seni/pool/1/display')
-    const dewan = await open('/seni/pool/1/dewan')
+    const display = await open('/turnamen/5/seni/pool/1/display')
+    const dewan = await open('/turnamen/5/seni/pool/1/dewan')
 
     // Before publication the display's data carries no judge scores.
-    const loader = await app.get('/api/live/seni/pools/1/display')
+    const loader = await app.get('/api/turnamen/5/live/seni/pools/1/display')
     expect(loader.data.initialPayload.dewanJuri).toBeUndefined()
 
     await dewan.locator('.js-seni-pengumuman-skor').click()

@@ -43,7 +43,7 @@ web/                 React + react-bootstrap + Eden client
 
 ## Where we are (2026-12-13)
 
-Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React (Vite) works end to end. The old `/api/v2` layer is gone. Flashwright browser tests cover tournament, registration, draw, schedule and live scoring. Still to reshape: everything in "Steps" below.
+Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React (Vite) works end to end. Every page and API route is under `/turnamen/:tid`; there is no active tournament. Routes are in `src/routes/<surface>.ts`, one handler per file in `src/handlers/`, rules in `src/service/`. Flashwright browser tests cover tournament, registration, draw, schedule and live scoring.
 
 ## Steps
 
@@ -53,9 +53,9 @@ Each step is one commit that leaves the app running.
 - [x] Remove CSRF.
 - [x] One Drizzle schema + one migration, `seed.ts`; delete `seed/*.sqlite` and the old `data/` database.
 - [x] Freeze uploads; delete `public/uploads`.
-- [ ] Tournament in the path; drop the active tournament.
+- [x] Tournament in the path; drop the active tournament.
 - [ ] Elysia fullstack dev server + Eden client; drop Vite and the hand-written API client.
-- [ ] `routes/` + `handlers/` + `service/`; drop `modules/` and `domain/`.
+- [x] `routes/` + `handlers/` + `service/`; drop `domain/` and the per-area `modules/` (left: `modules/api.ts`, `errors.ts`, `http.ts`, `outputs.ts`).
 - [ ] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
 - [ ] Dialog/toast library; one shared table component.
 - [ ] Print pages for jadwal, bagan, rekap, match result; Excel in code; drop templates, docx, puppeteer.
@@ -87,3 +87,7 @@ Found while porting. Not fixed on purpose.
 - Medal recap throws a 500 when a kontingen is not in the tournament (`src/domain/rekap.ts`).
 - The Seni pool admin page renders the "Hentikan Pertandingan" button twice.
 - Reopening Edit Turnamen right after saving shows the old values until a reload (uncontrolled inputs keep the cached first render).
+- The Seni kategori dropdown on Undian Seni has the placeholder "Pilih Kelas" (copied from Tanding).
+- Gelanggang schedule download filenames contain a stray space and dash (`jadwal-tanding-gelanggang -1-<ms>.docx`).
+- Schedule query params (`kelas`, `kategori`, `nomor_gelanggang`) have no validation.
+- The "Pengumuman Pemenang" buttons carried `data-url` attributes for routes that never existed (unused).
