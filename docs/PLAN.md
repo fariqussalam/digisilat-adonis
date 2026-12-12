@@ -52,7 +52,7 @@ Each step is one commit that leaves the app running.
 - [x] One doc, delete old docs, legacy folder and unimportant tests.
 - [x] Remove CSRF.
 - [x] One Drizzle schema + one migration, `seed.ts`; delete `seed/*.sqlite` and the old `data/` database.
-- [ ] Freeze uploads; delete `public/uploads`.
+- [x] Freeze uploads; delete `public/uploads`.
 - [ ] Tournament in the path; drop the active tournament.
 - [ ] Elysia fullstack dev server + Eden client; drop Vite and the hand-written API client.
 - [ ] `routes/` + `handlers/` + `service/`; drop `modules/` and `domain/`.
@@ -86,3 +86,4 @@ Found while porting. Not fixed on purpose.
 
 - Medal recap throws a 500 when a kontingen is not in the tournament (`src/domain/rekap.ts`).
 - The Seni pool admin page renders the "Hentikan Pertandingan" button twice.
+- Reopening Edit Turnamen right after saving shows the old values until a reload (uncontrolled inputs keep the cached first render).

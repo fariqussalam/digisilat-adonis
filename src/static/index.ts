@@ -9,8 +9,6 @@
  * - dotfiles are ignored (`dotfiles: 'ignore'`, `/lib/odometer-master/.gitignore`
  *   stays 404);
  * - path-traversal guards (`..`, NUL, backslash, encoded separators);
- * - `/uploads/<file>` is served from `config.paths.uploads` (legacy
- *   `public/uploads`);
  * - `/favicon.ico` is a 404: the file never existed at the public root
  *   (layout `pertandingan.edge:9-10` references it and got a 404 in legacy);
  * - Content-Type comes from `mime@1.4.1` — the exact version legacy `send`
@@ -42,7 +40,7 @@ const CACHE_CONTROL = 'public, max-age=0'
 export interface StaticFile {
   /** Absolute path that will be read. */
   readonly filePath: string
-  /** Root the request was resolved against (`public/` or `public/uploads`). */
+  /** Root the request was resolved against (`public/`). */
   readonly root: string
 }
 
@@ -66,16 +64,8 @@ export function resolveStaticFile(pathname: string): StaticFile | null {
   const relative = safeRelativePath(pathname)
   if (relative === null || relative === '') return null
 
-  let root: string
-  let relativeToRoot: string
-  if (relative === 'uploads' || relative.startsWith('uploads/')) {
-    root = config.paths.uploads
-    relativeToRoot = relative.slice('uploads/'.length)
-  } else {
-    root = config.paths.public
-    relativeToRoot = relative
-  }
-  if (!relativeToRoot) return null
+  const root = config.paths.public
+  const relativeToRoot = relative
 
   const filePath = resolve(root, relativeToRoot)
   if (!isInside(root, filePath)) return null

@@ -33,19 +33,15 @@ export function useCreateTournamentMutation() {
 
 export interface UpdateTournamentVariables {
   id: string | number
-  /** Present when a logo is replaced or removed. */
-  form?: FormData
-  /** Present for text-only edits (JSON). */
-  body?: UpdateTournamentBody
+  body: UpdateTournamentBody
 }
 
 export function useUpdateTournamentMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, form, body }: UpdateTournamentVariables) =>
+    mutationFn: ({ id, body }: UpdateTournamentVariables) =>
       apiWrite(tournamentApiPath(id), {
         method: 'PATCH',
-        form,
         body,
         schema: tournamentDetailResponseSchema,
       }),

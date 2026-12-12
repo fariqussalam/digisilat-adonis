@@ -273,14 +273,12 @@ describe('collectPesertaUndian + XLSX export', () => {
 })
 
 describe('hardened /file/download resolver', () => {
-  const roots = { exportedDir: '/srv/exported', uploadsDir: '/srv/public/uploads' }
+  const roots = { exportedDir: '/srv/exported' }
 
-  it('accepts only exported/<basename> (xlsx/docx/pdf) and public/uploads/<basename>', () => {
+  it('accepts only exported/<basename> (xlsx/docx/pdf)', () => {
     expect(resolveDownloadTarget('exported/Bagan-a.xlsx', roots)).toBe('/srv/exported/Bagan-a.xlsx')
     expect(resolveDownloadTarget('exported/jadwal.docx', roots)).toBe('/srv/exported/jadwal.docx')
     expect(resolveDownloadTarget('exported/sheet.pdf', roots)).toBe('/srv/exported/sheet.pdf')
-    expect(resolveDownloadTarget('public/uploads/logo.png', roots)).toBe('/srv/public/uploads/logo.png')
-    expect(resolveDownloadTarget('/uploads/logo.png', roots)).toBe('/srv/public/uploads/logo.png')
     expect(DOWNLOAD_EXPORT_EXTENSIONS).toEqual(['.xlsx', '.docx', '.pdf'])
   })
 

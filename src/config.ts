@@ -53,7 +53,6 @@ export const config = {
   paths: {
     root,
     public: join(root, 'public'),
-    uploads: resolve(root, process.env.UPLOADS_DIR ?? 'public/uploads'),
     templates: join(root, 'templates'),
     exported: resolve(root, process.env.EXPORTED_DIR ?? 'exported'),
     data: join(root, 'data'),

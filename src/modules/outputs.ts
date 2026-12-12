@@ -16,7 +16,6 @@ import { renderPdf } from '../exports/pdf'
 export interface OutputsOptions {
   database?: () => Db
   exportedDir?: string
-  uploadsDirectory?: string
   /** Allows isolated tests to verify PDF requests without launching a browser. */
   renderPdf?: (url: string) => Promise<Buffer>
 }
@@ -66,7 +65,7 @@ export function createOutputsModule(options: OutputsOptions = {}) {
       return new Response('Gagal membuat berkas.', { status: 500 })
     })
     .get('/file/download', async ({ query }) => {
-      const target = resolveDownloadTarget(query.filename, { exportedDir: options.exportedDir, uploadsDir: options.uploadsDirectory })
+      const target = resolveDownloadTarget(query.filename, { exportedDir: options.exportedDir })
       if (!target) throw new ApiError('NOT_FOUND', 'Berkas tidak ditemukan.')
       // A symlink inside an allowed directory must not escape that directory.
       try {

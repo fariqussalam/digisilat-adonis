@@ -50,8 +50,6 @@ export interface TournamentsModuleOptions {
    * disposable imported seed so they never touch `data/digisilat.sqlite`.
    */
   readonly database?: () => Db
-  /** Logo destination override (tests); defaults to `public/uploads`. */
-  readonly uploadsDirectory?: string
 }
 
 /** `null`/`false` from the service means "row missing", mapped to a 404. */
@@ -104,16 +102,10 @@ export function createTournamentsModule(options: TournamentsModuleOptions = {}) 
       )
       .patch(
         '/:id',
-        async ({ params, body, request }) => {
+        ({ params, body }) => {
           const db = database()
-          // Check existence before writing an uploaded file (no orphan logos
-          // for a missing row); the update itself is still the authority.
-          requireTournament(getTournamentDetail(db, params.id), 'Turnamen tidak ditemukan.')
-          const input = await parseTournamentUpdate(
-            body,
-            request.headers.get('content-type') ?? '',
-            { uploadsDirectory: options.uploadsDirectory },
-          )
+          // Logo upload is frozen until the Rust FS integration; only text fields change.
+          const input = parseTournamentUpdate(body)
           return {
             data: {
               tournament: requireTournament(

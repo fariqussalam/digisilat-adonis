@@ -559,7 +559,6 @@ export const DOWNLOAD_EXPORT_EXTENSIONS = ['.xlsx', '.docx', '.pdf'] as const
  *
  * Allowed forms (basename only — no subdirectories, no traversal):
  *   - `exported/<name>.(xlsx|docx|pdf)`
- *   - `public/uploads/<name>`
  *
  * Everything else (`.env`, `database/digisilat.sqlite`, `../../etc/passwd`,
  * absolute paths, encoded separators, NUL bytes) is rejected. The legacy
@@ -568,16 +567,12 @@ export const DOWNLOAD_EXPORT_EXTENSIONS = ['.xlsx', '.docx', '.pdf'] as const
  */
 export function resolveDownloadTarget(
   filename: string | null | undefined,
-  roots: { exportedDir?: string; uploadsDir?: string } = {},
+  roots: { exportedDir?: string } = {},
 ): string | null {
   if (!filename) return null
   if (filename.includes('\0')) return null
 
   const exportedDir = roots.exportedDir ?? config.paths.exported
-  const uploadsDir = roots.uploadsDir ?? config.paths.uploads
-
-  // Accept the DB-style `/uploads/<name>` form too: a leading slash is not a
-  // path escape, it is how `tournament.logo_1` stores the URL.
   const value = filename.startsWith('/') ? filename.slice(1) : filename
   const slash = value.indexOf('/')
   if (slash <= 0) {
@@ -591,12 +586,6 @@ export function resolveDownloadTarget(
   let root: string
   if (prefix === 'exported') {
     root = exportedDir
-  } else if (prefix === 'uploads') {
-    root = uploadsDir
-  } else if (prefix === 'public' && rest.toLowerCase().startsWith('uploads/')) {
-    prefix = 'uploads'
-    rest = rest.slice('uploads/'.length)
-    root = uploadsDir
   } else {
     return null
   }

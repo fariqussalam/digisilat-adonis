@@ -19,8 +19,6 @@ import { createTournamentsModule } from './tournaments/routes'
 export interface ApiModuleOptions {
   /** Injectable database for tests; defaults to the app-wide handle. */
   readonly database?: () => Db
-  /** Injectable upload directory for tests; defaults to `public/uploads`. */
-  readonly uploadsDirectory?: string
   /** Injectable export directory for tests; defaults to `exported/`. */
   readonly exportedDir?: string
 }
