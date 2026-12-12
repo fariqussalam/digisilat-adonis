@@ -1,7 +1,9 @@
 {
   "compilerOptions": {
     "lib": [
-      "ESNext"
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
     ],
     "target": "ESNext",
     "module": "ESNext",
@@ -26,17 +28,19 @@
     },
     "types": [
       "bun"
-    ]
+    ],
+    "jsx": "react-jsx"
   },
   "include": [
     "src/**/*.ts",
     "shared/**/*.ts",
+    "web/src/**/*.ts",
+    "web/src/**/*.tsx",
     "tests/**/*.ts",
     "e2e/**/*.ts",
     "playwright.config.ts"
   ],
   "exclude": [
-    "legacy",
     "node_modules",
     "public"
   ]

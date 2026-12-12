@@ -3,13 +3,9 @@
  * Keys include the tournament id so two tournaments never share a cache entry.
  */
 import { useQuery } from '@tanstack/react-query'
-import {
-  kategoriListResponseSchema,
-  kategoriResourceResponseSchema,
-  type KategoriType,
-} from '@shared/kategori'
-import { fetchScreen } from '../../api'
-import { apiBase, useTid } from '../../lib/tournament'
+import type { KategoriType } from '@shared/kategori'
+import { api, unwrap } from '../../lib/eden'
+import { useTid } from '../../lib/tournament'
 
 export const categoryKeys = {
   all: (tid: number) => ['categories', tid] as const,
@@ -22,7 +18,7 @@ export function useCategoriesQuery() {
   const tid = useTid()
   return useQuery({
     queryKey: categoryKeys.list(tid),
-    queryFn: ({ signal }) => fetchScreen(`${apiBase(tid)}/categories`, kategoriListResponseSchema, { signal }),
+    queryFn: () => unwrap(api.turnamen({ tid }).categories.get()),
   })
 }
 
@@ -30,8 +26,7 @@ export function useCategoryQuery(type: KategoriType, id: string) {
   const tid = useTid()
   return useQuery({
     queryKey: categoryKeys.detail(tid, type, id),
-    queryFn: ({ signal }) =>
-      fetchScreen(`${apiBase(tid)}/categories/${type}/${id}`, kategoriResourceResponseSchema, { signal }),
+    queryFn: () => unwrap(api.turnamen({ tid }).categories({ type })({ id }).get()),
     enabled: id !== '',
   })
 }

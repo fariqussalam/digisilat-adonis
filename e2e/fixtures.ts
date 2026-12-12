@@ -10,10 +10,8 @@
  */
 import './env'
 import { test as base, expect, type Page } from '@playwright/test'
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  REPO_ROOT,
   createEmptyDatabase,
   createTempDatabase,
   startAppServer,
@@ -46,9 +44,6 @@ interface Fixtures {
   pageErrors: string[]
 }
 
-if (!existsSync(join(REPO_ROOT, 'web', 'dist', 'index.html'))) {
-  throw new Error('web/dist is missing: run `bun run web:build` before the browser suite')
-}
 
 export const test = base.extend<Fixtures>({
   appData: ['seeded', { option: true }],

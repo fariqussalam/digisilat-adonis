@@ -93,3 +93,6 @@ export function createApiModule(options: ApiModuleOptions = {}) {
   routes = app.routes
   return app
 }
+
+/** The API's type, for the Eden client in web/src/lib/eden.ts. */
+export type Api = ReturnType<typeof createApiModule>

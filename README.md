@@ -6,9 +6,8 @@ Bun + Elysia + SQLite + Socket.IO + React. The rewrite plan and its status are i
 ## Run
 
 ```sh
-bun install && bun run web:install
-bun run web:build
-APP_KEY=any-long-random-string bun run dev   # http://localhost:3333
+bun install
+APP_KEY=any-long-random-string bun run dev   # http://localhost:3333 (refresh the browser after edits)
 ```
 
 | Variable | Default | Purpose |
@@ -22,5 +21,5 @@ APP_KEY=any-long-random-string bun run dev   # http://localhost:3333
 
 ```sh
 bun test            # rules and live recovery
-bun run test:e2e    # browser run (Flashwright), needs web:build first
+bun run test:e2e    # browser run (Flashwright)
 ```

@@ -8,7 +8,7 @@ import { finalizeResponse, internalServerErrorResponse, notFoundResponse } from 
 import { createApiModule } from './modules/api'
 import { createRealtime } from './realtime'
 import { handleStatic } from './static'
-import { serveWebApp } from './web-serve'
+import webApp from '../web/index.html'
 
 export interface StartNativeOptions {
   port?: number
@@ -28,6 +28,10 @@ export async function startNative(options: StartNativeOptions = {}) {
     port: options.port ?? config.port,
     hostname: options.hostname ?? config.host,
     maxRequestBodySize: config.limits.bodyMaxBytes,
+    // React pages: Bun bundles web/index.html on demand. Hot reload stays off: Bun's HMR
+    // runtime breaks on a circular import inside TanStack Router (replaceRouteChunk).
+    routes: { '/': webApp, '/turnamen': webApp, '/turnamen/*': webApp },
+    development: config.env === 'development' ? { hmr: false } : false,
     ...(realtime ? { idleTimeout: realtime.handler.idleTimeout, websocket: realtime.handler.websocket } : {}),
     async fetch(request, bunServer) {
       if (!basicAuthAllows(request)) return basicAuthChallenge()
@@ -44,8 +48,6 @@ export async function startNative(options: StartNativeOptions = {}) {
           return finalizeResponse(await api.fetch(request))
         }
         if (isOutputPath(path)) return finalizeResponse(await outputs.fetch(request))
-        const web = await serveWebApp(request)
-        if (web) return finalizeResponse(web)
         const asset = await handleStatic(request)
         if (asset) return finalizeResponse(asset)
         return finalizeResponse(notFoundResponse())

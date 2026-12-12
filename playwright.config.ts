@@ -1,7 +1,7 @@
 /**
  * Browser acceptance suite (Flashwright, a faster drop-in fork of Playwright).
  *
- * Run with `bun run test:e2e` after `bun run web:build`. Each test boots its own
+ * Run with `bun run test:e2e`. Each test boots its own
  * server on a disposable database (see e2e/fixtures.ts), so tests run in
  * parallel without sharing state. Files are named `*.e2e.ts` so `bun test`
  * never picks them up.

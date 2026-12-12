@@ -1,21 +1,15 @@
 /** Category mutations for the tournament in the URL. */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  kategoriCommandResponseSchema,
-  kategoriResourceResponseSchema,
-  type KategoriType,
-  type KategoriWriteBody,
-} from '@shared/kategori'
-import { apiWrite } from '../../lib/api-client'
-import { apiBase, useTid } from '../../lib/tournament'
+import type { KategoriType, KategoriWriteBody } from '@shared/kategori'
+import { api, unwrap } from '../../lib/eden'
+import { useTid } from '../../lib/tournament'
 import { categoryKeys } from './queries'
 
 export function useCreateCategoryMutation() {
   const tid = useTid()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ body }: { body: KategoriWriteBody }) =>
-      apiWrite(`${apiBase(tid)}/categories`, { method: 'POST', body, schema: kategoriResourceResponseSchema }),
+    mutationFn: ({ body }: { body: KategoriWriteBody }) => unwrap(api.turnamen({ tid }).categories.post(body)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: categoryKeys.list(tid) }),
   })
 }
@@ -31,11 +25,7 @@ export function useUpdateCategoryMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ type, id, body }: UpdateCategoryVariables) =>
-      apiWrite(`${apiBase(tid)}/categories/${type}/${encodeURIComponent(String(id))}`, {
-        method: 'PATCH',
-        body,
-        schema: kategoriResourceResponseSchema,
-      }),
+      unwrap(api.turnamen({ tid }).categories({ type })({ id }).patch(body)),
     onSuccess: (_response, variables) => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.list(tid) })
       queryClient.invalidateQueries({ queryKey: categoryKeys.detail(tid, variables.type, variables.id) })
@@ -48,10 +38,7 @@ export function useDeleteCategoryMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ type, id }: { type: KategoriType; id: string | number }) =>
-      apiWrite(`${apiBase(tid)}/categories/${type}/${encodeURIComponent(String(id))}`, {
-        method: 'DELETE',
-        schema: kategoriCommandResponseSchema,
-      }),
+      unwrap(api.turnamen({ tid }).categories({ type })({ id }).delete()),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: categoryKeys.list(tid) }),
   })
 }

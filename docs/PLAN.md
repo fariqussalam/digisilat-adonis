@@ -19,7 +19,7 @@ An operator opens an empty app and runs a Pencak Silat tournament (Tanding and S
 
 ```
 src/
-  server.ts          Elysia app: API, Socket.IO, and the React pages (fullstack dev server, no Vite)
+  native.ts          Bun.serve: Elysia API, Socket.IO, and the React pages (HTML import, no Vite)
   routes/
     admin.ts         tournaments, kontingen, kelas, peserta, officials
     draw.ts          undian and bracket
@@ -54,7 +54,8 @@ Each step is one commit that leaves the app running.
 - [x] One Drizzle schema + one migration, `seed.ts`; delete `seed/*.sqlite` and the old `data/` database.
 - [x] Freeze uploads; delete `public/uploads`.
 - [x] Tournament in the path; drop the active tournament.
-- [ ] Elysia fullstack dev server + Eden client; drop Vite and the hand-written API client.
+- [x] Bun serves the React pages directly (HTML import, no Vite, no build step). Hot reload is off: Bun's HMR breaks on TanStack Router's circular import.
+- [ ] Eden client everywhere; drop the hand-written API client (`fetchScreen`, `apiWrite`). Categories done.
 - [x] `routes/` + `handlers/` + `service/`; drop `domain/` and the per-area `modules/` (left: `modules/api.ts`, `errors.ts`, `http.ts`, `outputs.ts`).
 - [ ] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
 - [ ] Dialog/toast library; one shared table component.

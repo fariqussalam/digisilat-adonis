@@ -6,7 +6,6 @@
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/native.ts",
-    "native": "bun src/native.ts",
     "start": "bun src/native.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
@@ -14,21 +13,26 @@
     "db:generate": "drizzle-kit generate && bun src/db/strictify.ts",
     "db:migrate": "bun src/db/migrate.ts",
     "db:seed": "bun src/db/seed.ts",
-    "verify": "bun run typecheck && bun run web:build && bun test && bun run test:e2e",
-    "web:dev": "cd web && bun run dev",
-    "web:build": "cd web && bun run build",
-    "web:install": "cd web && bun install",
+    "verify": "bun run typecheck && bun test && bun run test:e2e",
     "test:e2e": "bunx --bun playwright test"
   },
   "dependencies": {
+    "@elysiajs/eden": "^1.4.9",
     "@socket.io/bun-engine": "0.1.2",
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-router": "^1.171.0",
     "drizzle-orm": "0.45.4",
     "easy-template-x": "8.1.1",
     "elysia": "1.4.32",
     "exceljs": "4.4.0",
+    "feather-icons": "^4.29.2",
     "mime": "1.4.1",
     "puppeteer-core": "26.1.0",
+    "react": "^19.3.1",
+    "react-data-table-component": "8.13.0",
+    "react-dom": "^19.3.1",
     "socket.io": "4.8.4",
+    "socket.io-client": "4.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -36,6 +40,8 @@
     "@types/bun": "latest",
     "drizzle-kit": "0.31.11",
     "socket.io-client": "4.8.4",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
   }
 }
