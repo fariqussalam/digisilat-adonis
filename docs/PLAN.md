@@ -1,0 +1,88 @@
+# DigiSilat rewrite
+
+This is the only project document. Update it in the same commit as the work. Delete anything that is no longer true.
+
+## North star
+
+An operator opens an empty app and runs a Pencak Silat tournament (Tanding and Seni) from registration to medal table. Judges, dewan and spectators see the right screen in their own browser, even after a refresh. The code is small enough for one person to read in an afternoon.
+
+## Principles
+
+1. **Port, don't fix.** Move behavior across as it is. When you find a bug, add it to the bug list below and keep porting. Fixing while rewriting is how we lost months.
+2. **Delete first.** If something isn't needed to run a tournament, remove it. Git keeps history.
+3. **Code over files.** Templates, brackets, seed data and spreadsheet layouts are TypeScript, not docx, xlsx, json or sqlite files.
+4. **One way to do each thing.** One server, one API client, one table component, one dialog, one toast.
+5. **Few tests, real ones.** Scoring, bracket, draw, live recovery, and one browser run of a full tournament. Run only the tests for what you changed.
+6. **Ask before** adding auth, changing a competition rule, or deleting user data that isn't listed here.
+
+## Target shape
+
+```
+src/
+  server.ts          Elysia app: API, Socket.IO, and the React pages (fullstack dev server, no Vite)
+  routes/
+    admin.ts         tournaments, kontingen, kelas, peserta, officials
+    draw.ts          undian and bracket
+    schedule.ts      jadwal tanding and seni
+    match.ts         live tanding and seni (HTTP side)
+    recap.ts         rekap, medals, Excel download
+  handlers/          one file per route, e.g. tournament_get_handler.ts; Drizzle queries inline when simple
+  service/           rules by subject: tournament.ts, bracket.ts, draw.ts, tanding.ts, seni.ts, recap.ts
+  db/schema.ts       one schema, one migration, seed.ts
+  realtime/          Socket.IO live scoring
+web/                 React + react-bootstrap + Eden client
+```
+
+- **Tournament in the path:** `/turnamen/:id/...` for every page and API route. No "active tournament".
+- **No CSRF, no login** for now. Optional shared password (`APP_BASIC_AUTH`) and signed judge/display links stay.
+- **Uploads are frozen** (logo upload commented out) until the Rust FS integration.
+- **Downloads** are built on request and streamed to the browser. Nothing is written to disk.
+- **Printouts** (jadwal, bagan, rekap, match result per dewan) are React print pages; the operator uses Save as PDF. **Excel** is built in code with exceljs. No docx, no headless Chrome.
+- **UI:** official `bootstrap` + `react-bootstrap`, no vendored CSS. Shared table component. A bracket renderer from an existing library.
+- **Bracket:** standard single elimination with byes. **Draw:** shuffle and place, nothing clever.
+
+## Where we are (2026-12-13)
+
+Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React (Vite) works end to end. The old `/api/v2` layer is gone. Flashwright browser tests cover tournament, registration, draw, schedule and live scoring. Still to reshape: everything in "Steps" below.
+
+## Steps
+
+Each step is one commit that leaves the app running.
+
+- [x] One doc, delete old docs, legacy folder and unimportant tests.
+- [ ] Remove CSRF.
+- [ ] One Drizzle schema + one migration, `seed.ts`; delete `seed/*.sqlite` and the old `data/` database.
+- [ ] Freeze uploads; delete `public/uploads`.
+- [ ] Tournament in the path; drop the active tournament.
+- [ ] Elysia fullstack dev server + Eden client; drop Vite and the hand-written API client.
+- [ ] `routes/` + `handlers/` + `service/`; drop `modules/` and `domain/`.
+- [ ] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
+- [ ] Dialog/toast library; one shared table component.
+- [ ] Print pages for jadwal, bagan, rekap, match result; Excel in code; drop templates, docx, puppeteer.
+- [ ] Bracket: proper single elimination; bracket template in TS; bracket renderer library; simple draw.
+- [ ] One Flashwright run of a full Tanding + Seni tournament from an empty database.
+- [ ] README.
+
+## Rules decided by Fariq (2026-12-12), to apply after the port
+
+Tanding:
+- T1. 5 entrants: hide the empty-vs-empty phantom match from schedule, numbering and printouts.
+- T2. Reset Gelanggang clears arena and partai assignments only; winners, scores and statuses stay.
+- T3. Judges can score anytime (no timer check); the dewan deletes wrong entries.
+- T4. Announcing finishes a match. The winner can be corrected until the next-round match starts, then refused with a message. Advance exactly once.
+- T5. Semifinal losers get bronze. 3 entrants: one bronze. 2 entrants: gold and silver, no crash.
+- T6. Tab B submitting a draw after tab A locked it shows **Undian Dikunci**. An unsupported Excel size shows an error, not an empty file.
+
+Seni:
+- S1. Tie: fewer dewan penalties ranks higher; still equal shares the place. Second tiebreak is open.
+- S2. Any judge's DIS removes the performer from ranking and medals; display shows Diskualifikasi.
+- S3. Reset keeps the original behavior (clears pool and performer number; scores stay).
+- S4. After publication, the display shows corrected scores live.
+- S5. Build the Seni medal table from the ranking and include it in the kontingen recap.
+
+## Bug list
+
+Found while porting. Not fixed on purpose.
+
+- Medal recap throws a 500 when a kontingen is not in the tournament (`src/domain/rekap.ts`).
+- The Seni pool admin page renders the "Hentikan Pertandingan" button twice.

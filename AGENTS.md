@@ -1,6 +1,6 @@
 # DigiSilat agent instructions
 
-Read [the native Bun and TypeScript plan](docs/NATIVE_BUN_PLAN.md) before migration work. Follow the assigned scope. Keep each change runnable. Explain decisions in plain English.
+Read [the plan](docs/PLAN.md) before any work; it is the only project document. Follow the assigned scope. Keep each change runnable. Explain decisions in plain English.
 
 ## Think independently
 
