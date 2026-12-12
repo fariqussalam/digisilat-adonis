@@ -38,7 +38,7 @@ function currentSearch(): string {
   return typeof window === 'undefined' ? '' : window.location.search
 }
 
-/** `/api/v2/screens/tanding/gelanggang/:nomor` — the operator page. */
+/** `/api/live/tanding/arenas/:nomor` — the operator page. */
 export function useTandingGelanggangScreen(nomorGelanggang: string) {
   return useQuery({
     queryKey: tandingGelanggangQueryKey(nomorGelanggang),
@@ -51,7 +51,7 @@ export function useTandingGelanggangScreen(nomorGelanggang: string) {
   })
 }
 
-/** `/api/v2/screens/tanding/halaman/:nomor/:halaman` — one role screen. */
+/** `/api/live/tanding/arenas/:nomor/:halaman` — one role screen. */
 export function useTandingHalamanScreen(
   nomorGelanggang: string,
   halaman: TandingHalamanName,

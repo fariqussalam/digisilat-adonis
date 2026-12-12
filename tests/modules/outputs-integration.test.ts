@@ -17,7 +17,7 @@ beforeAll(async () => {
   fixture = importSeedIntoTemp()
   fixture.handle.client.exec("UPDATE pertandingan SET status='BERJALAN' WHERE id=13; UPDATE pertandingan_seni SET status='BERJALAN' WHERE id=4; UPDATE tournament SET jadwal_generated=0 WHERE id=5")
   server = await startAppServer(fixture.dbFile)
-  const session = await fetch(`${server.baseUrl}/api/v2/csrf`)
+  const session = await fetch(`${server.baseUrl}/api/csrf`)
   token = ((await session.json()) as { data: { token: string } }).data.token
   cookie = session.headers.getSetCookie().map((item) => item.split(';')[0]).join('; ')
   const libs = await resolveChromiumLibraryPath()

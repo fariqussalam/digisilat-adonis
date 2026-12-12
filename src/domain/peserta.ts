@@ -78,11 +78,6 @@ export function isPesertaFormType(value: unknown): value is PesertaFormType {
   return value === 'tanding' || value === 'seni' || value === 'official'
 }
 
-/** The `request.only([...])` field list for a posted type. */
-export function pesertaTypeProps(type: unknown): readonly string[] | undefined {
-  return isPesertaFormType(type) ? TYPE_PROPS[type] : undefined
-}
-
 /* ------------------------------------------------------------------------- */
 /* Lists                                                                      */
 /* ------------------------------------------------------------------------- */

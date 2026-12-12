@@ -165,7 +165,7 @@ export function useSeniHalamanQuery(
 }
 
 /**
- * Read-only pool schedule. Owned by pages-jadwal (`src/api/screens/jadwal.ts`);
+ * Read-only pool schedule. Owned by pages-jadwal (`src/modules/schedules/screens.ts`);
  * the pool variant is the same data as `/pertandingan/lihat-jadwal/pool/:n`.
  * `null` asks for the unfiltered `/seni/jadwal` list.
  */

@@ -1,6 +1,9 @@
 /**
- * Typed schedule writes.
+ * Typed schedule API.
  *
+ *   GET    /api/schedules/tanding?kelas=
+ *   GET    /api/schedules/seni?kategori=
+ *   GET    /api/schedules/seni/pools[/:nomor_pool]   read-only pool schedule
  *   POST   /api/schedules/tanding/generate
  *   PATCH  /api/schedules/tanding/settings
  *   PATCH  /api/schedules/tanding/matches/:id
@@ -39,6 +42,7 @@ import {
   updateTandingMatch,
   updateTandingSettings,
 } from './service'
+import { loadJadwalSeniScreen, loadJadwalTandingScreen, loadSeniJadwalScreen } from './screens'
 
 const matchParamsSchema = z.object({
   id: z.coerce
@@ -64,6 +68,10 @@ export function createSchedulesModule(options: SchedulesModuleOptions = {}) {
       guardUnsafeRequest(request)
       if (request.method !== 'GET' && request.method !== 'HEAD') guardTournamentScope(request, database())
     })
+    .get('/tanding', ({ query }) => ({ data: loadJadwalTandingScreen(query.kelas ?? null, database()) }))
+    .get('/seni', ({ query }) => ({ data: loadJadwalSeniScreen(query.kategori ?? null, database()) }))
+    .get('/seni/pools', () => ({ data: loadSeniJadwalScreen(null, database()) }))
+    .get('/seni/pools/:nomor_pool', ({ params }) => ({ data: loadSeniJadwalScreen(params.nomor_pool, database()) }))
     .post('/tanding/generate', () => ({ data: generateTandingSchedule(database()) }), {
       response: scheduleGenerateResponseSchema,
     })

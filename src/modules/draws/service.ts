@@ -26,7 +26,7 @@ import {
   exportUndianXlsx,
   lockUndian,
 } from '../../domain/undian'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 import { BracketExportError } from '../../exports/xlsx'
 import type {
   DrawBody,

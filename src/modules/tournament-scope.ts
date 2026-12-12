@@ -1,6 +1,6 @@
 import { findActiveTournament } from '../db/repos'
 import type { Db } from '../db/client'
-import { ApiError } from '../api/errors'
+import { ApiError } from './errors'
 
 /** Reject a form submitted after another tab switched the active tournament. */
 export function guardTournamentScope(request: Request, database: Db): void {

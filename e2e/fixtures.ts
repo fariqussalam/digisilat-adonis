@@ -18,7 +18,7 @@ import {
   startAppServer,
 } from '../tests/support/server'
 
-const CSRF_PATH = '/api/v2/csrf'
+const CSRF_PATH = '/api/csrf'
 
 export interface ApiCall {
   method: string

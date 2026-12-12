@@ -1,5 +1,5 @@
 /**
- * Tournament contracts shared by `GET /api/v2/screens/tournaments` and the
+ * Tournament contracts shared by `GET /api/tournaments` and the
  * React screen that consumes it.
  *
  * The DTO is deliberately a *projection* of the `tournament` row, not the row:
@@ -35,7 +35,7 @@ export const tournamentListSchema = z.strictObject({
 
 export type TournamentList = z.infer<typeof tournamentListSchema>
 
-/** Full success envelope for `GET /api/v2/screens/tournaments`. */
+/** Full success envelope for `GET /api/tournaments`. */
 export const tournamentListResponseSchema = apiResponseSchema(tournamentListSchema)
 
 export type TournamentListResponse = z.infer<typeof tournamentListResponseSchema>
@@ -126,20 +126,6 @@ export type TournamentCommandResponse = z.infer<typeof tournamentCommandResponse
 /* Edit screen                                                                */
 /* ------------------------------------------------------------------------- */
 
-/**
- * `GET /api/v2/screens/tournament/form/:id` (Edge `/tournament/edit/:id`).
- *
- * The edit form needs the current values plus the two logo URLs; the handler
- * treats a missing `url_logo_n` as "replace", so the screen has to know which
- * logos exist before it can render the hidden keep-logo inputs.
- */
-export const TOURNAMENT_EDIT_SCREEN_PATH = '/api/v2/screens/tournament/form/:id'
-
-/** Build the edit-screen URL (`:id` substituted, URI-encoded). */
-export function tournamentEditScreenPath(id: string | number): string {
-  return TOURNAMENT_EDIT_SCREEN_PATH.replace(':id', encodeURIComponent(String(id)))
-}
-
 export const tournamentEditRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -158,7 +144,7 @@ export const tournamentEditPayloadSchema = z.strictObject({
 
 export type TournamentEditPayload = z.infer<typeof tournamentEditPayloadSchema>
 
-/** Full success envelope for `GET /api/v2/screens/tournament/form/:id`. */
+/** Full success envelope for `GET /api/tournaments/:id`. */
 export const tournamentEditResponseSchema = apiResponseSchema(tournamentEditPayloadSchema)
 
 export type TournamentEditResponse = z.infer<typeof tournamentEditResponseSchema>

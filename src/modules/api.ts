@@ -1,8 +1,8 @@
 import { createLiveModule } from './live/routes'
 import { Elysia } from 'elysia'
-import { apiErrorResponse, apiSuccessResponse } from '../../shared/http'
-import { ROUTES } from '../api/routes'
-import { isApiError } from '../api/errors'
+import { apiErrorResponse } from '../../shared/http'
+import { loadCsrfBootstrap } from './csrf'
+import { isApiError } from './errors'
 import type { Db } from '../db/client'
 import {
   allowedMethodsForPath,
@@ -89,6 +89,7 @@ export function createApiModule(options: ApiModuleOptions = {}) {
       console.error('[api] unhandled error:', error)
       return jsonInternal()
     })
+    .get('/csrf', ({ request }) => loadCsrfBootstrap(request))
     .use(createTournamentsModule(options))
     .use(createCategoriesModule(options))
     .use(createParticipantsModule(options))
@@ -96,13 +97,6 @@ export function createApiModule(options: ApiModuleOptions = {}) {
     .use(createSchedulesModule(options))
     .use(createRecapsModule(options))
     .use(createLiveModule(options))
-
-  for (const screen of ROUTES) {
-    app.get(screen.path.slice('/api'.length), async ({ request, params }) => {
-      const data = await screen.load({ request, params, database: options.database?.() })
-      return data instanceof Response ? data : apiSuccessResponse(data)
-    })
-  }
 
   routes = app.routes
   return app

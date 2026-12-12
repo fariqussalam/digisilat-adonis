@@ -4,7 +4,7 @@
  *
  * Route-level tests (`tournaments.test.ts`) prove the handlers; this one proves
  * the listener wiring in `src/app.ts` actually reaches Elysia and that the old
- * `/api/v2` surface still answers through the same process.
+ * `/api` surface answers through the same process.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import {
@@ -32,7 +32,7 @@ function url(path: string): string {
 }
 
 async function session(): Promise<{ token: string; cookie: string }> {
-  const response = await fetch(url('/api/v2/csrf'))
+  const response = await fetch(url('/api/csrf'))
   const body = (await response.json()) as { data: { token: string } }
   const cookie = response.headers
     .getSetCookie()

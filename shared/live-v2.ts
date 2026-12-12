@@ -26,7 +26,7 @@ import { z } from 'zod'
 export const LIVE_NAMESPACE = '/live'
 
 /** Token endpoint for the `/live` handshake. */
-export const LIVE_TOKEN_PATH = '/api/v2/live/token'
+export const LIVE_TOKEN_PATH = '/api/live/token'
 
 /** Signed room-token lifetime (8 h — a tournament day with margin). */
 export const LIVE_TOKEN_TTL_SECONDS = 8 * 60 * 60
@@ -64,7 +64,7 @@ export interface LiveTokenClaims {
   exp: number
 }
 
-/** `GET /api/v2/live/token` response. */
+/** `GET /api/live/token` response. */
 export const liveTokenResponseSchema = z.strictObject({
   token: z.string().min(1),
   expiresAt: z.number().int(),

@@ -1,5 +1,5 @@
 /**
- * Jadwal + rekap contracts shared by the `/api/v2/screens/*` loaders and the
+ * Jadwal + rekap contracts shared by the API read routes and the
  * React screens that consume them.
  *
  * The DTOs are *projections* of the domain rows: only the columns the legacy
@@ -29,15 +29,12 @@ import { apiResponseSchema } from './http'
 /* Screen paths (single source of truth for server + client)                  */
 /* ------------------------------------------------------------------------- */
 
-export const JADWAL_TANDING_SCREEN_PATH = '/api/v2/screens/jadwal-tanding'
-export const JADWAL_SENI_SCREEN_PATH = '/api/v2/screens/jadwal-seni'
+export const JADWAL_TANDING_SCREEN_PATH = '/api/schedules/tanding'
+export const JADWAL_SENI_SCREEN_PATH = '/api/schedules/seni'
 /** The read-only pool page `/pertandingan/lihat-jadwal/pool/:nomor_pool`. */
-export const SENI_JADWAL_SCREEN_PATH = '/api/v2/screens/seni-jadwal/pool/:nomor_pool'
+export const SENI_JADWAL_SCREEN_PATH = '/api/schedules/seni/pools/:nomor_pool'
 /** The unfiltered `/seni/jadwal` variant (no pool param). */
-export const SENI_JADWAL_ALL_SCREEN_PATH = '/api/v2/screens/seni-jadwal'
-export const REKAP_JUARA_SCREEN_PATH = '/api/v2/screens/rekap-juara'
-export const REKAP_MEDALI_SCREEN_PATH = '/api/v2/screens/rekap-medali'
-export const REKAP_MEDALI_SENI_SCREEN_PATH = '/api/v2/screens/rekap-medali-seni'
+export const SENI_JADWAL_ALL_SCREEN_PATH = '/api/schedules/seni/pools'
 
 /* ------------------------------------------------------------------------- */
 /* Shared references                                                          */
@@ -132,7 +129,7 @@ export const jadwalTandingRondeSchema = z.strictObject({
 
 export type JadwalTandingRonde = z.infer<typeof jadwalTandingRondeSchema>
 
-/** `GET /api/v2/screens/jadwal-tanding` data payload. */
+/** `GET /api/schedules/tanding` data payload. */
 export const jadwalTandingScreenSchema = z.strictObject({
   tournament: scheduleTournamentSchema,
   kelasList: z.array(namedRefSchema),
@@ -176,7 +173,7 @@ export const seniMatchRowSchema = z.strictObject({
 
 export type SeniMatchRow = z.infer<typeof seniMatchRowSchema>
 
-/** `GET /api/v2/screens/jadwal-seni` data payload. */
+/** `GET /api/schedules/seni` data payload. */
 export const jadwalSeniScreenSchema = z.strictObject({
   tournament: scheduleTournamentSchema,
   kategoriList: z.array(kategoriSeniRefSchema),
@@ -212,7 +209,7 @@ export const seniJadwalRowSchema = z.strictObject({
 
 export type SeniJadwalRow = z.infer<typeof seniJadwalRowSchema>
 
-/** `GET /api/v2/screens/seni-jadwal/pool/:nomor_pool` data payload. */
+/** `GET /api/schedules/seni/pools/:nomor_pool` data payload. */
 export const seniJadwalScreenSchema = z.strictObject({
   /** The `:nomor_pool` route param as a string; `null` for `/seni/jadwal`. */
   nomor_pool: z.string().nullable(),
@@ -248,7 +245,7 @@ export const rekapJuaraRowSchema = z.strictObject({
 
 export type RekapJuaraRow = z.infer<typeof rekapJuaraRowSchema>
 
-/** `GET /api/v2/screens/rekap-juara` data payload. */
+/** `GET /api/recaps/juara` data payload. */
 export const rekapJuaraScreenSchema = z.strictObject({
   tournament: scheduleTournamentSchema,
   juaraList: z.array(rekapJuaraRowSchema),
@@ -303,7 +300,7 @@ export const rekapMedaliRowSchema = z.strictObject({
 
 export type RekapMedaliRow = z.infer<typeof rekapMedaliRowSchema>
 
-/** `GET /api/v2/screens/rekap-medali` data payload. */
+/** `GET /api/recaps/medali` data payload. */
 export const rekapMedaliScreenSchema = z.strictObject({
   tournament: scheduleTournamentSchema,
   kelasList: z.array(rekapMedaliKelasSchema),

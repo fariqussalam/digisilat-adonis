@@ -4,9 +4,9 @@ import type { z } from 'zod'
  * CSRF bootstrap endpoint. Returns the raw token (`{ data: { token } }`) and,
  * on a first visit, sets the signed `csrf-secret` cookie the token belongs to.
  */
-export const CSRF_ENDPOINT = '/api/v2/csrf'
+export const CSRF_ENDPOINT = '/api/csrf'
 
-/** Shape of the API error envelope returned by `/api/v2`. */
+/** Shape of the API error envelope returned by `/api`. */
 export interface ApiErrorBody {
   error?: {
     code?: string
@@ -54,7 +54,7 @@ export async function readApiError(response: Response): Promise<ApiError> {
   // for a data bug that does not exist.
   if (response.status === 404 || !response.headers.get('content-type')?.includes('application/json')) {
     return new ApiError(
-      `API /api/v2 tidak ditemukan. Jalankan/buka aplikasi lewat server Bun (default http://localhost:3333/tournament), bukan Vite preview atau static server.`,
+      `API /api tidak ditemukan. Jalankan/buka aplikasi lewat server Bun (default http://localhost:3333/tournament), bukan Vite preview atau static server.`,
       response.status,
       'api_unreachable',
     )
@@ -73,7 +73,7 @@ export async function readApiError(response: Response): Promise<ApiError> {
 /**
  * GET a screen endpoint and validate the JSON response against its zod schema.
  * Same-origin only: the SPA is served by the Bun app, so relative URLs hit the
- * server that also exposes `/api/v2`.
+ * server that also exposes `/api`.
  */
 export async function fetchScreen<T>(
   url: string,

@@ -43,7 +43,7 @@ import type {
   TandingMatchBody,
   TandingSettingsBody,
 } from '../../../shared/jadwal'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 
 export function requireActiveTournament(database: Db): Tournament {
   const active = findActiveTournament(database)

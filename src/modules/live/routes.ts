@@ -1,7 +1,14 @@
-/** Live match controls shared by the schedule and arena screens. */
+/**
+ * Live match API: screen data for the arena/pool pages and their role
+ * screens, the realtime token, and the HTTP match controls.
+ *
+ *   GET  /api/live/token?type&matchId&role&judgeNo
+ *   GET  /api/live/tanding/arenas/:nomor[/:halaman]
+ *   GET  /api/live/seni/pools/:nomor[/:halaman]
+ */
 import { Elysia } from 'elysia'
 import { z } from 'zod'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 import { db as appDb, type Db } from '../../db/client'
 import { findActiveTournament, findPertandingan, findPertandinganSeni, listPertandingan, listPertandinganSeni } from '../../db/repos'
 import { mulaiPertandingan, pengumumanPemenangBaru } from '../../domain/tanding-live'
@@ -10,6 +17,21 @@ import { getNilai } from '../../domain/jadwal-tanding'
 import { broadcastMatchState } from '../../realtime/v2/broadcast'
 import { guardUnsafeRequest } from '../http'
 import { guardTournamentScope } from '../tournament-scope'
+import { loadSeniHalamanScreen, loadSeniPoolScreen } from './seni-screens'
+import { loadTandingGelanggangScreen, loadTandingHalamanScreen } from './tanding-screens'
+import { loadLiveToken } from './token'
+
+/** Wrap a loader result in `{ data }` unless it already is a full response. */
+function envelope(result: unknown) {
+  return result instanceof Response ? result : { data: result }
+}
+
+/** Query string as a flat record (first value wins), for the role screens. */
+function queryRecord(request: Request): Record<string, string> {
+  const record: Record<string, string> = {}
+  for (const [key, value] of new URL(request.url).searchParams) if (!(key in record)) record[key] = value
+  return record
+}
 
 const positiveId = z.coerce.number().int().positive()
 const startBody = z.object({
@@ -45,6 +67,15 @@ export function createLiveModule(options: { readonly database?: () => Db } = {})
       guardUnsafeRequest(request)
       if (request.method !== 'GET' && request.method !== 'HEAD') guardTournamentScope(request, database())
     })
+    .get('/token', ({ request }) => envelope(loadLiveToken(request, database())))
+    .get('/tanding/arenas/:nomor', ({ params }) => ({ data: loadTandingGelanggangScreen(params.nomor, database()) }))
+    .get('/tanding/arenas/:nomor/:halaman', ({ params, request }) => ({
+      data: loadTandingHalamanScreen(params.nomor, params.halaman, queryRecord(request), database()),
+    }))
+    .get('/seni/pools/:nomor', ({ params }) => ({ data: loadSeniPoolScreen(params.nomor, database()) }))
+    .get('/seni/pools/:nomor/:halaman', ({ params, request }) => ({
+      data: loadSeniHalamanScreen(params.nomor, params.halaman, database(), request),
+    }))
     .post('/tanding/start-stop', ({ body }) => {
       const db = database(), match = tanding(db, body.id)
       if (match.status === 'SELESAI') throw new ApiError('CONFLICT', 'Pertandingan sudah selesai.')

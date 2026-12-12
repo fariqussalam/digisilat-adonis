@@ -24,9 +24,6 @@ import { findActiveTournament } from '../../db/repos'
 import type { Tournament } from '../../db/schema'
 import { getKelasList, getRekapJuara, getRekapMedali } from '../../domain/rekap'
 import {
-  REKAP_JUARA_SCREEN_PATH,
-  REKAP_MEDALI_SCREEN_PATH,
-  REKAP_MEDALI_SENI_SCREEN_PATH,
   rekapJuaraScreenSchema,
   rekapMedaliScreenSchema,
   type JuaraAthlete,
@@ -34,12 +31,6 @@ import {
   type RekapMedaliScreen,
 } from '../../../shared/jadwal'
 import { ApiError } from '../errors'
-
-export {
-  REKAP_JUARA_SCREEN_PATH,
-  REKAP_MEDALI_SCREEN_PATH,
-  REKAP_MEDALI_SENI_SCREEN_PATH,
-}
 
 /** The `rekap-medali-seni` screen contract: the legacy route never worked. */
 export const REKAP_MEDALI_SENI_NOT_IMPLEMENTED =
@@ -81,7 +72,7 @@ function projectJuara(entry: JuaraEntry | undefined): JuaraAthlete | null {
 }
 
 /**
- * `GET /api/v2/screens/rekap-juara` — `JadwalTandingController.rekapJuara`:
+ * `GET /api/recaps/juara` — `JadwalTandingController.rekapJuara`:
  * one block per class owning a match, in `getKelasList` (first-match) order.
  */
 export function loadRekapJuaraScreen(database?: Db): RekapJuaraScreen {
@@ -108,7 +99,7 @@ export function loadRekapJuaraScreen(database?: Db): RekapJuaraScreen {
 }
 
 /**
- * `GET /api/v2/screens/rekap-medali` — `JadwalTandingController.rekapMedali`.
+ * `GET /api/recaps/medali` — `JadwalTandingController.rekapMedali`.
  *
  * Missing per-class counters become `null` (the Edge view printed them as an
  * empty string, plan §11 decision 3); every class always gets a triple.
@@ -152,8 +143,3 @@ export function loadRekapMedaliScreen(database?: Db): RekapMedaliScreen {
   })
 }
 
-/** `GET /api/v2/screens/rekap-medali-seni` — the documented 501, as JSON. */
-export function loadRekapMedaliSeniScreen(database?: Db): never {
-  requireActiveTournament(database)
-  throw new ApiError('INTERNAL', REKAP_MEDALI_SENI_NOT_IMPLEMENTED, 501)
-}

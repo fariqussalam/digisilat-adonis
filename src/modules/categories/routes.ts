@@ -17,7 +17,7 @@ import {
 } from '../../../shared/kategori'
 import type { Db } from '../../db/client'
 import { db as appDb } from '../../db/client'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 import { guardUnsafeRequest } from '../http'
 import { guardTournamentScope } from '../tournament-scope'
 import {

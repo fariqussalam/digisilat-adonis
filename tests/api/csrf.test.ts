@@ -1,5 +1,5 @@
 /**
- * `GET /api/v2/csrf` bootstrap contract.
+ * `GET /api/csrf` bootstrap contract.
  *
  * The SPA needs the raw double-submit secret that the legacy forms put in
  * `_csrf`; the signed cookie is `secret.HMAC`. Pinned here:
@@ -47,7 +47,7 @@ async function readBody(response: Response): Promise<ParsedBody> {
   return { text, token: parsed.data.token }
 }
 
-describe('GET /api/v2/csrf — bootstrap', () => {
+describe('GET /api/csrf — bootstrap', () => {
   it('mints a secret, sets the signed cookie and returns the secret as the token', async () => {
     const response = await callCsrf()
     expect(response.status).toBe(200)
@@ -113,7 +113,7 @@ describe('GET /api/v2/csrf — bootstrap', () => {
   })
 })
 
-describe('GET /api/v2/csrf — method handling', () => {
+describe('GET /api/csrf — method handling', () => {
   it('answers 405 with Allow: GET for POST', async () => {
     const response = await callCsrf({ method: 'POST' })
     expect(response.status).toBe(405)

@@ -1,7 +1,7 @@
 /**
  * Realtime v2 live-screen routes.
  *
- * `GET /api/v2/live/token?type&matchId&role&judgeNo` mints the signed
+ * `GET /api/live/token?type&matchId&role&judgeNo` mints the signed
  * capability the `/live` Socket.IO namespace requires (docs/REALTIME_V2.md §3).
  * The response carries the token, its expiry (unix epoch seconds) and the exact
  * claims it binds so the client can cache per `(type, matchId, role, judgeNo)`.
@@ -15,9 +15,9 @@
  */
 import { z } from 'zod'
 import { jsonResponse } from '../../../shared/http'
-import { LIVE_TOKEN_PATH, liveMatchTypeSchema, liveRoleSchema } from '../../../shared/live-v2'
+import { liveMatchTypeSchema, liveRoleSchema, type LiveTokenResponse } from '../../../shared/live-v2'
 import { readMatchStatus } from '../../db/live-repos'
-import type { ApiRoute } from '../index'
+import type { Db } from '../../db/client'
 import { mintLiveToken } from '../../realtime/v2/token'
 
 /**
@@ -42,8 +42,7 @@ const liveTokenQuerySchema = z
   })
 
 /** Only the four documented query keys are read; unknown keys are ignored. */
-function queryRecord(request: Request | undefined): Record<string, string> {
-  if (!request) return {}
+function queryRecord(request: Request): Record<string, string> {
   const url = new URL(request.url)
   const record: Record<string, string> = {}
   for (const key of ['type', 'matchId', 'role', 'judgeNo']) {
@@ -57,47 +56,24 @@ function tokenError(code: 'INVALID_PAYLOAD' | 'UNKNOWN_MATCH', message: string, 
   return jsonResponse({ error: { code, message } }, status)
 }
 
-export const liveRoutes: readonly ApiRoute[] = [
-  {
-    path: LIVE_TOKEN_PATH,
-    load: (deps) => {
-      const parsed = liveTokenQuerySchema.safeParse(queryRecord(deps.request))
-      if (!parsed.success) {
-        const issue = parsed.error.issues[0]
-        const path = issue && issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''
-        return tokenError(
-          'INVALID_PAYLOAD',
-          `${path}${issue?.message ?? 'invalid token request'}`,
-          400,
-        )
-      }
+/** Mint a token, or answer 400/404 in the protocol's error codes. */
+export function loadLiveToken(request: Request, database?: Db): Response | LiveTokenResponse {
+  const parsed = liveTokenQuerySchema.safeParse(queryRecord(request))
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    const path = issue && issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''
+    return tokenError('INVALID_PAYLOAD', `${path}${issue?.message ?? 'invalid token request'}`, 400)
+  }
 
-      const { type, matchId, role, judgeNo } = parsed.data
-      // The match must exist in the physical table the request names; a token
-      // for a non-existent match would only fail later at `sync`.
-      if (readMatchStatus(matchId, type, deps.database) === null) {
-        return tokenError('UNKNOWN_MATCH', `No ${type} match with id ${matchId}.`, 404)
-      }
+  const { type, matchId, role, judgeNo } = parsed.data
+  // The match must exist in the table the request names; a token for a
+  // missing match would only fail later at `sync`.
+  if (readMatchStatus(matchId, type, database) === null) {
+    return tokenError('UNKNOWN_MATCH', `No ${type} match with id ${matchId}.`, 404)
+  }
 
-      const minted = mintLiveToken({
-        matchId,
-        type,
-        role,
-        ...(role === 'juri' ? { judgeNo } : {}),
-      })
-
-      // Matches `liveTokenResponseSchema` (shared/live-v2.ts); the API seam
-      // wraps it in the standard `{ data }` success envelope.
-      return {
-        token: minted.token,
-        expiresAt: minted.expiresAt,
-        claims: {
-          matchId,
-          type,
-          role,
-          ...(role === 'juri' ? { judgeNo } : {}),
-        },
-      }
-    },
-  },
-]
+  const claims = { matchId, type, role, ...(role === 'juri' ? { judgeNo } : {}) }
+  const minted = mintLiveToken(claims)
+  // Matches `liveTokenResponseSchema`; the route wraps it in `{ data }`.
+  return { token: minted.token, expiresAt: minted.expiresAt, claims }
+}

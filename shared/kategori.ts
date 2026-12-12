@@ -1,5 +1,5 @@
 /**
- * Kategori contracts shared by the `/api/v2/screens/*` loaders and the React
+ * Kategori contracts shared by the API read routes and the React
  * screens that consume them.
  *
  * The index page has two payload shapes, exactly like `KategoriController.index`:
@@ -21,9 +21,6 @@ import { tournamentRowSchema } from './tournament'
 /* ------------------------------------------------------------------------- */
 /* Index screen                                                               */
 /* ------------------------------------------------------------------------- */
-
-/** `GET /api/v2/screens/kategori` (active tournament). */
-export const KATEGORI_SCREEN_PATH = '/api/v2/screens/kategori'
 
 /** One KONTINGEN/KELAS master row as the category table renders it. */
 export const kategoriMasterRowSchema = z.strictObject({
@@ -65,7 +62,7 @@ export const kategoriListSchema = z.strictObject({
 
 export type KategoriList = z.infer<typeof kategoriListSchema>
 
-/** Full success envelope for `GET /api/v2/screens/kategori`. */
+/** Full success envelope for `GET /api/categories`. */
 export const kategoriListResponseSchema = apiResponseSchema(kategoriListSchema)
 
 export type KategoriListResponse = z.infer<typeof kategoriListResponseSchema>
@@ -73,14 +70,6 @@ export type KategoriListResponse = z.infer<typeof kategoriListResponseSchema>
 /* ------------------------------------------------------------------------- */
 /* Kategori seni edit screen                                                  */
 /* ------------------------------------------------------------------------- */
-
-/** `GET /api/v2/screens/kategori-seni/form/:id` (Edge `:id` path segment). */
-export const KATEGORI_SENI_EDIT_SCREEN_PATH = '/api/v2/screens/kategori-seni/form/:id'
-
-/** Build the edit-screen URL (`:id` substituted, URI-encoded). */
-export function kategoriSeniEditScreenPath(id: string | number): string {
-  return KATEGORI_SENI_EDIT_SCREEN_PATH.replace(':id', encodeURIComponent(String(id)))
-}
 
 /** The `kategori_seni` row the edit form pre-fills from (no timestamps/FKs). */
 export const kategoriSeniEditRowSchema = z.strictObject({
@@ -98,7 +87,7 @@ export const kategoriSeniEditPayloadSchema = z.strictObject({
 
 export type KategoriSeniEditPayload = z.infer<typeof kategoriSeniEditPayloadSchema>
 
-/** Full success envelope for `GET /api/v2/screens/kategori-seni/form/:id`. */
+/** Full success envelope for `GET /api/categories/SENI/:id`. */
 export const kategoriSeniEditResponseSchema = apiResponseSchema(kategoriSeniEditPayloadSchema)
 
 export type KategoriSeniEditResponse = z.infer<typeof kategoriSeniEditResponseSchema>

@@ -1,5 +1,5 @@
 /**
- * Tanding live-screen loaders (`GET /api/v2/screens/tanding/...`).
+ * Tanding live-screen loaders (`GET /api/live/tanding/...`).
  *
  * Thin `deps → data` functions in the pattern of `screens/tournaments.ts`: the
  * domain composers resolve everything server-side and URL-scoped (match, venue,

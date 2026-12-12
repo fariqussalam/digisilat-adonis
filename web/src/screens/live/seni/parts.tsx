@@ -116,7 +116,7 @@ export function DisplayHeader({
   )
 }
 
-/** Placeholder while the `/api/v2` loader answers. */
+/** Placeholder while the screen data loads. */
 export function SeniLoading() {
   return (
     <div className="container" id="container">

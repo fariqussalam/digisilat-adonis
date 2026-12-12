@@ -1,5 +1,5 @@
 /**
- * Realtime v2 token provider — `GET /api/v2/live/token` plus a per-key cache.
+ * Realtime v2 token provider — `GET /api/live/token` plus a per-key cache.
  *
  * The token endpoint mints a capability token for one `(type, matchId, role,
  * judgeNo)` tuple. Tokens live 8 h; the provider keeps one cached entry per key
@@ -81,7 +81,7 @@ function fetchToken(
       throw new Error(`GET ${LIVE_TOKEN_PATH} failed with ${response.status}`)
     }
     const body: unknown = await response.json()
-    // Every `/api/v2` handler result is wrapped by `handleApi` in the standard
+    // Every API read result is wrapped in the standard
     // `{ data }` success envelope (`shared/http.ts`), so unwrap it before
     // validating. Accepting a bare payload too keeps the client usable against
     // a hand-rolled route in tests.

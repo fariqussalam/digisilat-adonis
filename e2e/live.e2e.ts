@@ -40,7 +40,7 @@ test('runs Tanding roles and publishes a Seni score to a separate display', asyn
     const dewan = await open('/seni/pool/1/dewan')
 
     // Before publication the display's data carries no judge scores.
-    const loader = await app.get('/api/v2/screens/seni/pool/1/display')
+    const loader = await app.get('/api/live/seni/pools/1/display')
     expect(loader.data.initialPayload.dewanJuri).toBeUndefined()
 
     await dewan.locator('.js-seni-pengumuman-skor').click()

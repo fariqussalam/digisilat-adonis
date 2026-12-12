@@ -1,7 +1,7 @@
 /**
  * Client token provider — envelope handling, caching and refresh margin.
  *
- * The `/api/v2` seam wraps handler results in `{ data }`, so this is the guard
+ * The API wraps handler results in `{ data }`, so this is the guard
  * that keeps every live screen able to mint its `/live` token.
  */
 import { describe, expect, it } from 'bun:test'
@@ -100,10 +100,10 @@ describe('live token provider', () => {
 
   it('builds the documented token URL', () => {
     expect(liveTokenUrl(key)).toBe(
-      '/api/v2/live/token?type=tanding&matchId=13&role=juri&judgeNo=3',
+      '/api/live/token?type=tanding&matchId=13&role=juri&judgeNo=3',
     )
     expect(liveTokenUrl({ type: 'seni', matchId: 7, role: 'display' })).toBe(
-      '/api/v2/live/token?type=seni&matchId=7&role=display',
+      '/api/live/token?type=seni&matchId=7&role=display',
     )
   })
 })

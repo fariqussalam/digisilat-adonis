@@ -1,7 +1,7 @@
 /**
- * Shared HTTP contract for the versioned JSON API (`/api/v2`).
+ * Shared HTTP contract for the JSON API (`/api`).
  *
- * Both sides of the seam import this module: the Bun server (`src/api/**`) and
+ * Both sides of the seam import this module: the Bun server (`src/modules/**`) and
  * the React client (`web/src/**`). It therefore contains pure zod schemas and
  * plain `Response` helpers only — no database, router or auth imports.
  *
@@ -20,7 +20,7 @@ export const JSON_CONTENT_TYPE = 'application/json; charset=utf-8'
 
 /**
  * Stable, machine-readable error codes. HTTP status mapping lives in
- * `src/api/errors.ts` — this module stays framework-agnostic.
+ * `src/modules/errors.ts` — this module stays framework-agnostic.
  */
 export const apiErrorCodeSchema = z.enum([
   'BAD_REQUEST',

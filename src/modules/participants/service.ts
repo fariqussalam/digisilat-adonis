@@ -13,8 +13,7 @@
  *   - bulk group insert runs in ONE transaction and reports the member index on
  *     a validation failure.
  *
- * Reads reuse the existing screen loaders (`src/api/screens/peserta.ts`) so the
- * list/form DTOs stay identical while the URL moves under `/api/participants`.
+ * Reads use the screen loaders in `./reads.ts`.
  */
 import type { Db } from '../../db/client'
 import type { Tournament } from '../../db/schema'
@@ -47,7 +46,7 @@ import {
   type PesertaType,
   type PesertaWriteBody,
 } from '../../../shared/peserta'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 
 /** The active tournament, or `409` when setup has not chosen one yet. */
 export function requireActiveTournament(database: Db): Tournament {

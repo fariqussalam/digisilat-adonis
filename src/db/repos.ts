@@ -170,14 +170,6 @@ export function findKelas(id: number, database: Db = appDb()): Kelas | undefined
 }
 
 /** Legacy lookups were `where({tournament_id, nama})` (`findBy`). */
-export function findKelasByNama(tournamentId: number, nama: string, database: Db = appDb()): Kelas | undefined {
-  return database
-    .select()
-    .from(kelas)
-    .where(and(eq(kelas.tournament_id, tournamentId), eq(kelas.nama, nama)))
-    .get()
-}
-
 export function createKelas(
   input: { tournament_id: number; nama: string } & Partial<typeof kelas.$inferInsert>,
   database: Db = appDb(),
@@ -247,14 +239,6 @@ export function listKontingen(tournamentId: number, database: Db = appDb()): Kon
 
 export function findKontingen(id: number, database: Db = appDb()): Kontingen | undefined {
   return database.select().from(kontingen).where(eq(kontingen.id, id)).get()
-}
-
-export function findKontingenByNama(tournamentId: number, nama: string, database: Db = appDb()): Kontingen | undefined {
-  return database
-    .select()
-    .from(kontingen)
-    .where(and(eq(kontingen.tournament_id, tournamentId), eq(kontingen.nama, nama)))
-    .get()
 }
 
 export function createKontingen(

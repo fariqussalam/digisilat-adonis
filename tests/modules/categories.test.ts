@@ -51,7 +51,7 @@ async function call(method: string, path: string, options: { token?: string; coo
 }
 
 async function session(): Promise<{ token: string; cookie: string }> {
-  const response = await call('GET', '/api/v2/csrf')
+  const response = await call('GET', '/api/csrf')
   const body = (await response.json()) as { data: { token: string } }
   const cookie = response.headers
     .getSetCookie()

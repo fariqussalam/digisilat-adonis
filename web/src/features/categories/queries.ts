@@ -3,7 +3,7 @@
  *
  * The list payload is the one the kategori screen already rendered (active
  * tournament + KONTINGEN/KELAS groups + seni rows); the difference is the URL:
- * `/api/categories` instead of the legacy `/api/v2/screens/kategori`.
+ * `/api/categories`.
  *
  * Detail keys include the category type, because ids are only unique inside one
  * of the four master tables.

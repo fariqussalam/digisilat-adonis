@@ -1,5 +1,5 @@
 /**
- * `/api/v2/screens/undian/{tanding,seni,bagan}` loaders.
+ * `/api/draws/{tanding,seni,brackets}` loaders.
  *
  * Thin and pure, like the other screen loaders: the Edge page locals in, a
  * validated DTO out. The domain functions are reused unchanged, so the three

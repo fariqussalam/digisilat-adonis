@@ -1,3 +1,9 @@
+/**
+ * Page URLs owned by the React app (web/src/router.tsx). The server answers
+ * these with the SPA shell on direct navigation and refresh; any other non-API
+ * path gets a real 404 instead of a blank page. A test keeps this list equal to
+ * the router's routes.
+ */
 export const REACT_AREA_PATHS: Readonly<Record<string, readonly string[]>> = {
   home: ['/'],
   tournament: ['/tournament', '/tournament/create', '/tournament/edit/:id'],

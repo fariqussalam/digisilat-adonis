@@ -1,9 +1,8 @@
 /**
  * Participants query options.
  *
- * Same payloads the peserta screens already rendered (list rows, create/edit
- * form options, bulk-form options); only the URLs moved from
- * `/api/v2/screens/peserta/*` to `/api/participants/*`.
+ * List rows, create/edit form options and bulk-form options from
+ * `/api/participants/*`.
  *
  * Keys keep the `['peserta', <type>]` prefix so one invalidation refreshes the
  * list, the form and the bulk options for that type.

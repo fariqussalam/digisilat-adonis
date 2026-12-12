@@ -1,6 +1,6 @@
 /**
  * Realtime v2 tokens — mint/verify unit tests plus the HTTP token endpoint
- * (`GET /api/v2/live/token`) against a real seeded DB.
+ * (`GET /api/live/token`) against a real seeded DB.
  *
  * Contract sources: `shared/live-v2.ts` (claims, TTL, response schema) and
  * `docs/REALTIME_V2.md` §3. Auth is deferred, so these are capability tokens:
@@ -114,7 +114,7 @@ describe('live token mint/verify', () => {
 /* HTTP endpoint                                                             */
 /* ------------------------------------------------------------------------- */
 
-describe('GET /api/v2/live/token', () => {
+describe('GET /api/live/token', () => {
   let imported: TempImport
 
   beforeAll(() => {

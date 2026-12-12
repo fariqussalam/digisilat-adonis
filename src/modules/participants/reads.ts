@@ -1,8 +1,7 @@
 /**
  * Peserta screen loaders (`docs/ADMIN_PORT_SPEC.md` §5).
  *
- * One pure `deps → DTO` function per screen, exactly like
- * `src/api/screens/tournaments.ts`: the same domain functions the Edge handlers
+ * One pure `deps → DTO` function per screen, using the same domain functions the Edge handlers
  * call (`getPesilatTandingList`, `getPesilatSeniList`, `getOfficialList`,
  * `findPeserta`, `getKategoriListByType`), the same order, then a zod parse so
  * an unexpected row shape fails here instead of leaking to the SPA.
@@ -40,7 +39,7 @@ import {
   getPesilatTandingList,
   type PesertaRow,
 } from '../../domain/peserta'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 
 /* ------------------------------------------------------------------------- */
 /* helpers                                                                    */
@@ -143,7 +142,7 @@ export function loadPesertaOfficialScreen(database?: Db): PesertaOfficialList {
 export type PesertaList = PesertaTandingList | PesertaSeniList | PesertaOfficialList
 
 /**
- * `GET /api/v2/screens/peserta/list/:type` — dispatch to the loader whose
+ * `GET /api/participants/:type` — dispatch to the loader whose
  * payload the Edge view of that type rendered. Unknown types are a 400.
  */
 export function loadPesertaListScreen(type: string | null | undefined, database?: Db): PesertaList {
@@ -161,7 +160,7 @@ export function loadPesertaListScreen(type: string | null | undefined, database?
 /* Create/edit form (§5.2 / §5.3)                                             */
 /* ------------------------------------------------------------------------- */
 
-/** Query shape of `GET /api/v2/screens/peserta-form`. */
+/** Query shape of the participant form read. */
 export interface PesertaFormQuery {
   readonly type: string | null
   readonly id: string | null
@@ -203,7 +202,7 @@ export function loadPesertaFormScreen(query: PesertaFormQuery, database?: Db): P
 /* Bulk (group) forms (§5.4 / §5.5)                                           */
 /* ------------------------------------------------------------------------- */
 
-/** Query shape of `GET /api/v2/screens/peserta-group-form`. */
+/** Query shape of the group form read. */
 export interface PesertaGroupFormQuery {
   readonly type: string | null
 }

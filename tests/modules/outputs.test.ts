@@ -64,7 +64,7 @@ describe('output routes with synthetic data', () => {
   it('checks CSRF and printable path before PDF rendering', async () => {
     const form = (url: string, token = '') => new URLSearchParams({ printed_url: url, _csrf: token })
     expect((await call('/pertandingan/export-pdf', { method: 'POST', body: form('/tanding/gelanggang/1/dewan') })).status).toBe(403)
-    const session = await api.fetch(new Request(`${origin}/api/v2/csrf`))
+    const session = await api.fetch(new Request(`${origin}/api/csrf`))
     const token = ((await session.json()) as { data: { token: string } }).data.token
     const cookie = session.headers.getSetCookie().map((v) => v.split(';')[0]).join('; ')
     for (const path of ['http://evil.test/tanding/gelanggang/1/dewan', '/api/tournaments']) {

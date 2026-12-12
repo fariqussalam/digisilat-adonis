@@ -1,6 +1,6 @@
 /**
  * Undian (`/undian/tanding`, `/undian/seni`, `/undian/bagan`) contracts shared
- * by the `/api/v2/screens/*` loaders and the React screens.
+ * by the API read routes and the React screens.
  *
  * The DTOs mirror the Edge page locals (`src/domain/undian.ts`), with three
  * deliberate projections:
@@ -13,7 +13,7 @@
  *   three render branches, so the React screen can tell "class not picked"
  *   (`pesilatList` missing) from "class picked but empty" (`pesilatList: []`).
  *
- * `GET /api/v2/screens/undian/bagan` returns the `TEMPLATE_BAGAN` setting text
+ * `GET /api/draws/brackets` returns the `TEMPLATE_BAGAN` setting text
  * the handler read (`src/http/handlers/undian.ts:66-70`); the gallery parses it
  * client-side, like the legacy `initContohBagan` parsed `/template-bagan.json`.
  */
@@ -25,14 +25,14 @@ import { kategoriSeniJenisSchema } from './kategori'
 /* Paths                                                                      */
 /* ------------------------------------------------------------------------- */
 
-/** `GET /api/v2/screens/undian/tanding?kelas=<id>` */
-export const UNDIAN_TANDING_SCREEN_PATH = '/api/v2/screens/undian/tanding'
+/** `GET /api/draws/tanding?kelas=<id>` */
+export const UNDIAN_TANDING_SCREEN_PATH = '/api/draws/tanding'
 
-/** `GET /api/v2/screens/undian/seni?kategori=<id>` */
-export const UNDIAN_SENI_SCREEN_PATH = '/api/v2/screens/undian/seni'
+/** `GET /api/draws/seni?kategori=<id>` */
+export const UNDIAN_SENI_SCREEN_PATH = '/api/draws/seni'
 
-/** `GET /api/v2/screens/undian/bagan` */
-export const UNDIAN_BAGAN_SCREEN_PATH = '/api/v2/screens/undian/bagan'
+/** `GET /api/draws/brackets` */
+export const UNDIAN_BAGAN_SCREEN_PATH = '/api/draws/brackets'
 
 /* ------------------------------------------------------------------------- */
 /* Shared projections                                                         */

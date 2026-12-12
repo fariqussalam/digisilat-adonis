@@ -1,5 +1,5 @@
 /**
- * `GET /api/v2/csrf` — bootstrap the double-submit token for the SPA.
+ * `GET /api/csrf` — bootstrap the double-submit token for the SPA.
  *
  * The legacy pages get their token from the server-rendered markup
  * (`data-csrf`); once a page is cut over the SPA has no markup, so it asks for
@@ -13,9 +13,8 @@
  *   - a repeat call with a valid cookie returns the same token and does not
  *     rotate the cookie.
  *
- * Unlike the screen modules this handler needs request headers and writes a
- * response header, so it returns a `Response` directly; `handleApi` passes
- * responses through untouched (see `src/api/index.ts`).
+ * It needs request headers and writes a response header, so it returns a
+ * `Response` directly instead of a `{ data }` object.
  */
 import { csrfResponseSchema, type CsrfResponse } from '../../shared/csrf'
 import { jsonResponse } from '../../shared/http'
@@ -23,7 +22,7 @@ import { parseCookies } from '../http/cookies'
 import { readCsrfState } from '../http/csrf'
 
 /** Versioned path owned by this route module. */
-export const CSRF_PATH = '/api/v2/csrf'
+export const CSRF_PATH = '/api/csrf'
 
 export function loadCsrfBootstrap(request?: Request): Response {
   const state = readCsrfState(parseCookies(request?.headers.get('cookie')))

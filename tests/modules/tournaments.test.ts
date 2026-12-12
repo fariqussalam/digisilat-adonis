@@ -3,7 +3,7 @@
  *
  * The module under test is the real Elysia composition (`createApiModule`), not
  * a mock: params/body validation, CSRF/origin guards, the shared error
- * envelope, the 405 diagnostic and the legacy `/api/v2` fallback all run.
+ * envelope, the 405 diagnostic and the unknown-path 404 all run.
  */
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -68,7 +68,7 @@ interface Session {
 
 /** Bootstrap the double-submit token through the legacy endpoint. */
 async function openSession(): Promise<Session> {
-  const response = await call('GET', '/api/v2/csrf')
+  const response = await call('GET', '/api/csrf')
   expect(response.status).toBe(200)
   const body = (await response.json()) as { data: { token: string } }
   const cookie = response.headers
@@ -473,8 +473,8 @@ describe('API boundary diagnostics', () => {
     expect(body.error.code).toBe('METHOD_NOT_ALLOWED')
   })
 
-  it('keeps unknown /api/v2 paths JSON through the legacy fallback', async () => {
-    const response = await call('GET', '/api/v2/no-such-screen')
+  it('answers unknown /api paths with a JSON 404', async () => {
+    const response = await call('GET', '/api/no-such-screen')
     expect(response.status).toBe(404)
     expect((await json(response, apiErrorSchema)).error.code).toBe('NOT_FOUND')
   })

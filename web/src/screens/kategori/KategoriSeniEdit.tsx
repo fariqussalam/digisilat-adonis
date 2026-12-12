@@ -9,7 +9,7 @@ import { useUpdateCategoryMutation } from '../../features/categories/mutations'
 /**
  * Port of `resources/views/kategori/edit_seni.edge`.
  *
- * Current values come from `GET /api/v2/screens/kategori-seni/form/:id`;
+ * Current values come from `GET /api/categories/SENI/:id`;
  * the form posts the same `id/nama/jenis` fields to
  * `POST /kategori-seni/update` and follows the handler's 302 to `/kategori`.
  */

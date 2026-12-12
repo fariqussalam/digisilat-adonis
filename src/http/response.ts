@@ -47,13 +47,6 @@ export function textResponse(body: string, status = 200): Response {
  * Adonis `response.route(name, params)` / `response.redirect(path)` → 302 with
  * an empty body. AJAX callers rely on transparent redirect following.
  */
-export function redirectResponse(location: string, status = 302): Response {
-  return new Response(null, {
-    status,
-    headers: { location },
-  })
-}
-
 const STATUS_TITLES: Readonly<Record<number, string>> = {
   400: 'Bad Request',
   401: 'Unauthorized',
@@ -98,25 +91,12 @@ export function errorResponse(status: number, message?: string): Response {
   return htmlResponse(errorPage(status, message), status)
 }
 
-export function forbiddenResponse(message = 'Forbidden'): Response {
-  return errorResponse(403, message)
-}
-
 export function notFoundResponse(message = 'Not Found'): Response {
   return errorResponse(404, message)
 }
 
 export function internalServerErrorResponse(): Response {
   return errorResponse(500, 'Internal Server Error')
-}
-
-/**
- * 501 while a controller handler has not landed yet. The body names the missing
- * `Controller.action` (also logged server-side) so phases can be filled in
- * incrementally without 500s (task P0.2 acceptance).
- */
-export function notImplementedResponse(handlerName: string): Response {
-  return textResponse(`501 Not Implemented: ${handlerName}`, 501)
 }
 
 function setCookiesFrom(headers: Headers): string[] {

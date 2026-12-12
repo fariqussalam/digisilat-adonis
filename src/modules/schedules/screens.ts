@@ -16,7 +16,7 @@
  * `/pertandingan/lihat-jadwal/pool/:nomor_pool` page (and `/seni/jadwal`). The
  * screen file itself belongs to the live-seni workstream; this loader exists so
  * that screen has a contract to consume. The pool number is a `:param` segment
- * (`/api/v2/screens/seni-jadwal/pool/:nomor_pool`), matching the page URL.
+ * (`/api/schedules/seni/pools/:nomor_pool`), matching the page URL.
  */
 import type { Db } from '../../db/client'
 import { findActiveTournament } from '../../db/repos'
@@ -26,10 +26,6 @@ import type { SeniScheduleRow } from '../../domain/jadwal-seni'
 import { buildJadwalSeniLocals, buildSeniPrintList } from '../../domain/jadwal-seni'
 import type { Tournament } from '../../db/schema'
 import {
-  JADWAL_SENI_SCREEN_PATH,
-  JADWAL_TANDING_SCREEN_PATH,
-  SENI_JADWAL_ALL_SCREEN_PATH,
-  SENI_JADWAL_SCREEN_PATH,
   jadwalSeniScreenSchema,
   jadwalTandingScreenSchema,
   seniJadwalScreenSchema,
@@ -41,12 +37,6 @@ import {
 } from '../../../shared/jadwal'
 import { ApiError } from '../errors'
 
-export {
-  JADWAL_SENI_SCREEN_PATH,
-  JADWAL_TANDING_SCREEN_PATH,
-  SENI_JADWAL_ALL_SCREEN_PATH,
-  SENI_JADWAL_SCREEN_PATH,
-}
 
 /** The active tournament row, or the legacy "go pick one" error. */
 function requireActiveTournament(database?: Db): Tournament {
@@ -114,7 +104,7 @@ function projectSeniRow(row: SeniScheduleRow) {
 }
 
 /**
- * `GET /api/v2/screens/jadwal-tanding?kelas=<all|id>` — the locals of
+ * `GET /api/schedules/tanding?kelas=<all|id>` — the locals of
  * `JadwalTandingController.jadwalTanding` plus the tournament header.
  */
 export function loadJadwalTandingScreen(
@@ -142,7 +132,7 @@ export function loadJadwalTandingScreen(
 }
 
 /**
- * `GET /api/v2/screens/jadwal-seni?kategori=<all|id>` — the locals of
+ * `GET /api/schedules/seni?kategori=<all|id>` — the locals of
  * `JadwalSeniController.jadwalSeni` plus the tournament header (`jumlah_pool`).
  */
 export function loadJadwalSeniScreen(
@@ -169,7 +159,7 @@ export function loadJadwalSeniScreen(
 }
 
 /**
- * `GET /api/v2/screens/seni-jadwal/pool/:nomor_pool` — the `seni.jadwal` locals
+ * `GET /api/schedules/seni/pools/:nomor_pool` — the `seni.jadwal` locals
  * of `JadwalSeniController.lihatJadwal` (`buildSeniPrintList`), for the
  * read-only pool page. A missing `nomor_pool` returns the unfiltered list, which
  * is what the legacy `/seni/jadwal` variant renders.

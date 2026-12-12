@@ -13,7 +13,7 @@
  * before the database update (see `uploads.ts`).
  */
 import { updateTournamentBodySchema } from '../../../shared/tournament'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 import { zodFieldErrors } from '../http'
 import type { UpdateTournamentRecordInput } from './service'
 import { assertValidLogo, storeTournamentLogo } from './uploads'

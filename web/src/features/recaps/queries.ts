@@ -2,7 +2,7 @@
  * Recap query hooks — typed `/api/recaps/*` reads.
  *
  * The recap endpoints are GETs (no CSRF) and reuse the same DTO schemas as the
- * compatibility `/api/v2/screens/rekap-*` routes, so screens only change URL.
+ * same loaders as before.
  */
 import { useQuery } from '@tanstack/react-query'
 import {

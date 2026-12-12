@@ -13,7 +13,7 @@
  * No transaction is opened here: `deleteTournamentAndData`, `activateTournament`
  * and `seedTournament` already run in the transaction their rule requires.
  */
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 import type { Db } from '../../db/client'
 import type { Tournament } from '../../db/schema'
 import {

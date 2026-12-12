@@ -19,7 +19,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { basename, join, sep } from 'node:path'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 import { config } from '../../config'
 import { shortUuid } from '../../domain/uploads'
 

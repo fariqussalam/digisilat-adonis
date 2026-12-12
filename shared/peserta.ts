@@ -1,5 +1,5 @@
 /**
- * Peserta contracts shared by the `/api/v2/screens/peserta/*` loaders and the
+ * Peserta contracts shared by the `/api/participants/*` routes and the
  * React screens that consume them.
  *
  * Source of truth: `docs/ADMIN_PORT_SPEC.md` §5 (the frozen Edge views and the
@@ -19,52 +19,6 @@
 import { z } from 'zod'
 import { apiResponseSchema } from './http'
 import { tournamentRowSchema } from './tournament'
-
-/* ------------------------------------------------------------------------- */
-/* Endpoint paths                                                             */
-/* ------------------------------------------------------------------------- */
-
-/*
- * The `/api/v2` router supports `:param` segments (`deps.params`), so the
- * three list screens share one parameterised endpoint and the two parameterised
- * forms keep the Edge path segments instead of query strings.
- */
-
-/** `GET /api/v2/screens/peserta/list/:type` — one list screen per peserta type (§5.1). */
-export const PESERTA_LIST_SCREEN_PATH = '/api/v2/screens/peserta/list/:type'
-
-/** `GET /api/v2/screens/peserta/form/:type` — create form payload (§5.2). */
-export const PESERTA_FORM_SCREEN_PATH = '/api/v2/screens/peserta/form/:type'
-
-/** `GET /api/v2/screens/peserta/form/:type/:id` — edit form payload (§5.3). */
-export const PESERTA_FORM_EDIT_SCREEN_PATH = '/api/v2/screens/peserta/form/:type/:id'
-
-/** `GET /api/v2/screens/peserta/group-form/:type` — bulk form payload (§5.4/§5.5). */
-export const PESERTA_GROUP_FORM_SCREEN_PATH = '/api/v2/screens/peserta/group-form/:type'
-
-/** Build the list-screen URL for a type (`:type` substituted). */
-export function pesertaListScreenPath(type: 'tanding' | 'seni' | 'official'): string {
-  return PESERTA_LIST_SCREEN_PATH.replace(':type', type)
-}
-
-/** Build the create (`id` absent) or edit (`id` present) form URL. */
-export function pesertaFormScreenPath(
-  type: 'tanding' | 'seni' | 'official',
-  id?: string | number | null,
-): string {
-  if (id === null || id === undefined) {
-    return PESERTA_FORM_SCREEN_PATH.replace(':type', type)
-  }
-  return PESERTA_FORM_EDIT_SCREEN_PATH.replace(':type', type).replace(
-    ':id',
-    encodeURIComponent(String(id)),
-  )
-}
-
-/** Build the bulk-form URL for its variant (`tanding` | `seni`). */
-export function pesertaGroupFormScreenPath(type: 'tanding' | 'seni'): string {
-  return PESERTA_GROUP_FORM_SCREEN_PATH.replace(':type', type)
-}
 
 /* ------------------------------------------------------------------------- */
 /* Shared primitives                                                          */

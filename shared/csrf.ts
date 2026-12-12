@@ -1,5 +1,5 @@
 /**
- * CSRF bootstrap contract shared by `GET /api/v2/csrf` and the React SPA.
+ * CSRF bootstrap contract shared by `GET /api/csrf` and the React SPA.
  *
  * The SPA needs the double-submit *secret* only: it echoes it in the `_csrf`
  * form field / `x-csrf-token` header for legacy POSTs. The signed cookie
@@ -17,7 +17,7 @@ export const csrfTokenSchema = z.strictObject({
 
 export type CsrfToken = z.infer<typeof csrfTokenSchema>
 
-/** Full success envelope for `GET /api/v2/csrf`. */
+/** Full success envelope for `GET /api/csrf`. */
 export const csrfResponseSchema = apiResponseSchema(csrfTokenSchema)
 
 export type CsrfResponse = z.infer<typeof csrfResponseSchema>

@@ -21,7 +21,7 @@ import {
   tournamentListResponseSchema,
 } from '../../../shared/tournament'
 import { db as appDb, type Db } from '../../db/client'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 import { guardUnsafeRequest } from '../http'
 import { parseTournamentUpdate } from './update-body'
 import {

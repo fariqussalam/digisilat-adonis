@@ -1,5 +1,5 @@
 /**
- * Seni live-screen loaders for `/api/v2/screens/seni/*`.
+ * Seni live-screen loaders for `/api/live/seni/*`.
  *
  * Pure `params → DTO` functions in the same style as `screens/kategori.ts`:
  * the active tournament row, the domain page resolver and the frozen payload
@@ -100,7 +100,7 @@ function projectRow(row: DomainScheduleRow): SeniScheduleRow {
   }
 }
 
-/** `GET /api/v2/screens/seni/pool/:nomor` — admin pool page. */
+/** `GET /api/live/seni/pools/:nomor` — admin pool page. */
 export function loadSeniPoolScreen(nomorPool: string, database?: Db): SeniPoolScreen {
   const tournamentId = requireTournamentId(database)
   const { pertandinganList, pertandinganAktif } = getSeniPoolData(nomorPool, tournamentId, database)
@@ -124,7 +124,7 @@ function requestFlag(request: Request | undefined, name: string): boolean {
   return typeof value === 'string' && value.length > 0
 }
 
-/** `GET /api/v2/screens/seni/pool/:nomor/:halaman` — role screen. */
+/** `GET /api/live/seni/pools/:nomor/:halaman` — role screen. */
 export function loadSeniHalamanScreen(
   nomorPool: string,
   halaman: string,

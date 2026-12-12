@@ -19,7 +19,7 @@ beforeAll(async () => {
   for (let i = 0; i < 100; i++) {
     if (child.exitCode !== null) throw new Error('native server exited during startup')
     try {
-      if ((await fetch(`${base}/api/v2/csrf`)).ok) return
+      if ((await fetch(`${base}/api/csrf`)).ok) return
     } catch { /* waiting for listener */ }
     await Bun.sleep(100)
   }
@@ -37,7 +37,8 @@ describe('native listener on a fresh database', () => {
     const list = await fetch(`${base}/api/tournaments`)
     expect(list.status).toBe(200)
     expect(((await list.json()) as { data: { tournaments: unknown[] } }).data.tournaments).toEqual([])
-    expect((await fetch(`${base}/api/v2/screens/tournaments`)).status).toBe(404)
+    // The retired /api/v2 addresses are gone.
+    expect((await fetch(`${base}/api/v2/csrf`)).status).toBe(404)
     const connection = new Database(dbFile, { readonly: true })
     expect(connection.query('SELECT count(*) AS n FROM __drizzle_migrations').get()).toBeTruthy()
     connection.close()
@@ -47,7 +48,7 @@ describe('native listener on a fresh database', () => {
     const body = JSON.stringify({ nama: 'Uji Native', tempat: 'Jakarta', waktu: 'Hari ini' })
     const denied = await fetch(`${base}/api/tournaments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body })
     expect(denied.status).toBe(403)
-    const session = await fetch(`${base}/api/v2/csrf`)
+    const session = await fetch(`${base}/api/csrf`)
     const token = ((await session.json()) as { data: { token: string } }).data.token
     const cookie = session.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ')
     const created = await fetch(`${base}/api/tournaments`, {

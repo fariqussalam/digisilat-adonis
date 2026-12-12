@@ -17,7 +17,7 @@ import {
   apiErrorFromUnknown,
   isApiError,
   toApiErrorBody,
-} from '../../src/api/errors'
+} from '../../src/modules/errors'
 
 const VALID_ROW = {
   id: 5,
@@ -85,7 +85,7 @@ describe('shared/http — envelope helpers', () => {
   })
 })
 
-describe('src/api/errors — mapping', () => {
+describe('src/modules/errors — mapping', () => {
   it('maps every stable code to its HTTP status', () => {
     expect(API_ERROR_STATUS).toEqual({
       BAD_REQUEST: 400,

@@ -1,8 +1,7 @@
 /**
  * Shared HTTP helpers for the typed JSON API (`src/modules/**`).
  *
- * The old `/api/v2` matcher decided everything itself; the Elysia modules share
- * these small functions instead so every resource gets the same security and
+ * The Elysia modules share these small functions so every resource gets the same security and
  * error behaviour:
  *
  *   - `guardUnsafeRequest` — same-origin check + CSRF double-submit on every
@@ -16,7 +15,7 @@
 import type { ApiErrorFields } from '../../shared/http'
 import type { z } from 'zod'
 import { apiErrorResponse } from '../../shared/http'
-import { ApiError, toApiErrorBody } from '../api/errors'
+import { ApiError, toApiErrorBody } from './errors'
 import { parseCookies } from '../http/cookies'
 import { CSRF_HEADER_NAME, readCsrfState, verifyCsrfToken } from '../http/csrf'
 import { isSameOriginRequest } from '../http/guards'

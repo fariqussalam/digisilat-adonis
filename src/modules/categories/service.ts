@@ -39,7 +39,7 @@ import {
   type KategoriType,
   type KategoriWriteBody,
 } from '../../../shared/kategori'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 
 /** The active tournament, or `409` when the operator has not chosen one yet. */
 export function requireActiveTournament(database: Db): Tournament {

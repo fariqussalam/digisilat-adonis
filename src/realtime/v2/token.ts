@@ -1,7 +1,7 @@
 /**
  * Realtime v2 capability tokens — `base64url(claims).hmacSha256(APP_KEY)`.
  *
- * The `/api/v2/live/token` route mints one per live screen; the `/live`
+ * The `/api/live/token` route mints one per live screen; the `/live`
  * namespace handshake verifies it before the socket may join any room. The
  * claims bind `matchId` + `type` + `role` (+ `judgeNo` for `juri`) so a stale
  * tab or a copy-pasted URL cannot write to another match or role, and the

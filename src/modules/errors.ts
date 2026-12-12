@@ -1,9 +1,7 @@
 /**
  * API error type and code → HTTP status mapping.
  *
- * The legacy `/api/v2` matcher (`src/api/index.ts`) and the typed Elysia API
- * (`src/modules/`) share this module: which error happened is decided by the
- * route; this file owns the mapping from the shared `ApiErrorCode` to an HTTP
+ * Shared by every API module: which error happened is decided by the route; this file owns the mapping from the shared `ApiErrorCode` to an HTTP
  * status and to the `{ error: { code, message, fields? } }` envelope body. Any
  * non-`ApiError` thrown by a route is reported as a generic `INTERNAL` error so
  * internal messages (and stack traces) never reach the client.

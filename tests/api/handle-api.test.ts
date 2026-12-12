@@ -1,6 +1,6 @@
 /**
- * `handleApi` routing behaviour: the legacy pipeline depends on this function
- * never throwing and on it returning `null` outside `/api/`.
+ * API error boundary: unknown paths, wrong methods and crashes always answer
+ * with the JSON error envelope, never an exception or internals.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { apiErrorSchema, JSON_CONTENT_TYPE } from '../../shared/http'
@@ -32,13 +32,13 @@ async function readError(response: Response) {
 
 describe('handleApi — unknown /api/* → 404 JSON', () => {
   it('answers 404 with the error envelope for an unknown path', async () => {
-    const response = await handleApi(apiRequest('/api/v2/screens/kelas'), {
+    const response = await handleApi(apiRequest('/api/no-such-screen'), {
       database: imported.handle.db,
     })
     expect(response).not.toBeNull()
     expect(response!.status).toBe(404)
     expect(await readError(response!)).toEqual({
-      error: { code: 'NOT_FOUND', message: expect.stringContaining('/api/v2/screens/kelas') },
+      error: { code: 'NOT_FOUND', message: expect.stringContaining('/api/no-such-screen') },
     })
   })
 

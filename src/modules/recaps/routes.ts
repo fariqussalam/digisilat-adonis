@@ -5,20 +5,18 @@
  *   GET /api/recaps/medali       medal matrix per kontingen/class
  *   GET /api/recaps/medali-seni  documented 501 (the legacy view never existed)
  *
- * The loaders are the same ones the `/api/v2/screens/rekap-*` compatibility
- * routes use, so the DTO and the domain's winner/medal calculations cannot
- * drift. Reads are GETs and need no CSRF token.
+ * Reads are GETs and need no CSRF token.
  */
 import { Elysia } from 'elysia'
 import {
   REKAP_MEDALI_SENI_NOT_IMPLEMENTED,
   loadRekapJuaraScreen,
   loadRekapMedaliScreen,
-} from '../../api/screens/rekap'
+} from './screens'
 import { rekapJuaraResponseSchema, rekapMedaliResponseSchema } from '../../../shared/jadwal'
 import type { Db } from '../../db/client'
 import { db as appDb } from '../../db/client'
-import { ApiError } from '../../api/errors'
+import { ApiError } from '../errors'
 
 export interface RecapsModuleOptions {
   readonly database?: () => Db
