@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ApiError } from '../../api'
 import { scheduleCommandResponseSchema } from '@shared/jadwal'
 import { apiWrite } from '../../lib/api-client'
 
@@ -20,18 +19,6 @@ export function orDash(value: string | number | null | undefined): string {
 /** `Memuat…` line used while the screen payload is in flight. */
 export function ScreenLoading() {
   return <p className="mb-0">Memuat…</p>
-}
-
-/** The `Belum ada turnamen aktif` notice (the Edge handler redirected). */
-export function NoTournamentNotice({ message }: { message?: string }) {
-  return (
-    <div className="alert alert-warning" role="alert">
-      <div className="alert-message">
-        {message ?? 'Belum ada turnamen aktif. Aktifkan turnamen terlebih dahulu.'}{' '}
-        <a href="/tournament">Kembali ke daftar turnamen</a>.
-      </div>
-    </div>
-  )
 }
 
 interface ScreenErrorProps {
@@ -79,7 +66,7 @@ export interface ScheduleAction {
 }
 
 /** Start or stop a match and reload its schedule after success. */
-export function useScheduleAction(tournamentId: number | undefined): ScheduleAction {
+export function useScheduleAction(): ScheduleAction {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -87,7 +74,7 @@ export function useScheduleAction(tournamentId: number | undefined): ScheduleAct
     setBusy(true)
     setError(null)
     try {
-      await apiWrite(url, { method: 'POST', body: fields, tournamentId, schema: scheduleCommandResponseSchema })
+      await apiWrite(url, { method: 'POST', body: fields, schema: scheduleCommandResponseSchema })
       window.location.reload()
       return true
     } catch (failure) {
@@ -176,9 +163,4 @@ export function LegacyDialog({
       </div>
     </>
   )
-}
-
-/** Is this error the loader's "no active tournament" 404? */
-export function isNoTournamentError(error: unknown): error is ApiError {
-  return error instanceof ApiError && error.status === 404
 }

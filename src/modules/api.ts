@@ -1,4 +1,3 @@
-import { createLiveModule } from './live/routes'
 import { Elysia } from 'elysia'
 import { apiErrorResponse } from '../../shared/http'
 import { isApiError } from './errors'
@@ -9,11 +8,6 @@ import {
   validationFields,
   type RouteShape,
 } from './http'
-import { createDrawsModule } from './draws/routes'
-import { createSchedulesModule } from './schedules/routes'
-import { createRecapsModule } from './recaps/routes'
-import { createParticipantsModule } from './participants/routes'
-import { createTournamentsModule } from './tournaments/routes'
 import { adminRoutes } from '../routes/admin'
 import { drawRoutes } from '../routes/draw'
 import { scheduleRoutes } from '../routes/schedule'
@@ -90,12 +84,6 @@ export function createApiModule(options: ApiModuleOptions = {}) {
       console.error('[api] unhandled error:', error)
       return jsonInternal()
     })
-    .use(createTournamentsModule(options))
-    .use(createParticipantsModule(options))
-    .use(createDrawsModule(options))
-    .use(createSchedulesModule(options))
-    .use(createRecapsModule(options))
-    .use(createLiveModule(options))
     .use(adminRoutes)
     .use(drawRoutes)
     .use(scheduleRoutes)

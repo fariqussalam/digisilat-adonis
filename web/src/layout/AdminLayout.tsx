@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation } from '@tanstack/react-router'
 import { Feather } from '../components/Feather'
-import { useTournamentsQuery } from '../queries'
+import { pageBase, useTid } from '../lib/tournament'
+import { useTournamentQuery } from '../queries'
 
 /**
  * React port of `resources/views/layouts/layout.edge` (AdminKit shell).
@@ -12,7 +13,9 @@ import { useTournamentsQuery } from '../queries'
  * - the sidebar item order, headers and icons,
  * - `active` when the current pathname *includes* the item's segment (the
  *   legacy Edge template uses `url.includes(...)` on the full URL),
- * - a `Turnamen : <nama>` badge when a tournament is active,
+ * - every tournament link is under `/turnamen/<tid>` (the tournament in the URL),
+ *   and only the Turnamen link shows on the list page (no tid in the URL),
+ * - a `Turnamen : <nama>` badge for the tournament in the URL,
  * - `#sidebar.collapsed` toggled by the hamburger (the legacy CSS collapses via
  *   `body:not([data-sidebar=right]) .sidebar.collapsed { margin-left: -260px }`),
  * - the Peserta submenu is state-driven (`collapse show` / `collapse hide`),
@@ -28,10 +31,10 @@ import { useTournamentsQuery } from '../queries'
  */
 export function AdminLayout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
-  const tournaments = useTournamentsQuery()
-  const activeTournament = tournaments.data?.data.tournaments.find(
-    (tournament) => tournament.is_active === 1,
-  )
+  const tid = useTid()
+  const hasTournament = Number.isInteger(tid) && tid > 0
+  const base = hasTournament ? pageBase(tid) : ''
+  const tournament = useTournamentQuery().data?.data.tournament
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [pesertaOpen, setPesertaOpen] = useState(false)
@@ -40,8 +43,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const isActive = (segment: string) => pathname.includes(segment)
 
   // Legacy sidebar conditionals: both schedule flags must be 1 for Rekap.
-  const jadwalGenerated = activeTournament?.jadwal_generated === 1
-  const jadwalSeniGenerated = activeTournament?.jadwal_seni_generated === 1
+  const jadwalGenerated = tournament?.jadwal_generated === 1
+  const jadwalSeniGenerated = tournament?.jadwal_seni_generated === 1
 
   return (
     <div className="wrapper">
@@ -49,100 +52,104 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       <link rel="stylesheet" href="/css/digisilat-admin.css" precedence="admin-extra" />
       <nav id="sidebar" className={sidebarCollapsed ? 'sidebar collapsed' : 'sidebar'}>
         <div className="sidebar-content js-simplebar">
-          <a className="sidebar-brand" href="/tournament">
+          <a className="sidebar-brand" href="/">
             <span className="align-middle">DigiSilat</span>
           </a>
 
           <ul className="sidebar-nav">
-            <SidebarLink to="/tournament" icon="sliders" label="Turnamen" active={isActive('tournament')} />
+            <SidebarLink to="/" icon="sliders" label="Turnamen" active={!hasTournament} />
 
-            <li className="sidebar-header">Manajemen Data</li>
-            <SidebarLink to="/kategori" icon="database" label="Kategori" active={isActive('kategori')} />
-
-            <li className={['sidebar-item', isActive('peserta') ? 'active' : ''].join(' ').trim()}>
-              <a
-                className={pesertaOpen ? 'sidebar-link' : 'sidebar-link collapsed'}
-                data-bs-toggle="collapse"
-                aria-expanded={pesertaOpen}
-                role="button"
-                tabIndex={0}
-                onClick={() => setPesertaOpen((open) => !open)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    setPesertaOpen((open) => !open)
-                  }
-                }}
-              >
-                <Feather name="users" /> <span className="align-middle">Peserta</span>
-              </a>
-              <ul
-                id="peserta"
-                className={
-                  pesertaOpen ? 'sidebar-dropdown list-unstyled collapse show' : 'sidebar-dropdown list-unstyled collapse hide'
-                }
-                data-bs-parent="#sidebar"
-              >
-                <li className="sidebar-item">
-                  <a className="sidebar-link" href="/peserta/tanding">
-                    Tanding
-                  </a>
-                </li>
-                <li className="sidebar-item">
-                  <a className="sidebar-link" href="/peserta/seni">
-                    Seni
-                  </a>
-                </li>
-              </ul>
-            </li>
-
-            <li className="sidebar-header">Undian</li>
-            <SidebarLink
-              to="/undian/tanding"
-              icon="layers"
-              label="Undian Tanding"
-              active={isActive('/undian/tanding')}
-            />
-            <SidebarLink
-              to="/undian/seni"
-              icon="layers"
-              label="Undian Seni"
-              active={isActive('/undian/seni')}
-            />
-
-            <li className="sidebar-header">Pertandingan</li>
-            {jadwalGenerated ? (
-              <SidebarLink
-                to="/pertandingan/jadwal/tanding"
-                icon="users"
-                label="Jadwal Tanding"
-                active={isActive('/pertandingan/jadwal/tanding')}
-              />
-            ) : null}
-            {jadwalSeniGenerated ? (
-              <SidebarLink
-                to="/pertandingan/jadwal/seni"
-                icon="wind"
-                label="Jadwal Seni"
-                active={isActive('/pertandingan/jadwal/seni')}
-              />
-            ) : null}
-
-            {jadwalGenerated && jadwalSeniGenerated ? (
+            {hasTournament ? (
               <>
-                <li className="sidebar-header">Rekap</li>
+              <li className="sidebar-header">Manajemen Data</li>
+              <SidebarLink to={`${base}/kategori`} icon="database" label="Kategori" active={isActive('kategori')} />
+
+              <li className={['sidebar-item', isActive('peserta') ? 'active' : ''].join(' ').trim()}>
+                <a
+                  className={pesertaOpen ? 'sidebar-link' : 'sidebar-link collapsed'}
+                  data-bs-toggle="collapse"
+                  aria-expanded={pesertaOpen}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setPesertaOpen((open) => !open)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      setPesertaOpen((open) => !open)
+                    }
+                  }}
+                >
+                  <Feather name="users" /> <span className="align-middle">Peserta</span>
+                </a>
+                <ul
+                  id="peserta"
+                  className={
+                    pesertaOpen ? 'sidebar-dropdown list-unstyled collapse show' : 'sidebar-dropdown list-unstyled collapse hide'
+                  }
+                  data-bs-parent="#sidebar"
+                >
+                  <li className="sidebar-item">
+                    <a className="sidebar-link" href={`${base}/peserta/tanding`}>
+                      Tanding
+                    </a>
+                  </li>
+                  <li className="sidebar-item">
+                    <a className="sidebar-link" href={`${base}/peserta/seni`}>
+                      Seni
+                    </a>
+                  </li>
+                </ul>
+              </li>
+
+              <li className="sidebar-header">Undian</li>
+              <SidebarLink
+                to={`${base}/undian/tanding`}
+                icon="layers"
+                label="Undian Tanding"
+                active={isActive('/undian/tanding')}
+              />
+              <SidebarLink
+                to={`${base}/undian/seni`}
+                icon="layers"
+                label="Undian Seni"
+                active={isActive('/undian/seni')}
+              />
+
+              <li className="sidebar-header">Pertandingan</li>
+              {jadwalGenerated ? (
                 <SidebarLink
-                  to="/pertandingan/rekap-juara"
-                  icon="list"
-                  label="Rekap Juara"
-                  active={isActive('/pertandingan/rekap-juara')}
+                  to={`${base}/pertandingan/jadwal/tanding`}
+                  icon="users"
+                  label="Jadwal Tanding"
+                  active={isActive('/pertandingan/jadwal/tanding')}
                 />
+              ) : null}
+              {jadwalSeniGenerated ? (
                 <SidebarLink
-                  to="/pertandingan/rekap-medali"
-                  icon="list"
-                  label="Rekap Medali"
-                  active={isActive('/pertandingan/rekap-medali')}
+                  to={`${base}/pertandingan/jadwal/seni`}
+                  icon="wind"
+                  label="Jadwal Seni"
+                  active={isActive('/pertandingan/jadwal/seni')}
                 />
+              ) : null}
+
+              {jadwalGenerated && jadwalSeniGenerated ? (
+                <>
+                  <li className="sidebar-header">Rekap</li>
+                  <SidebarLink
+                    to={`${base}/pertandingan/rekap-juara`}
+                    icon="list"
+                    label="Rekap Juara"
+                    active={isActive('/pertandingan/rekap-juara')}
+                  />
+                  <SidebarLink
+                    to={`${base}/pertandingan/rekap-medali`}
+                    icon="list"
+                    label="Rekap Medali"
+                    active={isActive('/pertandingan/rekap-medali')}
+                  />
+              </>
+            ) : null}
               </>
             ) : null}
           </ul>
@@ -167,9 +174,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           >
             <i className="hamburger align-self-center" />
           </a>
-          {activeTournament ? (
+          {tournament ? (
             <div className="turnamen-active-text">
-              <span className="badge bg-primary">Turnamen : {activeTournament.nama}</span>
+              <span className="badge bg-primary">Turnamen : {tournament.nama}</span>
             </div>
           ) : null}
           <div className="navbar-collapse collapse">
@@ -195,7 +202,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             <div className="row text-muted">
               <div className="col-6 text-left">
                 <p className="mb-0">
-                  <a href="/tournament" className="text-muted">
+                  <a href="/" className="text-muted">
                     <strong>DigiSilat</strong>
                   </a>{' '}
                   &copy;

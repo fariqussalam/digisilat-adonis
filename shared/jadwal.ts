@@ -26,17 +26,6 @@ import { z } from 'zod'
 import { apiResponseSchema } from './http'
 
 /* ------------------------------------------------------------------------- */
-/* Screen paths (single source of truth for server + client)                  */
-/* ------------------------------------------------------------------------- */
-
-export const JADWAL_TANDING_SCREEN_PATH = '/api/schedules/tanding'
-export const JADWAL_SENI_SCREEN_PATH = '/api/schedules/seni'
-/** The read-only pool page `/pertandingan/lihat-jadwal/pool/:nomor_pool`. */
-export const SENI_JADWAL_SCREEN_PATH = '/api/schedules/seni/pools/:nomor_pool'
-/** The unfiltered `/seni/jadwal` variant (no pool param). */
-export const SENI_JADWAL_ALL_SCREEN_PATH = '/api/schedules/seni/pools'
-
-/* ------------------------------------------------------------------------- */
 /* Shared references                                                          */
 /* ------------------------------------------------------------------------- */
 
@@ -315,10 +304,8 @@ export const rekapMedaliResponseSchema = apiResponseSchema(rekapMedaliScreenSche
 export type RekapMedaliResponse = z.infer<typeof rekapMedaliResponseSchema>
 
 /* ------------------------------------------------------------------------- */
-/* Typed schedule API (`/api/schedules`)                                      */
+/* Typed schedule API (`/api/turnamen/:tid/schedules`)                        */
 /* ------------------------------------------------------------------------- */
-
-export const SCHEDULE_API_PATH = '/api/schedules'
 
 export const scheduleGenerateResponseSchema = apiResponseSchema(
   z.strictObject({
@@ -365,12 +352,3 @@ export const seniMatchBodySchema = z.strictObject({
 })
 
 export type SeniMatchBody = z.infer<typeof seniMatchBodySchema>
-
-/* ------------------------------------------------------------------------- */
-/* Typed recap API (`/api/recaps`)                                            */
-/* ------------------------------------------------------------------------- */
-
-export const REKAP_API_PATH = '/api/recaps'
-export const REKAP_JUARA_API_PATH = `${REKAP_API_PATH}/juara`
-export const REKAP_MEDALI_API_PATH = `${REKAP_API_PATH}/medali`
-export const REKAP_MEDALI_SENI_API_PATH = `${REKAP_API_PATH}/medali-seni`

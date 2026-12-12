@@ -8,7 +8,7 @@ import { SeniJuriTunggal } from './SeniJuriTunggal'
 const JURI_NAME = { tunggal: 'Tunggal Juri', ganda: 'Ganda Juri', regu: 'Regu Juri' } as const
 
 /**
- * `/seni/pool/:nomor/juri` — one judge pad for tunggal, ganda and regu.
+ * `/turnamen/:tid/seni/pool/:nomor/juri` — one judge pad for tunggal, ganda and regu.
  *
  * The legacy templates each loaded a separate module and the server picked the
  * view from the running match category; here `tipe` comes from the loader and

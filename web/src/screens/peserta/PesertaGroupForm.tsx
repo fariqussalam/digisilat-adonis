@@ -3,8 +3,9 @@ import type { FormEvent } from 'react'
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import type { PesertaGroupWriteBody, PesertaOption } from '@shared/peserta'
 import { ApiError } from '../../api'
+import { useTid } from '../../lib/tournament'
 import { useCreatePesertaGroupMutation } from '../../features/participants/mutations'
-import { usePesertaGroupFormQuery, useTournamentRedirect } from './queries'
+import { usePesertaGroupFormQuery } from './queries'
 
 /**
  * `/peserta/create-group/:type` and `/peserta/create-group-seni` — port of
@@ -19,7 +20,7 @@ import { usePesertaGroupFormQuery, useTournamentRedirect } from './queries'
  *   always rendered `create-group-tanding.edge`.
  *
  * Rows are React state (the legacy page cloned a Mustache template). Submission
- * is one typed `POST /api/participants/groups/:type` with an ordered `members`
+ * is one typed `POST /api/turnamen/:tid/participants/groups/:type` with an ordered `members`
  * array and explicit ids; the server inserts the whole group in one transaction
  * and reports the failing member as `members/<index>/<field>`.
  */
@@ -30,8 +31,6 @@ export function PesertaGroupForm() {
   const variant = seniGroup ? 'seni' : 'tanding'
   const query = usePesertaGroupFormQuery(variant)
   const payload = query.data?.data
-
-  useTournamentRedirect(payload?.tournament)
 
   return (
     <div className="container-fluid p-0">
@@ -63,11 +62,10 @@ export function PesertaGroupForm() {
                     ) : null}
                   </div>
                 </div>
-              ) : payload?.tournament ? (
+              ) : payload ? (
                 <PesertaGroupFormBody
                   key={variant}
                   variant={variant}
-                  tournamentId={payload.tournament.id}
                   kontingenList={payload.kontingenList}
                   itemList={
                     payload.type === 'tanding' ? payload.kelasList : payload.kategoriList
@@ -97,18 +95,16 @@ interface MemberRow {
 
 interface PesertaGroupFormBodyProps {
   variant: 'tanding' | 'seni'
-  tournamentId: number
   kontingenList: PesertaOption[]
   itemList: PesertaOption[]
 }
 
 function PesertaGroupFormBody({
   variant,
-  tournamentId: initialTournamentId,
   kontingenList,
   itemList,
 }: PesertaGroupFormBodyProps) {
-  const [tournamentId] = useState(initialTournamentId)
+  const tid = useTid()
   const navigate = useNavigate()
   const group = useCreatePesertaGroupMutation()
   const [kontingen, setKontingen] = useState('')
@@ -161,8 +157,14 @@ function PesertaGroupFormBody({
     }
 
     void group
-      .mutateAsync({ type: variant, body, tournamentId })
-      .then(() => navigate({ to: seni ? '/peserta/seni' : '/peserta/tanding' }))
+      .mutateAsync({ type: variant, body })
+      .then(() =>
+        navigate(
+          seni
+            ? { to: '/turnamen/$tid/peserta/seni', params: { tid: String(tid) } }
+            : { to: '/turnamen/$tid/peserta/tanding', params: { tid: String(tid) } },
+        ),
+      )
       .catch((cause: unknown) => {
         setError(cause instanceof Error ? cause.message : 'Gagal menyimpan data.')
         if (!(cause instanceof ApiError) || !cause.fields) return

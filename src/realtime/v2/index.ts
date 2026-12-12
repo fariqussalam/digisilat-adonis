@@ -3,7 +3,7 @@
  *
  * `registerLiveNamespace(io, options)` attaches the `/live` namespace to an
  * already-bound Socket.IO server; `createRealtime()` calls it automatically.
- * Tokens are minted by `src/modules/live/token.ts` through `token.ts`.
+ * Tokens are minted by `src/handlers/live_token_get_handler.ts` through `token.ts`.
  *
  * Contract: `shared/live-v2.ts` · design: `docs/REALTIME_V2.md`.
  */

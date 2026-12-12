@@ -28,7 +28,7 @@
  *   instead of aborting the whole schedule;
  * - `jumlah_pool` accepts a positive integer only (legacy stored arbitrary
  *   truthy strings, audit 04 B6);
- * - the start/stop reset is scoped to the **active tournament** (legacy reset
+ * - the pool reset is scoped to the tournament in the URL (legacy reset
  *   pool N in every tournament, audit 04 B3);
  * - `nomor_penampil` stays free text and duplicates are still allowed on purpose:
  *   the seeded demo deliberately contains two "Penampil 1" rows and the frozen
@@ -55,8 +55,22 @@ import {
   updatePertandinganSeni,
   updateTournament,
 } from '../db/repos'
-import type { KategoriSeni, Kontingen, PertandinganSeni, PesilatSeni } from '../db/schema'
+import type { KategoriSeni, Kontingen, PertandinganSeni, PesilatSeni, Tournament } from '../db/schema'
 import { getTipeSeni, initialiseSeniMatch, type TipeSeni } from './seni'
+import { ApiError } from '../modules/errors'
+import {
+  jadwalSeniScreenSchema,
+  seniJadwalScreenSchema,
+  type JadwalSeniScreen,
+  type SeniJadwalScreen,
+  type SeniMatchBody,
+  type SeniSettingsBody,
+} from '../../shared/jadwal'
+import {
+  scheduleTournament,
+  validationError,
+  type ScheduleGenerateResult,
+} from './schedule-tanding'
 
 /* ------------------------------------------------------------------------- */
 /* Screen enum (legacy `app/Enums/SeniHalaman.js`)                            */
@@ -481,7 +495,7 @@ export interface MulaiPertandinganSeniInput {
 /**
  * `SeniController.mulaiPertandingan`.
  *
- * - empty/absent `status` ("Mulai"): every match of that pool **in the active
+ * - empty/absent `status` ("Mulai"): every match of that pool **in the same
  *   tournament** is set back to `BELUM_DIMULAI`, then the target becomes
  *   `BERJALAN` (legacy reset the pool in every tournament and accepted the raw
  *   status verbatim; both fixed, audit 04 B3/B22);
@@ -644,4 +658,132 @@ export function groupSeniPoolRows(rows: readonly SeniPrintRow[]): SeniPoolDocxEn
       nomor_pool: String(nomorPool),
       pertandinganList: grouped.get(nomorPool)!,
     }))
+}
+
+/* ------------------------------------------------------------------------- */
+/* Schedule API (`/api/turnamen/:tid/schedules/seni...`)                      */
+/* ------------------------------------------------------------------------- */
+
+function projectSeniRow(row: SeniScheduleRow) {
+  return {
+    id: row.id,
+    version: row.version,
+    nomor_pool: row.nomor_pool,
+    nomor_penampil: row.nomor_penampil,
+    status: row.status,
+    skor_akhir: row.skor_akhir,
+    kategori: row.kategori
+      ? { id: row.kategori.id, nama: row.kategori.nama, jenis: row.kategori.jenis }
+      : null,
+    pesilat: row.pesilat ? { id: row.pesilat.id, nama: row.pesilat.nama } : null,
+    kontingen: row.kontingen ? { id: row.kontingen.id, nama: row.kontingen.nama } : null,
+  }
+}
+
+/** `GET /schedules/seni?kategori=<all|id>`: the page locals plus the tournament header. */
+export function loadJadwalSeniScreen(
+  database: Db,
+  tournament: Tournament,
+  kategori: string | null,
+): JadwalSeniScreen {
+  const locals = buildJadwalSeniLocals(tournament.id, kategori ?? undefined, database)
+
+  return jadwalSeniScreenSchema.parse({
+    tournament: scheduleTournament(tournament),
+    kategoriList: locals.kategoriList.map((row) => ({
+      id: row.id,
+      nama: row.nama,
+      jenis: row.jenis,
+    })),
+    pertandinganList: locals.pertandinganList.map(projectSeniRow),
+    kategori:
+      locals.kategori === null || locals.kategori === undefined ? null : String(locals.kategori),
+    poolMap: Object.fromEntries(
+      Object.entries(locals.poolMap).map(([nomor, rows]) => [nomor, rows.map(projectSeniRow)]),
+    ),
+  })
+}
+
+/**
+ * `GET /schedules/seni/pools[/:nomor_pool]`: the read-only pool print table.
+ * A missing `nomorPool` returns the unfiltered list.
+ */
+export function loadSeniJadwalScreen(
+  database: Db,
+  tournament: Tournament,
+  nomorPool: string | null,
+): SeniJadwalScreen {
+  const pertandinganList = buildSeniPrintList(tournament.id, { nomorPool }, database)
+
+  return seniJadwalScreenSchema.parse({
+    nomor_pool: nomorPool,
+    pertandinganList: pertandinganList.map((row) => ({
+      id: row.id,
+      kategori: row.kategori,
+      pesilat: row.pesilat,
+      kontingen: row.kontingen,
+      nomor_penampil: row.nomor_penampil,
+    })),
+  })
+}
+
+export function generateSeniSchedule(database: Db, tournament: Tournament): ScheduleGenerateResult {
+  const result = generateJadwalSeni(tournament.id, database)
+  if (result.status === 'already-generated') {
+    return { generated: false, reason: 'already-generated', matches: 0 }
+  }
+  if (result.status === 'error') {
+    console.error('[schedules] seni generation failed:', result.error)
+    throw new ApiError('INTERNAL', 'Gagal membuat jadwal seni.')
+  }
+  return { generated: true, reason: null, matches: result.inserted }
+}
+
+export function updateSeniSettings(database: Db, tournament: Tournament, body: SeniSettingsBody): void {
+  if (!updatePool(tournament.id, body.jumlah_pool, database)) {
+    throw validationError('jumlah_pool', 'Jumlah pool minimal 1.')
+  }
+}
+
+/** PATCH a performance's pool and performer number. An omitted field keeps the stored value. */
+export function updateSeniMatch(
+  database: Db,
+  tournament: Tournament,
+  id: number,
+  body: SeniMatchBody,
+): void {
+  const match = findPertandinganSeni(id, database)
+  if (!match || match.tournament_id !== tournament.id) {
+    throw new ApiError('NOT_FOUND', 'Pertandingan seni tidak ditemukan.')
+  }
+  if (body.version !== undefined && body.version !== match.version) {
+    throw new ApiError('CONFLICT', 'Jadwal telah berubah. Muat ulang data sebelum menyimpan.')
+  }
+
+  const patch: { id: number; nomor_pool?: number | null; nomor_penampil?: string | null } = {
+    id,
+  }
+  if (body.nomor_pool !== undefined) patch.nomor_pool = body.nomor_pool
+  if (body.nomor_penampil !== undefined) patch.nomor_penampil = body.nomor_penampil
+
+  if (!updatePartaiSeni(patch, database)) {
+    throw new ApiError('NOT_FOUND', 'Pertandingan seni tidak ditemukan.')
+  }
+}
+
+export function resetSeniPools(database: Db, tournament: Tournament): void {
+  requireUnstartedSeni(tournament.id, database)
+  resetPool(tournament.id, database)
+}
+
+export function resetSeniPerformerNumbers(database: Db, tournament: Tournament): void {
+  requireUnstartedSeni(tournament.id, database)
+  resetNomorPenampil(tournament.id, database)
+}
+
+function requireUnstartedSeni(tournamentId: number, database: Db): void {
+  const matches = listPertandinganSeni({ tournamentId }, database)
+  if (matches.some((match) => match.status !== 'BELUM_DIMULAI' || match.skor_akhir !== null)) {
+    throw new ApiError('CONFLICT', 'Jadwal memiliki penampilan berjalan atau hasil. Reset tidak tersedia.')
+  }
 }

@@ -19,14 +19,12 @@ export interface ApiWriteRequest<T> {
   readonly body?: unknown
   /** Multipart body (browser sets the boundary; do not set content-type). */
   readonly form?: FormData
-  readonly tournamentId?: number
   readonly signal?: AbortSignal
 }
 
 export async function apiWrite<T>(url: string, request: ApiWriteRequest<T>): Promise<T> {
   const headers: Record<string, string> = { accept: 'application/json' }
 
-  if (request.tournamentId !== undefined) headers['x-tournament-id'] = String(request.tournamentId)
 
   let body: BodyInit | undefined
   if (request.form) {

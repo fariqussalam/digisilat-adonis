@@ -39,9 +39,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  SENI_HALAMAN_SCREEN_PATH,
-  SENI_POOL_SCREEN_PATH,
   seniHalamanScreenResponseSchema,
+  seniHalamanScreenUrl,
+  seniPoolScreenUrl,
   seniLivePayloadSchema,
   seniPoolScreenResponseSchema,
   type SeniHalamanRole,
@@ -49,16 +49,12 @@ import {
   type SeniTimerCommand,
   type SeniTipe,
 } from '@shared/live-seni'
-import {
-  SENI_JADWAL_ALL_SCREEN_PATH,
-  SENI_JADWAL_SCREEN_PATH,
-  seniJadwalResponseSchema,
-} from '@shared/jadwal'
 import type { LiveRole } from '@shared/live-v2'
 import { fetchScreen } from '../../../api'
 import { useLiveMatch, type LiveClientError, type LiveTimerView } from '../../../lib/live/v2'
 import { openScorePdf } from '../../../lib/mutations'
 import { apiWrite } from '../../../lib/api-client'
+import { apiBase, useTid } from '../../../lib/tournament'
 import { z } from 'zod'
 
 /* ------------------------------------------------------------------------- */
@@ -128,19 +124,12 @@ export type SeniEmit = <E extends keyof SeniClientToServerEvents>(
 /* Screen loader queries                                                      */
 /* ------------------------------------------------------------------------- */
 
-function encode(value: string): string {
-  return encodeURIComponent(value)
-}
-
 export function useSeniPoolQuery(nomorPool: string) {
+  const tid = useTid()
   return useQuery({
-    queryKey: ['seni', 'pool', nomorPool],
+    queryKey: ['seni', tid, 'pool', nomorPool],
     queryFn: ({ signal }) =>
-      fetchScreen(
-        SENI_POOL_SCREEN_PATH.replace(':nomor', encode(nomorPool)),
-        seniPoolScreenResponseSchema,
-        { signal },
-      ),
+      fetchScreen(seniPoolScreenUrl(tid, nomorPool), seniPoolScreenResponseSchema, { signal }),
     retry: false,
   })
 }
@@ -150,34 +139,13 @@ export function useSeniHalamanQuery(
   halaman: SeniHalamanRole,
   forPrinted: boolean,
 ) {
+  const tid = useTid()
   return useQuery({
-    queryKey: ['seni', 'halaman', nomorPool, halaman, forPrinted],
+    queryKey: ['seni', tid, 'halaman', nomorPool, halaman, forPrinted],
     queryFn: ({ signal }) => {
       const url =
-        SENI_HALAMAN_SCREEN_PATH.replace(':nomor', encode(nomorPool)).replace(
-          ':halaman',
-          encode(halaman),
-        ) + (forPrinted ? '?for_printed=1' : '')
+        seniHalamanScreenUrl(tid, nomorPool, halaman) + (forPrinted ? '?for_printed=1' : '')
       return fetchScreen(url, seniHalamanScreenResponseSchema, { signal })
-    },
-    retry: false,
-  })
-}
-
-/**
- * Read-only pool schedule. Owned by pages-jadwal (`src/modules/schedules/screens.ts`);
- * the pool variant is the same data as `/pertandingan/lihat-jadwal/pool/:n`.
- * `null` asks for the unfiltered `/seni/jadwal` list.
- */
-export function useSeniJadwalQuery(nomorPool: string | null) {
-  return useQuery({
-    queryKey: ['seni', 'jadwal', nomorPool],
-    queryFn: ({ signal }) => {
-      const url =
-        nomorPool === null
-          ? SENI_JADWAL_ALL_SCREEN_PATH
-          : SENI_JADWAL_SCREEN_PATH.replace(':nomor_pool', encode(nomorPool))
-      return fetchScreen(url, seniJadwalResponseSchema, { signal })
     },
     retry: false,
   })
@@ -607,13 +575,15 @@ export function useJuriSlot(pertandinganId: number | null): {
 /* ------------------------------------------------------------------------- */
 
 /** `SeniController.mulaiPertandingan` — start (`status` absent) or stop. */
-export async function mulaiPertandinganSeni(fields: {
-  id: number
-  tournamentId: number
-  nomor_pool: string
-  status?: string
-}): Promise<void> {
-  await apiWrite('/api/live/seni/start-stop', { method: 'POST', tournamentId: fields.tournamentId, schema: z.object({ data: z.object({ success: z.literal(true) }) }), body: { id: fields.id, nomor_pool: fields.nomor_pool, status: fields.status } })
+export async function mulaiPertandinganSeni(
+  tournamentId: number,
+  fields: { id: number; nomor_pool: string; status?: string },
+): Promise<void> {
+  await apiWrite(`${apiBase(tournamentId)}/live/seni/start-stop`, {
+    method: 'POST',
+    schema: z.object({ data: z.object({ success: z.literal(true) }) }),
+    body: { id: fields.id, nomor_pool: fields.nomor_pool, status: fields.status },
+  })
 }
 
 /**

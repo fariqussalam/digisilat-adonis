@@ -10,12 +10,10 @@ import { z } from 'zod'
 import type { PertandinganId } from '@shared/live'
 import { openScorePdf } from '../mutations'
 import { apiWrite } from '../api-client'
+import { apiBase, useTid } from '../tournament'
 
-/** Legacy form routes (kept server-side; see docs/LIVE_PORT_SPEC.md §1.2). */
-export const MULAI_PERTANDINGAN_URL = '/api/live/tanding/start-stop'
+/** Legacy form route for the PDF export (server side: `src/modules/outputs.ts`). */
 export const EXPORT_PDF_URL = '/pertandingan/export-pdf'
-export const PENGUMUMAN_PEMENANG_BARU_URL = '/tanding/pengumuman-pemenang-baru'
-export const GET_NILAI_URL = '/api/live/tanding/nilai'
 
 /* ------------------------------------------------------------------------- */
 /* PDF export (dewan)                                                         */
@@ -37,7 +35,6 @@ export function usePdfExport(currentUrl: string) {
 
 export interface StartStopMatchInput {
   id: number | string
-  tournamentId: number
   nomorGelanggang: string | number
   /** `"BELUM_DIMULAI"` only for Hentikan; absent ⇒ start. */
   status?: string
@@ -62,18 +59,19 @@ export interface UseMatchStartStopOptions {
  * `refresh-pertandingan(oldActiveId)` and reload/refetch the screen.
  */
 export function useMatchStartStop(options: UseMatchStartStopOptions = {}) {
+  const tid = useTid()
   const optionsRef = useRef(options)
   optionsRef.current = options
 
   return useCallback(async (input: StartStopMatchInput) => {
-    await apiWrite(MULAI_PERTANDINGAN_URL, {
-      method: 'POST', tournamentId: input.tournamentId,
+    await apiWrite(`${apiBase(tid)}/live/tanding/start-stop`, {
+      method: 'POST',
       schema: z.object({ data: z.object({ success: z.literal(true) }) }),
       body: { id: input.id, nomor_gelanggang: input.nomorGelanggang, status: input.status },
     })
     optionsRef.current.onRefresh?.(input.aktifId ?? null)
     optionsRef.current.onDone?.()
-  }, [])
+  }, [tid])
 }
 
 /* ------------------------------------------------------------------------- */
@@ -82,7 +80,6 @@ export function useMatchStartStop(options: UseMatchStartStopOptions = {}) {
 
 export interface PengumumanPemenangFields {
   pertandingan_id: number | string
-  tournamentId: number
   /** `"Merah"` / `"Biru"` exactly like the legacy `<select>`. */
   sudut: string
   alasan_kemenangan: string
@@ -100,9 +97,9 @@ export interface PengumumanPemenangFields {
  * (302 to `url`; the server only accepts same-origin paths). Announcement does
  * not change the match status, so the dewan page keeps resolving (Q17).
  */
-export async function submitPengumumanPemenang(fields: PengumumanPemenangFields) {
-  await apiWrite('/api/live/tanding/announce', {
-    method: 'POST', tournamentId: fields.tournamentId,
+export async function submitPengumumanPemenang(tournamentId: number, fields: PengumumanPemenangFields) {
+  await apiWrite(`${apiBase(tournamentId)}/live/tanding/announce`, {
+    method: 'POST',
     schema: z.object({ data: z.object({ success: z.literal(true) }) }),
     body: {
       pertandingan_id: fields.pertandingan_id, sudut: fields.sudut,
@@ -112,7 +109,7 @@ export async function submitPengumumanPemenang(fields: PengumumanPemenangFields)
   })
 }
 
-/** Response of `GET /pertandingan/get-nilai` (Menang Angka tie-break helper). */
+/** Response of `GET .../live/tanding/nilai/:id` (Menang Angka tie-break helper). */
 export const juriSeriSchema = z.strictObject({
   nomor_juri: z.number().int(),
   nilai_merah: z.number(),
@@ -128,9 +125,9 @@ const juriSeriResponseSchema = z.strictObject({ juri_seri: z.array(juriSeriSchem
  * Legacy `$.get('/pertandingan/get-nilai', {pertandingan_id})`
  * (`digisilat-admin.js:744-766`). Only called for **Menang Angka**.
  */
-export async function fetchNilaiSeri(pertandinganId: number | string): Promise<JuriSeri[]> {
+export async function fetchNilaiSeri(tournamentId: number, pertandinganId: number | string): Promise<JuriSeri[]> {
   const response = await fetch(
-    `${GET_NILAI_URL}/${encodeURIComponent(String(pertandinganId))}`,
+    `${apiBase(tournamentId)}/live/tanding/nilai/${encodeURIComponent(String(pertandinganId))}`,
     { headers: { accept: 'application/json' } },
   )
   if (!response.ok) {

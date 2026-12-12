@@ -2,8 +2,9 @@ import { Link } from '@tanstack/react-router'
 import type { PesertaTandingRow } from '@shared/peserta'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import { PesertaListError, PesertaListPending, PesertaListShell } from './PesertaListShell'
+import { useTid } from '../../lib/tournament'
 import { usePesertaDelete } from './usePesertaDelete'
-import { usePesertaTandingQuery, useTournamentRedirect } from './queries'
+import { usePesertaTandingQuery } from './queries'
 
 /**
  * `/peserta/tanding` — port of `resources/views/peserta/tanding.edge`.
@@ -13,11 +14,10 @@ import { usePesertaTandingQuery, useTournamentRedirect } from './queries'
  * Delete keeps the frozen POST route and the vex confirm copy.
  */
 export function PesertaTanding() {
+  const tid = useTid()
   const query = usePesertaTandingQuery()
   const payload = query.data?.data
-  const remove = usePesertaDelete('tanding', payload?.tournament?.id)
-
-  useTournamentRedirect(payload?.tournament)
+  const remove = usePesertaDelete('tanding')
 
   return (
     <PesertaListShell
@@ -25,10 +25,10 @@ export function PesertaTanding() {
       cardHeader={
         <>
           <div className="float-end">
-            <Link to="/peserta/create/$type" params={{ type: 'tanding' }} className="btn btn-primary">
+            <Link to="/turnamen/$tid/peserta/create/$type" params={{ tid: String(tid), type: 'tanding' }} className="btn btn-primary">
               Tambah Pesilat
             </Link>
-            <Link to="/peserta/create-group/$type" params={{ type: 'tanding' }} className="btn btn-primary">
+            <Link to="/turnamen/$tid/peserta/create-group/$type" params={{ tid: String(tid), type: 'tanding' }} className="btn btn-primary">
               Tambah Pesilat Massal
             </Link>
           </div>
@@ -64,6 +64,7 @@ interface PesertaTandingTableProps {
 }
 
 function PesertaTandingTable({ rows, onDelete }: PesertaTandingTableProps) {
+  const tid = useTid()
   const columns: TableColumn<PesertaTandingRow>[] = [
     {
       id: 'no',
@@ -98,8 +99,8 @@ function PesertaTandingTable({ rows, onDelete }: PesertaTandingTableProps) {
       cell: (row) => (
         <div className="d-flex gap-1">
           <Link
-            to="/peserta/edit/$type/$id"
-            params={{ type: 'tanding', id: String(row.id) }}
+            to="/turnamen/$tid/peserta/edit/$type/$id"
+            params={{ tid: String(tid), type: 'tanding', id: String(row.id) }}
             className="btn btn-sm btn-info"
             aria-label={`Edit ${row.nama}`}
           >

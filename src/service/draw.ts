@@ -1,42 +1,14 @@
 /**
- * Draws (`undian`) — parity port of
- * `legacy/app/Services/UndianService.js` and the page/lock/export halves of
- * `legacy/app/Controllers/Http/UndianController.js`.
+ * Draws (`undian`): shuffle the athletes of one class or seni category and
+ * number them, lock, page locals for the draw screens, the xlsx export and the
+ * `/file/download` path check.
  *
- * ## Legacy behaviour reproduced
- *
- * - `POST /undian/undi` (`{kategori,type}`): Fisher–Yates (Durstenfeld) shuffle
- *   of the class athletes with `Math.random`, `findOrCreate` the draw row,
- *   `draw_count = draw_count ? draw_count + 1 : 1`, then `nomor_undian = i+1`
- *   in shuffled order (`UndianService.tanding/seni`).
- * - `GET /undian/lock` (`{id,tipe}`): mark the draw locked and redirect to the
- *   class page (`/undian/tanding?kelas=<id>` or `/undian/seni?kategori=<id>`).
- * - `GET /undian/tanding|seni`: the exact view locals incl. `is_locked`,
- *   `pesilatNamaList`, `jumlahPeserta`, `templateBagan` (raw setting text).
- * - `POST /undian/export`: `collectPesertaUndian` + `src/exports/xlsx.ts`,
- *   returning the legacy `{filename:"exported/…xlsx"}` JSON.
- * - `GET /file/download`: the hardened replacement for the legacy arbitrary
- *   file read (plan §6 deviation 1) — only `exported/<basename>` (xlsx/docx/pdf)
- *   and `public/uploads/<basename>` are servable by basename.
- *
- * ## Documented deviations
- *
- * 1. **Redraw replaces the draw atomically** (`replacePesertaUndian` deletes the
- *    old `peserta_undian` rows then inserts the new permutation) instead of
- *    renumbering rows in place. Legacy kept rows for athletes that had left the
- *    class, leaving stale draw numbers forever (audit 03 §1.5/§8.1.2). UI impact:
- *    a re-draw can no longer leave ghost athletes in the list. The already
- *    generated `kualifikasi` rows still belong to the previous draw — exactly
- *    the legacy redraw-after-generation hazard; we do not silently regenerate
- *    the bracket (the generate route guards on `jadwal_generated`).
- * 2. **A locked draw is not modified.** Legacy wrote `is_locked` but never read
- *    it (audit 03 §8.4.9); the frozen view already hides the "Undi"/"Kunci"
- *    buttons when locked, so honouring it changes no rendered page.
- * 3. `collectPesertaUndian` skips rows whose athlete no longer exists (the clean
- *    schema cascades those deletes, so this is defensive only) instead of
- *    throwing `findOrFail`.
- * 4. `/file/download` path sandbox (plan §6 deviation 1) — the arbitrary
- *    file-read is intentionally not reproduced.
+ * Choices that differ from the old app:
+ * - A redraw replaces the old draw rows, so no athlete is left behind from an
+ *   earlier draw. A redraw is refused once the schedule is generated.
+ * - A locked draw is not redrawn.
+ * - `/file/download` only serves `exported/<basename>` (xlsx, docx, pdf). The old
+ *   arbitrary file read is not kept.
  */
 import { isAbsolute, join, normalize, sep } from 'node:path'
 import { eq } from 'drizzle-orm'
@@ -70,7 +42,17 @@ import {
 } from '../db/repos'
 import { pesertaUndian as pesertaUndianTable } from '../db/schema'
 import type { Kelas, KategoriSeni, PesertaUndian, Pesilat, PesilatSeni, Tournament, Undian } from '../db/schema'
-import { writeBracketXlsx, type BracketXlsxResult } from '../exports/xlsx'
+import { BracketExportError, writeBracketXlsx, type BracketXlsxResult } from '../exports/xlsx'
+import { ApiError } from '../modules/errors'
+import {
+  undianSeniPageSchema,
+  undianTandingPageSchema,
+  type DrawBody,
+  type UndianResource,
+  type UndianSeniPage as UndianSeniScreen,
+  type UndianTandingPage as UndianTandingScreen,
+  type UndianTournament,
+} from '../../shared/undian'
 import { TEMPLATE_BAGAN_SETTING } from './bracket'
 
 /* ------------------------------------------------------------------------- */
@@ -98,7 +80,7 @@ export type Rng = () => number
 
 /**
  * Mulberry32 — tiny deterministic PRNG for tests. The production draw uses
- * `Math.random` exactly like legacy; tests inject `createSeededRng(n)` so the
+ * `Math.random`; tests inject `createSeededRng(n)` so the
  * bracket matrix is reproducible.
  */
 export function createSeededRng(seed: number): Rng {
@@ -132,20 +114,20 @@ export function shuffleArray<T>(array: T[], rng: Rng = Math.random): T[] {
 /* ------------------------------------------------------------------------- */
 
 export interface DrawParams {
-  /** `kelas.id` for tanding, `kategori_seni.id` for seni (legacy `kategori`). */
+  /** `kelas.id` for tanding, `kategori_seni.id` for seni. */
   kategori: string | number | null
   /** `"tanding"` selects the tanding path, anything else the seni path. */
   type: string | null
 }
 
 export interface DrawOptions {
-  /** RNG injection; defaults to `Math.random` (legacy). */
+  /** RNG injection; defaults to `Math.random`. */
   rng?: Rng
   database?: Db
 }
 
 export interface DrawResult {
-  /** Legacy service return value (the controller ignored it and redirected). */
+  /** Success flag; the route redirects on its own. */
   success: true
 }
 
@@ -268,7 +250,7 @@ export function lockUndian(id: number, database: Db = appDb()): Undian {
 export interface DrawPesilatRow extends Pesilat {
   kelas: Kelas | null
   kontingen: { id: number; created_at: string | null; updated_at: string | null; nama: string; tournament_id: number | null } | null
-  /** Draw number or `'-'` when the athlete has no slot (legacy view fallback). */
+  /** Draw number, or `'-'` when the athlete has no slot. */
   nomor_undian?: number | '-'
 }
 
@@ -307,7 +289,7 @@ function asId(value: string | number | null | undefined): number | null {
 /**
  * `UndianController.tanding` locals.
  *
- * - no `kelas` query -> `{kelasList}` only (the legacy first-render branch);
+ * - no `kelas` query -> `{kelasList}` only;
  * - class selected but without a draw -> `{kelasList, kelas, pesilatList,
  *   undian:null, pesilatNamaList, jumlahPeserta}` and no `templateBagan`;
  * - draw present -> additionally `templateBagan` (raw `settings` text) and a
@@ -325,8 +307,7 @@ export function getUndianTandingPage(
 
   const kelasId = asId(kelasQuery)
   const pesilatRows = kelasId === null ? [] : listPesilat({ tournamentId, kelasId }, database)
-  // Batched relations (the legacy `getPesilatTandingList` issued 2 queries per
-  // athlete: kelas + kontingen).
+  // Batched relations (one query per relation, not per athlete).
   const kelasMap = loadKelasMap(pesilatRows.map((pesilat) => pesilat.kelas_id), database)
   const kontingenMap = loadKontingenMap(
     pesilatRows
@@ -425,11 +406,10 @@ export function getUndianSeniPage(
 /* ------------------------------------------------------------------------- */
 
 /**
- * Legacy `UndianService.collectPesertaUndian` row shape:
- * `{pesilat_id, nomor_undian, nama, kontingen}` where `kontingen` is the
- * **name** string. For a seni draw, `pesilat_id` intentionally carries the
- * `pesilat_seni` id (legacy naming quirk; the xlsx/bracket code only reads
- * `nama`/`kontingen`/`nomor_undian`).
+ * Row shape for the xlsx and the bracket: `{pesilat_id, nomor_undian, nama,
+ * kontingen}` where `kontingen` is the **name** string. For a seni draw,
+ * `pesilat_id` carries the `pesilat_seni` id (the xlsx and bracket code only
+ * read `nama`, `kontingen` and `nomor_undian`).
  */
 export interface CollectedPeserta {
   pesilat_id: number
@@ -446,9 +426,8 @@ export function collectPesertaUndian(
   if (!undian) throw new UndianError('NOT_FOUND', `undian ${undianId} not found`)
 
   const collected: CollectedPeserta[] = []
-  // Legacy `PesertaUndian.query().where({undian_id}).fetch()` had no ORDER BY:
-  // SQLite returns insertion (rowid) order, which is observable in
-  // `GET /pertandingan/bracket-info` and must be reproduced.
+  // No ORDER BY on purpose: SQLite returns insertion (rowid) order, which the
+  // bracket-info output depends on.
   const pesertaRows: PesertaUndian[] = database
     .select()
     .from(pesertaUndianTable)
@@ -505,9 +484,8 @@ export interface UndianExport extends BracketXlsxResult {
 }
 
 /**
- * `UndianController.exportExcel` — build the legacy-named workbook in
- * `config.paths.exported` and return its legacy relative path
- * (`exported/Bagan-<turnamen>-<kelas>-<YYYYMMDDHHmmss>.xlsx`).
+ * Build the bracket workbook in `config.paths.exported` and return its relative
+ * path (`exported/Bagan-<turnamen>-<kelas>-<YYYYMMDDHHmmss>.xlsx`).
  */
 export async function exportUndianXlsx(
   undianId: number,
@@ -518,7 +496,7 @@ export async function exportUndianXlsx(
   if (!undian) throw new UndianError('NOT_FOUND', `undian ${undianId} not found`)
   const kelas = undian.kelas_id === null ? undefined : findKelas(undian.kelas_id, database)
   if (!kelas) {
-    // Legacy dereferenced `kelas.nama` and crashed for a seni/nonexistent class.
+    // A seni or missing class has no kelas name to print.
     throw new UndianError('KELAS_NOT_FOUND', `undian ${undianId} has no tanding kelas`)
   }
   const tournament = findTournament(undian.tournament_id, database)
@@ -550,7 +528,7 @@ export async function exportUndianXlsx(
 /* `/file/download` hardening (plan §6 deviation 1)                           */
 /* ------------------------------------------------------------------------- */
 
-/** Extensions the legacy export flow can produce. */
+/** Extensions the export can produce. */
 export const DOWNLOAD_EXPORT_EXTENSIONS = ['.xlsx', '.docx', '.pdf'] as const
 
 /**
@@ -561,9 +539,8 @@ export const DOWNLOAD_EXPORT_EXTENSIONS = ['.xlsx', '.docx', '.pdf'] as const
  *   - `exported/<name>.(xlsx|docx|pdf)`
  *
  * Everything else (`.env`, `database/digisilat.sqlite`, `../../etc/passwd`,
- * absolute paths, encoded separators, NUL bytes) is rejected. The legacy
- * controller passed the value straight to `response.attachment()` (arbitrary
- * file read); that hole is deliberately not reproduced.
+ * absolute paths, encoded separators, NUL bytes) is rejected, so the download
+ * cannot read arbitrary files.
  */
 export function resolveDownloadTarget(
   filename: string | null | undefined,
@@ -576,8 +553,8 @@ export function resolveDownloadTarget(
   const value = filename.startsWith('/') ? filename.slice(1) : filename
   const slash = value.indexOf('/')
   if (slash <= 0) {
-    // A bare basename is not addressable: the legacy contract includes the
-    // folder ("exported/…"), and guessing roots would widen the allow-list.
+    // A bare basename is not addressable: the path must include the folder
+    // ("exported/…"), and guessing roots would widen the allow-list.
     return null
   }
   let prefix = value.slice(0, slash).toLowerCase()
@@ -610,4 +587,222 @@ export function resolveDownloadTarget(
 export function downloadBasename(target: string): string {
   const parts = target.split(/[\\/]/)
   return parts[parts.length - 1] ?? target
+}
+
+/* ------------------------------------------------------------------------- */
+/* Undian resource API (`/turnamen/:tid/draws/*`)                             */
+/* ------------------------------------------------------------------------- */
+
+/*
+ * Every function takes the tournament the URL names. The HTTP preconditions
+ * live here: the class/category must belong to that tournament, and a draw
+ * must belong to it before it is locked or exported (so ids cannot cross
+ * tournaments).
+ */
+
+function undianTournament(tournament: Tournament): UndianTournament {
+  return { id: tournament.id, nama: tournament.nama }
+}
+
+function relationRef(row: { id: number; nama: string } | null): { id: number; nama: string } | null {
+  return row === null ? null : { id: row.id, nama: row.nama }
+}
+
+function projectUndian(row: Undian | null | undefined): UndianTandingScreen['undian'] {
+  if (!row) return row === null ? null : undefined
+  return {
+    id: row.id,
+    type: row.type,
+    tournament_id: row.tournament_id,
+    kelas_id: row.kelas_id,
+    kategori_seni_id: row.kategori_seni_id,
+    draw_count: row.draw_count,
+    is_locked: row.is_locked,
+  }
+}
+
+/**
+ * `GET /draws/tanding?kelas=`. Every optional field is copied only when the
+ * domain set it, so the React screen can tell "no class selected" (missing
+ * `pesilatList`) from "class selected, zero athletes" (`pesilatList: []`).
+ */
+export function undianTandingScreen(
+  database: Db,
+  tournament: Tournament,
+  kelasQuery: string | null,
+): UndianTandingScreen {
+  const page = getUndianTandingPage(tournament.id, kelasQuery, database)
+
+  return undianTandingPageSchema.parse({
+    tournament: undianTournament(tournament),
+    kelasList: page.kelasList.map((kelas) => ({ id: kelas.id, nama: kelas.nama })),
+    ...(page.kelas !== undefined ? { kelas: page.kelas } : {}),
+    ...(page.pesilatList !== undefined
+      ? {
+          pesilatList: page.pesilatList.map((pesilat) => ({
+            id: pesilat.id,
+            nama: pesilat.nama,
+            nomor_undian: pesilat.nomor_undian ?? '-',
+            kelas: relationRef(pesilat.kelas),
+            kontingen: relationRef(pesilat.kontingen),
+          })),
+        }
+      : {}),
+    ...(page.undian !== undefined ? { undian: projectUndian(page.undian) } : {}),
+    ...(page.pesilatNamaList !== undefined ? { pesilatNamaList: page.pesilatNamaList } : {}),
+    ...(page.jumlahPeserta !== undefined ? { jumlahPeserta: page.jumlahPeserta } : {}),
+    ...(page.templateBagan !== undefined ? { templateBagan: page.templateBagan } : {}),
+  })
+}
+
+/** `GET /draws/seni?kategori=`: same branches as the tanding screen. */
+export function undianSeniScreen(
+  database: Db,
+  tournament: Tournament,
+  kategoriQuery: string | null,
+): UndianSeniScreen {
+  const page = getUndianSeniPage(tournament.id, kategoriQuery, database)
+
+  return undianSeniPageSchema.parse({
+    tournament: undianTournament(tournament),
+    kategoriSeniList: page.kategoriSeniList.map((kategori) => ({
+      id: kategori.id,
+      nama: kategori.nama,
+      jenis: kategori.jenis,
+    })),
+    ...(page.kategori !== undefined ? { kategori: page.kategori } : {}),
+    ...(page.pesilatList !== undefined
+      ? {
+          pesilatList: page.pesilatList.map((pesilat) => ({
+            id: pesilat.id,
+            nama: pesilat.nama,
+            nomor_undian: pesilat.nomor_undian ?? '-',
+            kategoriSeni: pesilat.kategoriSeni
+              ? {
+                  id: pesilat.kategoriSeni.id,
+                  nama: pesilat.kategoriSeni.nama,
+                  jenis: pesilat.kategoriSeni.jenis,
+                }
+              : null,
+            kontingen: relationRef(pesilat.kontingen),
+          })),
+        }
+      : {}),
+    ...(page.undian !== undefined ? { undian: projectUndian(page.undian) } : {}),
+    ...(page.pesilatNamaList !== undefined ? { pesilatNamaList: page.pesilatNamaList } : {}),
+    ...(page.jumlahPeserta !== undefined ? { jumlahPeserta: page.jumlahPeserta } : {}),
+    ...(page.templateBagan !== undefined ? { templateBagan: page.templateBagan } : {}),
+  })
+}
+
+/** `POST /draws`: randomise one class/category (redraw) and return its undian row. */
+export function runDraw(database: Db, tournament: Tournament, body: DrawBody): UndianResource {
+  if (
+    (body.type === 'tanding' && tournament.jadwal_generated) ||
+    (body.type === 'seni' && tournament.jadwal_seni_generated)
+  ) {
+    throw new ApiError('CONFLICT', 'Jadwal sudah dibuat. Undian tidak dapat diubah.')
+  }
+
+  if (body.type === 'tanding') {
+    const kelas = findKelas(body.kategori_id, database)
+    if (!kelas || kelas.tournament_id !== tournament.id) {
+      throw validationError('kategori_id', 'Kelas tidak ditemukan pada turnamen ini.')
+    }
+  } else {
+    const kategori = findKategoriSeni(body.kategori_id, database)
+    if (!kategori || kategori.tournament_id !== tournament.id) {
+      throw validationError('kategori_id', 'Kategori seni tidak ditemukan pada turnamen ini.')
+    }
+  }
+
+  const existing = body.type === 'tanding'
+    ? findUndianTanding(tournament.id, body.kategori_id, database)
+    : findUndianSeni(tournament.id, body.kategori_id, database)
+  if (existing?.is_locked) throw new ApiError('CONFLICT', 'Undian Dikunci')
+
+  try {
+    drawUndian({ kategori: body.kategori_id, type: body.type }, tournament, { database })
+  } catch (error) {
+    throw mapUndianError(error)
+  }
+
+  const undian =
+    body.type === 'tanding'
+      ? findUndianTanding(tournament.id, body.kategori_id, database)
+      : findUndianSeni(tournament.id, body.kategori_id, database)
+  if (!undian) throw new ApiError('INTERNAL', 'Undian tidak tersimpan.')
+  return toResource(undian)
+}
+
+/** `POST /draws/:id/lock`: lock the draw and return it (idempotent). */
+export function lockDraw(database: Db, tournament: Tournament, id: number): UndianResource {
+  const undian = requireOwnedUndian(database, id, tournament.id)
+  try {
+    return toResource(lockUndian(undian.id, database))
+  } catch (error) {
+    throw mapUndianError(error)
+  }
+}
+
+/**
+ * `POST /draws/:id/export`: write the bracket workbook and return its path.
+ * `filename: null` (an empty 200) when the class' bracket sheet is missing.
+ */
+export async function exportDrawFile(
+  database: Db,
+  tournament: Tournament,
+  id: number,
+): Promise<{ filename: string | null }> {
+  const undian = requireOwnedUndian(database, id, tournament.id)
+  try {
+    const result = await exportUndianXlsx(undian.id, database)
+    return { filename: result.relativePath }
+  } catch (error) {
+    if (error instanceof BracketExportError && error.code === 'NO_BRACKET_SHEET') {
+      return { filename: null }
+    }
+    throw mapUndianError(error)
+  }
+}
+
+function requireOwnedUndian(database: Db, id: number, tournamentId: number) {
+  const undian = findUndian(id, database)
+  if (!undian || undian.tournament_id !== tournamentId) {
+    throw new ApiError('NOT_FOUND', 'Undian tidak ditemukan.')
+  }
+  return undian
+}
+
+function toResource(undian: {
+  id: number
+  type: 'tanding' | 'seni'
+  kelas_id: number | null
+  kategori_seni_id: number | null
+  is_locked: number
+}): UndianResource {
+  return {
+    id: undian.id,
+    type: undian.type,
+    kelas_id: undian.kelas_id ?? null,
+    kategori_seni_id: undian.kategori_seni_id ?? null,
+    is_locked: undian.is_locked,
+  }
+}
+
+function validationError(field: string, message: string): ApiError {
+  return new ApiError('VALIDATION', 'Data permintaan tidak valid.', 422, { [field]: [message] })
+}
+
+function mapUndianError(error: unknown): unknown {
+  if (error instanceof UndianError) {
+    if (error.code === 'NOT_FOUND' || error.code === 'KELAS_NOT_FOUND') {
+      return new ApiError('NOT_FOUND', 'Kelas atau kategori undian tidak ditemukan.')
+    }
+    return new ApiError('VALIDATION', error.message)
+  }
+  if (error instanceof BracketExportError) {
+    return new ApiError('VALIDATION', error.message)
+  }
+  return error
 }

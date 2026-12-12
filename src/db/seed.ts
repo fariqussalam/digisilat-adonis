@@ -11,8 +11,8 @@ import { runMigrations } from './migrate'
 
 export function seedExample(sql: Database): void {
   sql.exec(`
-    INSERT INTO tournament(id,nama,tempat,waktu,is_active,jumlah_gelanggang,jumlah_pool,jadwal_generated,jadwal_seni_generated)
-    VALUES (5,'Piala Contoh','Tangerang','2026',1,2,2,1,1),(6,'Piala Kedua','Jakarta','2026',0,NULL,NULL,0,0),(10,'Piala Ketiga',NULL,NULL,0,NULL,NULL,0,0);
+    INSERT INTO tournament(id,nama,tempat,waktu,jumlah_gelanggang,jumlah_pool,jadwal_generated,jadwal_seni_generated)
+    VALUES (5,'Piala Contoh','Tangerang','2026',2,2,1,1),(6,'Piala Kedua','Jakarta','2026',NULL,NULL,0,0),(10,'Piala Ketiga',NULL,NULL,NULL,NULL,0,0);
     INSERT INTO jabatan(id,nama,tournament_id) VALUES(1,'Pelatih',5),(2,'Manajer',5);
   `)
   for (const [table, count] of [['kontingen',34],['kelas',22]] as const) {

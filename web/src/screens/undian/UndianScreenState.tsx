@@ -1,10 +1,6 @@
 /**
- * Loading / error / retry block shared by the undian screens.
- *
- * Mirrors the wording used by the tournament list (`Gagal memuat data.` +
- * `Coba lagi`) so the admin pages fail the same way. The legacy pages never
- * handled a failed screen load (there was no JSON seam); this is the new,
- * explicit failure state.
+ * Loading and error block shared by the undian screens. The error wording
+ * matches the other admin lists.
  */
 export interface UndianScreenStateProps {
   isPending: boolean

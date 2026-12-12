@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "16dc1ada-a0e3-4860-8b06-6b2d8836b9c5",
+  "id": "e17b67c7-3edd-43a0-bc2a-c3830719c269",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "anggota_seni": {
@@ -2152,14 +2152,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "is_active": {
-          "name": "is_active",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
         "logo_1": {
           "name": "logo_1",
           "type": "text",
@@ -2205,24 +2197,11 @@
           "autoincrement": false
         }
       },
-      "indexes": {
-        "ux_tournament_active": {
-          "name": "ux_tournament_active",
-          "columns": [
-            "is_active"
-          ],
-          "isUnique": true,
-          "where": "\"tournament\".\"is_active\" = 1"
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
-        "ck_tournament_is_active": {
-          "name": "ck_tournament_is_active",
-          "value": "\"tournament\".\"is_active\" IN (0, 1)"
-        },
         "ck_tournament_jadwal_generated": {
           "name": "ck_tournament_jadwal_generated",
           "value": "\"tournament\".\"jadwal_generated\" IN (0, 1)"

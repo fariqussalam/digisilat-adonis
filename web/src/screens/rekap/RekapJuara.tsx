@@ -1,21 +1,15 @@
 import { Fragment } from 'react'
 import type { JuaraAthlete, RekapJuaraRow } from '@shared/jadwal'
 import { useRekapJuaraQuery } from '../../features/recaps/queries'
-import {
-  NoTournamentNotice,
-  ScreenError,
-  ScreenLoading,
-  isNoTournamentError,
-} from '../jadwal/controls'
+import { ScreenError, ScreenLoading } from '../jadwal/controls'
 
 /**
- * `/pertandingan/rekap-juara` — port of `resources/views/rekap/rekap-juara.edge`.
+ * `/turnamen/$tid/pertandingan/rekap-juara`.
  *
- * A plain `table table-bordered` (the legacy page never initialised DataTables)
- * with one four-row block per class: the class name uses `rowspan="4"` and the
- * juara rows print `1`, `2`, `3`, `3`. Missing winners render `-` in both cells,
- * exactly like the template. Order is the domain's `getKelasList` insertion
- * order (the legacy `_.sortBy` never sorted).
+ * A plain `table table-bordered` with one four-row block per class: the class
+ * name uses `rowspan="4"` and the juara rows print `1`, `2`, `3`, `3`. Missing
+ * winners render `-` in both cells. Order is the server's `getKelasList`
+ * insertion order.
  */
 export function RekapJuara() {
   const query = useRekapJuaraQuery()
@@ -34,17 +28,13 @@ export function RekapJuara() {
               {query.isPending ? (
                 <ScreenLoading />
               ) : query.isError ? (
-                isNoTournamentError(query.error) ? (
-                  <NoTournamentNotice />
-                ) : (
-                  <ScreenError
-                    message={
-                      query.error instanceof Error ? query.error.message : 'Kesalahan tidak diketahui.'
-                    }
-                    onRetry={() => void query.refetch()}
-                    retrying={query.isFetching}
-                  />
-                )
+                <ScreenError
+                  message={
+                    query.error instanceof Error ? query.error.message : 'Kesalahan tidak diketahui.'
+                  }
+                  onRetry={() => void query.refetch()}
+                  retrying={query.isFetching}
+                />
               ) : (
                 <RekapJuaraTable rows={query.data.data.juaraList} />
               )}

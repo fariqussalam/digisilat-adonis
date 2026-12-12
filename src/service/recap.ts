@@ -50,6 +50,13 @@ import {
 } from '../db/repos'
 import type { Kelas, Tournament } from '../db/schema'
 import type { PesilatSnapshot } from '../db/snapshots'
+import {
+  rekapJuaraScreenSchema,
+  rekapMedaliScreenSchema,
+  type JuaraAthlete,
+  type RekapJuaraScreen,
+  type RekapMedaliScreen,
+} from '../../shared/jadwal'
 
 /* ------------------------------------------------------------------------- */
 /* Types                                                                      */
@@ -144,7 +151,7 @@ export function getKelasList(tournamentId: number, database: Db = appDb()): Kela
 /**
  * `RekapService.getRekapJuara` with the view-safe defaults (plan §8.4.3):
  * fill the legacy "empty object" failure modes with the arrays the view indexes,
- * instead of the `{}` that crashed `rekap-juara.edge:47,58`.
+ * instead of the `{}` the old view crashed on.
  */
 function normaliseRekapJuara(
   rekap: RekapJuaraResult | undefined,
@@ -336,4 +343,99 @@ export function getRekapMedali(tournamentId: number, database: Db = appDb()): Re
   }
 
   return { tournament, kelasList, kontingenList, rekapList }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Screen payloads (`/api/turnamen/:tid/recaps/*`)                            */
+/* ------------------------------------------------------------------------- */
+
+/** The tournament header both recap screens use (same projection as jadwal). */
+function tournamentHeader(row: Tournament) {
+  return {
+    id: row.id,
+    nama: row.nama,
+    jumlah_gelanggang: row.jumlah_gelanggang,
+    jumlah_pool: row.jumlah_pool,
+    jadwal_generated: row.jadwal_generated,
+    jadwal_seni_generated: row.jadwal_seni_generated,
+  }
+}
+
+/**
+ * A `JuaraEntry` -> the printable cell. The `{isBye}` sentinel carries no
+ * athlete and prints as an empty cell; both map to `null` so the screen renders `-`.
+ */
+function projectJuara(entry: JuaraEntry | undefined): JuaraAthlete | null {
+  if (!entry) return null
+  const peserta = entry.pesilat
+  if ('isBye' in peserta) return null
+  return {
+    nama: peserta.nama,
+    kontingen: peserta.kontingen?.nama ?? null,
+  }
+}
+
+/** Juara screen: one block per class owning a match, in `getKelasList` (first-match) order. */
+export function rekapJuaraScreen(database: Db, tournament: Tournament): RekapJuaraScreen {
+  const kelasList = getKelasList(tournament.id, database)
+
+  const juaraList = kelasList.map((kelasId) => {
+    const rekap = getRekapJuara(kelasId, tournament.id, database)
+    return {
+      kelas: { id: rekap.kelas.id, nama: rekap.kelas.nama },
+      juara1: projectJuara(rekap.juara1),
+      juara2: projectJuara(rekap.juara2),
+      juara3: [projectJuara(rekap.juara3[0]), projectJuara(rekap.juara3[1])] as [
+        JuaraAthlete | null,
+        JuaraAthlete | null,
+      ],
+    }
+  })
+
+  return rekapJuaraScreenSchema.parse({
+    tournament: tournamentHeader(tournament),
+    juaraList,
+  })
+}
+
+/**
+ * Medali screen. Missing per-class counters become `null`; every class always
+ * gets a triple.
+ */
+export function rekapMedaliScreen(database: Db, tournament: Tournament): RekapMedaliScreen {
+  const rekap = getRekapMedali(tournament.id, database)
+
+  const kelasList = rekap.kelasList.map((row) => ({ kelas_id: row.kelas_id, nama: row.nama }))
+  const kontingenList = rekap.kontingenList.map((row) => ({ id: row.id, nama: row.nama }))
+
+  const rekapList = Object.fromEntries(
+    kontingenList.map((kontingen) => {
+      const entry = rekap.rekapList[String(kontingen.id)]
+      const jumlah = entry?.jumlah ?? { emas: 0, perak: 0, perunggu: 0, total: 0 }
+      const jumlahPerKelas = Object.fromEntries(
+        kelasList.map((kelas) => {
+          const counts = entry?.jumlahPerKelas[String(kelas.kelas_id)]
+          return [
+            String(kelas.kelas_id),
+            {
+              emas: counts?.emas ?? null,
+              perak: counts?.perak ?? null,
+              perunggu: counts?.perunggu ?? null,
+            },
+          ]
+        }),
+      )
+      return [
+        String(kontingen.id),
+        { kontingen, jumlah: { ...jumlah }, jumlahPerKelas },
+      ]
+    }),
+  )
+
+  return rekapMedaliScreenSchema.parse({
+    tournament: tournamentHeader(tournament),
+    kelasList,
+    kontingenList,
+    rekapList,
+  })
 }

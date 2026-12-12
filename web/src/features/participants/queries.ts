@@ -1,20 +1,11 @@
 /**
- * Participants query options.
+ * Participant queries for the tournament in the URL (`/turnamen/$tid/...`).
  *
- * List rows, create/edit form options and bulk-form options from
- * `/api/participants/*`.
- *
- * Keys keep the `['peserta', <type>]` prefix so one invalidation refreshes the
- * list, the form and the bulk options for that type.
+ * Keys start with the tournament id, so two tournaments never share a cache
+ * entry. Each type (`tanding`, `seni`, `official`) has its own subtree.
  */
-import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import {
-  pesertaApiCollection,
-  pesertaApiGroupOptions,
-  pesertaApiItem,
-  pesertaApiOptions,
   pesertaFormResponseSchema,
   pesertaGroupFormResponseSchema,
   pesertaOfficialListResponseSchema,
@@ -22,50 +13,58 @@ import {
   pesertaTandingListResponseSchema,
   type PesertaType,
 } from '@shared/peserta'
-import type { TournamentRow } from '@shared/tournament'
 import { fetchScreen } from '../../api'
+import { apiBase, useTid } from '../../lib/tournament'
 
 export const pesertaQueryKeys = {
-  all: ['peserta'] as const,
-  list: (type: PesertaType) => ['peserta', type] as const,
-  form: (type: PesertaType, id: string | null) => ['peserta', type, 'form', id] as const,
-  groupForm: (type: 'tanding' | 'seni') => ['peserta', type, 'group-form'] as const,
+  all: (tid: number) => ['peserta', tid] as const,
+  list: (tid: number, type: PesertaType) => [...pesertaQueryKeys.all(tid), type] as const,
+  form: (tid: number, type: PesertaType, id: string | null) =>
+    [...pesertaQueryKeys.all(tid), type, 'form', id] as const,
+  groupForm: (tid: number, type: 'tanding' | 'seni') =>
+    [...pesertaQueryKeys.all(tid), type, 'group-form'] as const,
 }
 
 export function usePesertaTandingQuery() {
+  const tid = useTid()
   return useQuery({
-    queryKey: pesertaQueryKeys.list('tanding'),
+    queryKey: pesertaQueryKeys.list(tid, 'tanding'),
     queryFn: ({ signal }) =>
-      fetchScreen(pesertaApiCollection('tanding'), pesertaTandingListResponseSchema, { signal }),
+      fetchScreen(`${apiBase(tid)}/participants/tanding`, pesertaTandingListResponseSchema, { signal }),
   })
 }
 
 export function usePesertaSeniQuery() {
+  const tid = useTid()
   return useQuery({
-    queryKey: pesertaQueryKeys.list('seni'),
+    queryKey: pesertaQueryKeys.list(tid, 'seni'),
     queryFn: ({ signal }) =>
-      fetchScreen(pesertaApiCollection('seni'), pesertaSeniListResponseSchema, { signal }),
+      fetchScreen(`${apiBase(tid)}/participants/seni`, pesertaSeniListResponseSchema, { signal }),
   })
 }
 
 export function usePesertaOfficialQuery() {
+  const tid = useTid()
   return useQuery({
-    queryKey: pesertaQueryKeys.list('official'),
+    queryKey: pesertaQueryKeys.list(tid, 'official'),
     queryFn: ({ signal }) =>
-      fetchScreen(pesertaApiCollection('official'), pesertaOfficialListResponseSchema, { signal }),
+      fetchScreen(`${apiBase(tid)}/participants/official`, pesertaOfficialListResponseSchema, { signal }),
   })
 }
 
 /**
- * Create (`id: null` → `/options`) or edit (`/:id`) payload. The loader validates
- * `type` and answers 404 for a missing edit row.
+ * Create (`id: null` → `/options`) or edit (`/:id`) payload. The server answers
+ * 404 for an edit row that is not in this tournament.
  */
 export function usePesertaFormQuery(type: PesertaType, id: string | null) {
+  const tid = useTid()
   return useQuery({
-    queryKey: pesertaQueryKeys.form(type, id),
+    queryKey: pesertaQueryKeys.form(tid, type, id),
     queryFn: ({ signal }) =>
       fetchScreen(
-        id === null ? pesertaApiOptions(type) : pesertaApiItem(type, id),
+        id === null
+          ? `${apiBase(tid)}/participants/${type}/options`
+          : `${apiBase(tid)}/participants/${type}/${encodeURIComponent(id)}`,
         pesertaFormResponseSchema,
         { signal },
       ),
@@ -74,22 +73,14 @@ export function usePesertaFormQuery(type: PesertaType, id: string | null) {
 
 /** Bulk-add options: `tanding` (kelas rows) or `seni` (kategori rows). */
 export function usePesertaGroupFormQuery(type: 'tanding' | 'seni') {
+  const tid = useTid()
   return useQuery({
-    queryKey: pesertaQueryKeys.groupForm(type),
+    queryKey: pesertaQueryKeys.groupForm(tid, type),
     queryFn: ({ signal }) =>
-      fetchScreen(pesertaApiGroupOptions(type), pesertaGroupFormResponseSchema, { signal }),
+      fetchScreen(
+        `${apiBase(tid)}/participants/groups/${type}/options`,
+        pesertaGroupFormResponseSchema,
+        { signal },
+      ),
   })
-}
-
-/**
- * Legacy `requireTournament`: redirect to `/tournament` when the payload says
- * no tournament is active.
- */
-export function useTournamentRedirect(tournament: TournamentRow | null | undefined): void {
-  const navigate = useNavigate()
-
-  useEffect(() => {
-    if (tournament !== null) return
-    void navigate({ to: '/tournament', replace: true })
-  }, [navigate, tournament])
 }

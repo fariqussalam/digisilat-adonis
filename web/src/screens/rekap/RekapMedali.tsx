@@ -5,25 +5,18 @@ import {
   useRekapMedaliQuery,
   useRekapMedaliSeniQuery,
 } from '../../features/recaps/queries'
-import {
-  NoTournamentNotice,
-  ScreenError,
-  ScreenLoading,
-  isNoTournamentError,
-} from '../jadwal/controls'
+import { pageBase, useTid } from '../../lib/tournament'
+import { ScreenError, ScreenLoading } from '../jadwal/controls'
 
 /**
- * `/pertandingan/rekap-medali` and `/pertandingan/rekap-medali-seni`.
+ * `/turnamen/$tid/pertandingan/rekap-medali` and `.../rekap-medali-seni`.
  *
  * The medali page is a plain `table table-bordered` with two header rows
- * (`rowspan`/`colspan`) that the legacy UI never passed to DataTables, so no
- * RDT here. A missing per-class counter renders as an empty cell, matching the
- * Edge template's bare-undefined output (port spec §8.2 item 5); the totals are
- * real numbers and print `0`.
+ * (`rowspan`/`colspan`). A missing per-class counter renders as an empty cell;
+ * the totals are real numbers and print `0`.
  *
- * The seni variant is the documented 501 (plan §6 #6): the legacy route rendered
- * a view that never existed and the domain has no seni medal aggregation. The
- * screen shows that state explicitly instead of inventing a ranking.
+ * The seni variant is the documented 501: there is no seni medal aggregation,
+ * so the screen shows that state instead of inventing a ranking.
  */
 export function RekapMedali() {
   const { pathname } = useLocation()
@@ -49,22 +42,17 @@ function RekapMedaliTanding() {
               {query.isPending ? (
                 <ScreenLoading />
               ) : query.isError ? (
-                isNoTournamentError(query.error) ? (
-                  <NoTournamentNotice />
-                ) : (
-                  /*
-                   * The seeded fixture is a known legacy 500: a medal is
-                   * attributed to a kontingen of the deleted tournament. The API
-                   * surfaces it as `500 INTERNAL`, like the frozen app did.
-                   */
-                  <ScreenError
-                    message={
-                      query.error instanceof Error ? query.error.message : 'Kesalahan tidak diketahui.'
-                    }
-                    onRetry={() => void query.refetch()}
-                    retrying={query.isFetching}
-                  />
-                )
+                /*
+                 * Known bug, kept on purpose: the seeded fixture attributes a medal
+                 * to a kontingen outside the tournament, and the API answers 500.
+                 */
+                <ScreenError
+                  message={
+                    query.error instanceof Error ? query.error.message : 'Kesalahan tidak diketahui.'
+                  }
+                  onRetry={() => void query.refetch()}
+                  retrying={query.isFetching}
+                />
               ) : data ? (
                 <RekapMedaliTable
                   kelasList={data.kelasList}
@@ -155,6 +143,7 @@ function RekapMedaliTable({ kelasList, kontingenList, rekapList }: RekapMedaliTa
 }
 
 function RekapMedaliSeni() {
+  const tid = useTid()
   const query = useRekapMedaliSeniQuery()
 
   return (
@@ -170,15 +159,13 @@ function RekapMedaliSeni() {
             <div className="card-body">
               {query.isPending ? (
                 <ScreenLoading />
-              ) : isNoTournamentError(query.error) ? (
-                <NoTournamentNotice />
               ) : (
                 <div className="alert alert-warning mb-0" role="alert">
                   <div className="alert-message">
                     {query.error instanceof Error
                       ? query.error.message
                       : 'Rekap medali seni belum tersedia pada aplikasi lama.'}{' '}
-                    <a href="/pertandingan/jadwal/seni">Kembali ke jadwal seni</a>.
+                    <a href={`${pageBase(tid)}/pertandingan/jadwal/seni`}>Kembali ke jadwal seni</a>.
                   </div>
                 </div>
               )}

@@ -1,8 +1,7 @@
 /**
  * Pure bracket model for the React replacement of `jquery.bracket`.
  *
- * The legacy integration (`legacy/public/js/digisilat-admin.js:312-422`) fed
- * `brackets[<jumlah>].data.teams` straight to `$(el).bracket({init, teamWidth})`.
+ * `brackets[<jumlah>].data.teams` is the input, as it was for the old plugin.
  * `teams` is the **first round only**: one `[sideA, sideB]` pair per match, each
  * side `"Undian:<nomor_undian>"` or `null` (a bye). The plugin synthesised the
  * later rounds and rendered:
@@ -12,7 +11,7 @@
  *   appears in round 2 instead of TBD).
  *
  * This module reproduces that progression exactly, so byes and placeholder
- * slots match the legacy tree.
+ * slots match the tree the old plugin drew.
  */
 import { bracketTemplateSchema, type BracketTemplateEntry } from '@shared/undian'
 
@@ -31,7 +30,7 @@ export class BracketDataError extends Error {
   }
 }
 
-/** One rendered team slot. `empty` drives the legacy `.team.na` style. */
+/** One rendered team slot. `empty` drives the `.team.na` style. */
 export interface BracketSlot {
   /** Resolved label, or `BYE` / `TBD` for an empty branch. */
   text: string
@@ -73,7 +72,7 @@ function buildParticipantMap(
 ): ReadonlyMap<string, string> {
   const map = new Map<string, string>()
   for (const athlete of peserta) {
-    // Legacy `getDataPeserta` skipped rows whose `data-nomor-undian` was "-".
+    // Athletes without a draw number get no slot.
     if (athlete.nomor_undian === '-') continue
     map.set(String(athlete.nomor_undian), participantLabel(athlete))
   }
@@ -87,7 +86,7 @@ function mapSide(
   if (side === null) return null
   if (!side.includes('Undian')) return side
   const index = side.substring(side.indexOf(':') + 1)
-  // Missing draw number -> empty branch (legacy crashed on `undefined` here).
+  // Missing draw number -> empty branch.
   return participants.get(index) ?? null
 }
 
@@ -121,8 +120,7 @@ function toMatch(
  * Turn one template entry + the draw rows into round-by-round matches.
  *
  * A template side `"Undian:n"` with no matching draw row becomes an empty
- * branch (BYE in round 1), the graceful equivalent of the legacy crash on
- * `undefined` team names (seeded draw #1 has one athlete without a number).
+ * branch (BYE in round 1). Seeded draw #1 has one athlete without a number.
  *
  * @throws {BracketDataError} missing entry, non power-of-two first round, or a
  *         match without two sides.

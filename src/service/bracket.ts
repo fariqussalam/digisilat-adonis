@@ -1,36 +1,17 @@
 /**
- * Single-elimination bracket generation — parity port of
- * `legacy/app/Services/PertandinganService.js` §26-63, §239-312.
+ * Single-elimination bracket generation for tanding.
  *
- * ## The legacy contract this module reproduces
- *
- * 1. **Template first.** `settings.TEMPLATE_BAGAN` holds hand-authored brackets
- *    for n = 2..19 (`getTemplateBagan`). Their bye placement is non-standard
- *    (n=15 has one bye at slot 9, n=17 has 15 byes — audit 03 §2.2) and is part
- *    of the seed, so it is used verbatim.
- * 2. **Deterministic fallback for n >= 20.** Legacy crashed for 20+ (the
- *    template only ships 2..19) while the Excel export ships sheets up to 50
- *    (audit 03 §2.7). We generate a *standard seeded* power-of-two bracket with
- *    the same `{jumlah, data:{teams,results}}` shape instead of failing:
- *    `slots = nextPow2(n)`, seeds 1..n placed in the classic bracket order so
- *    byes fall to the highest seeds. Documented deviation, no UI impact on the
- *    seeded data (all seeded classes are 4/5 participants).
- * 3. **Mapping.** `mapMatchups` turns `"Undian:k"` into the `pesilat_id` whose
- *    `nomor_undian` is k (legacy `_.findKey`, loose `==`).
- * 4. **Materialisation** (`createMatchups`): round 1 = `KUALIFIKASI` with two
- *    **pesilat** ids; rounds >= 2 = `ELIMINASI` with two feeder **match** ids.
- *    A round-1 match with a missing side is finished immediately
- *    (`pemenang`, `status="SELESAI"`, `alasan="Menang BYE"`). A `[null,null]`
- *    phantom pair therefore becomes a `SELESAI/BIRU/Menang BYE` match exactly
- *    like legacy (the seeded DB contains one: `pertandingan#17`).
- * 5. **Transactional generation** (documented deviation from legacy, plan
- *    §8.2.8): all kelas are generated inside one transaction and
- *    `tournament.jadwal_generated` is written once, after every class
- *    succeeded. Legacy set the flag inside each per-kelas call, so a mid-way
- *    crash left a half-generated tournament that the guard then blocked.
- *
- * The outer controller (`JadwalTandingController.generateJadwal`) keeps the
- * legacy redirects: guard -> jadwal, success -> jadwal, failure -> /tournament.
+ * - Template first: `settings.TEMPLATE_BAGAN` holds hand-made brackets for
+ *   n = 2..19. Their bye placement is not standard, so it is used as stored.
+ * - n >= 20 has no template: a standard seeded power-of-two bracket is
+ *   generated (seeds 1..n, byes on the highest seeds). The old app crashed here.
+ * - Round 1 is KUALIFIKASI with two pesilat ids; later rounds are ELIMINASI
+ *   with two feeder match ids. A round-1 match with a missing side is finished
+ *   at once (`pemenang`, `status="SELESAI"`, `alasan="Menang BYE"`), so a
+ *   `[null, null]` pair becomes a finished BYE match.
+ * - Whole-tournament generation runs in one transaction and sets
+ *   `jadwal_generated` once at the end, so a failure cannot leave a half-built
+ *   tournament behind.
  */
 import {
   createEliminasi,
@@ -46,6 +27,7 @@ import {
 } from '../db/repos'
 import { db as appDb, transaction as appTransaction, type Db } from '../db/client'
 import type { Eliminasi, Kualifikasi, Pertandingan, Tournament } from '../db/schema'
+import { undianBaganPageSchema, type UndianBaganPage } from '../../shared/undian'
 
 /** `Setting.findBy('setting_type', 'TEMPLATE_BAGAN')` key. */
 export const TEMPLATE_BAGAN_SETTING = 'TEMPLATE_BAGAN'
@@ -64,7 +46,7 @@ export type MatchupTeam = string | null
 export type MappedTeam = string | null | undefined
 
 export interface TemplateBagan {
-  /** Legacy `bagan.jumlah` (the participant count the bracket was authored for). */
+  /** The participant count the bracket was authored for. */
   jumlahPeserta: number
   /** Round-1 pairs (`[["Undian:1","Undian:2"], …]`). */
   matchups: MatchupTeam[][]
@@ -81,7 +63,7 @@ export type BracketErrorCode =
   | 'INVALID_MATCHUP'
   | 'INVALID_UNDIAN'
 
-/** Typed failure so the controller can keep the legacy "abort generation" path. */
+/** Typed failure, so the caller can abort generation. */
 export class BracketError extends Error {
   readonly code: BracketErrorCode
 
@@ -92,15 +74,15 @@ export class BracketError extends Error {
   }
 }
 
-/** The `undian` shape the legacy controller passed to `generateJadwal`. */
+/** The `undian` shape passed to generation. */
 export interface BracketUndian {
   /** `undian.id` */
   id: number
   /** `undian.kelas_id` */
   kelas_id: number
-  /** `peserta_undian` row count (legacy `_.size(pesertaUndian)`). */
+  /** `peserta_undian` row count. */
   jumlahPeserta: number
-  /** `{ pesilat_id: nomor_undian }` — legacy `jsonUndian.peserta`. */
+  /** `{ pesilat_id: nomor_undian }`. */
   peserta: Record<string, number | string>
 }
 
@@ -141,8 +123,7 @@ export function lookupTemplateBracket(
  *
  * - n in the setting (2..19 seeded; any future entry wins) -> verbatim template;
  * - n >= 20 without a template entry -> deterministic standard bracket;
- * - n < 2 -> typed `BracketError` (legacy returned `null` for 0 then threw a
- *   TypeError on `bagan.matchups`, and dereferenced `undefined.jumlah` for 1).
+ * - n < 2 -> typed `BracketError`.
  *
  * `settingValue` may be injected by tests; otherwise it is read from the DB.
  */
@@ -242,8 +223,7 @@ export function buildFallbackMatchups(n: number): MatchupTeam[][] {
 /**
  * `PertandinganService.mapMatchups`: `"Undian:k"` -> `pesilat_id` key.
  *
- * Legacy used `_.findKey(undian.peserta, v => v == nomorUndian)`; this uses the
- * same loose number/string comparison via `String()` (see `sameDrawNumber`).
+ * Matches the draw number with a loose number/string comparison via `String()`.
  */
 export function mapMatchups(undian: BracketUndian, bagan: TemplateBagan): MappedTeam[][] {
   const entries = Object.entries(undian.peserta ?? {})
@@ -322,7 +302,7 @@ export function createMatchups(
         tx,
       )
 
-      // Legacy `:280-290`: `parseInt(undefined)` -> NaN persisted as NULL.
+      // A missing team name parses to NaN, which is stored as NULL.
       if (merahId === null) {
         pertandingan = updatePertandingan(
           pertandingan.id,
@@ -412,7 +392,7 @@ export function generateBracketForUndian(
   let ronde = 1
   let matchups: unknown = mapped
 
-  // Exact legacy loop (`:35-43`): `sisa` is the number of matches just created.
+  // `sisa` is the number of matches just created in the previous round.
   while (sisaPeserta > 1) {
     const created = createMatchups(
       database,
@@ -432,11 +412,10 @@ export function generateBracketForUndian(
 }
 
 /**
- * Transactional whole-tournament generation (legacy
- * `JadwalTandingController.generateJadwal` `:33-64` + plan §8.2.8 fix).
+ * Transactional whole-tournament generation.
  *
  * Returns every created match. When `undians` is empty nothing is written and
- * the flag stays untouched — exactly what legacy did when no class had a draw.
+ * the flag stays untouched.
  */
 export function generateJadwalForTournament(
   undians: readonly BracketUndian[],
@@ -459,13 +438,12 @@ export function generateJadwalForTournament(
 
 
 /**
- * Collect the per-kelas draw data the controller feeds to generation
- * (legacy `JadwalTandingController.generateJadwal:34-53`):
+ * Collect the per-kelas draw data that generation needs:
  * `{id, kelas_id, jumlahPeserta: peserta_undian.length,
  *   peserta: {pesilat_id: nomor_undian}}`.
  *
- * The count is the `peserta_undian` row count — not `draw_count`, not the
- * kelas' athlete count — exactly like legacy.
+ * The count is the `peserta_undian` row count, not `draw_count` and not the
+ * kelas' athlete count.
  */
 export function collectBracketUndians(
   tournamentId: number,
@@ -489,4 +467,15 @@ export function collectBracketUndians(
     })
   }
   return undians
+}
+
+/**
+ * `GET /draws/brackets`: the bracket gallery's page locals. The raw
+ * `TEMPLATE_BAGAN` text is passed through; the React side parses it.
+ */
+export function bracketGalleryScreen(database: Db, tournament: Tournament): UndianBaganPage {
+  return undianBaganPageSchema.parse({
+    tournament: { id: tournament.id, nama: tournament.nama },
+    templateBagan: getSetting(TEMPLATE_BAGAN_SETTING, database),
+  })
 }

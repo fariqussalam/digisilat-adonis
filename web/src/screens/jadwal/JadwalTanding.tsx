@@ -1,14 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import {
-  JADWAL_TANDING_SCREEN_PATH,
-  jadwalTandingResponseSchema,
-  type JadwalTandingScreen,
-  type TandingMatchRow,
-  type TandingPeserta,
-} from '@shared/jadwal'
-import { fetchScreen } from '../../api'
+import type { JadwalTandingScreen, TandingMatchRow, TandingPeserta } from '@shared/jadwal'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import {
   useGenerateScheduleMutation,
@@ -16,32 +8,17 @@ import {
   useUpdateTandingMatchMutation,
   useUpdateTandingSettingsMutation,
 } from '../../features/schedules/mutations'
+import { useJadwalTandingQuery } from '../../features/schedules/queries'
+import { apiBase, pageBase, useTid } from '../../lib/tournament'
 import {
   ActionError,
   LegacyDialog,
-  NoTournamentNotice,
   ScreenError,
   ScreenLoading,
-  isNoTournamentError,
   orDash,
   queryValue,
   useScheduleAction,
 } from './controls'
-
-/** Legacy start/stop target (Phase 6 realtime/live action, unchanged). */
-const MULAI_PERTANDINGAN_URL = '/api/live/tanding/start-stop'
-const CETAK_SEMUA_URL = '/pertandingan/cetak-jadwal-tanding/all'
-const CETAK_GELANGGANG_URL = '/pertandingan/cetak-jadwal-gelanggang'
-
-function useJadwalTandingQuery(kelas: string | null) {
-  const url = kelas
-    ? `${JADWAL_TANDING_SCREEN_PATH}?kelas=${encodeURIComponent(kelas)}`
-    : JADWAL_TANDING_SCREEN_PATH
-  return useQuery({
-    queryKey: ['jadwal-tanding', kelas],
-    queryFn: ({ signal }) => fetchScreen(url, jadwalTandingResponseSchema, { signal }),
-  })
-}
 
 /** `sudut` cell: real athlete, `BYE` for the bye sentinel/null (legacy copy). */
 function PesertaCell({ peserta }: { peserta: TandingPeserta }) {
@@ -98,14 +75,14 @@ function rowSearch(row: TandingMatchRow): string {
  * action below is unchanged.
  */
 export function JadwalTanding() {
+  const tid = useTid()
   const [kelas] = useState(() => queryValue('kelas'))
   const query = useJadwalTandingQuery(kelas)
-  const tournamentId = query.data?.data.tournament.id
-  const action = useScheduleAction(tournamentId)
-  const generate = useGenerateScheduleMutation('tanding', tournamentId)
-  const settings = useUpdateTandingSettingsMutation(tournamentId)
-  const matchUpdate = useUpdateTandingMatchMutation(tournamentId)
-  const reset = useResetTandingScheduleMutation(tournamentId)
+  const action = useScheduleAction()
+  const generate = useGenerateScheduleMutation('tanding')
+  const settings = useUpdateTandingSettingsMutation()
+  const matchUpdate = useUpdateTandingMatchMutation()
+  const reset = useResetTandingScheduleMutation()
   const [aturan, setAturan] = useState<TandingMatchRow | null>(null)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
 
@@ -163,16 +140,18 @@ export function JadwalTanding() {
       )
   }
 
+  const startStopUrl = `${apiBase(tid)}/live/tanding/start-stop`
+
   const startMatch = (row: TandingMatchRow, nomorGelanggang: number) => {
     // Legacy sent no `status` for Mulai; `BELUM_DIMULAI` stops a running match.
-    void action.run(MULAI_PERTANDINGAN_URL, {
+    void action.run(startStopUrl, {
       id: row.id,
       nomor_gelanggang: nomorGelanggang,
     })
   }
 
   const stopMatch = (row: TandingMatchRow, nomorGelanggang: number) => {
-    void action.run(MULAI_PERTANDINGAN_URL, {
+    void action.run(startStopUrl, {
       id: row.id,
       nomor_gelanggang: nomorGelanggang,
       status: 'BELUM_DIMULAI',
@@ -191,15 +170,11 @@ export function JadwalTanding() {
     return (
       <div className="container-fluid p-0">
         <h3 className="mb-3">Daftar Pertandingan</h3>
-        {isNoTournamentError(query.error) ? (
-          <NoTournamentNotice />
-        ) : (
-          <ScreenError
-            message={query.error instanceof Error ? query.error.message : 'Kesalahan tidak diketahui.'}
-            onRetry={() => void query.refetch()}
-            retrying={query.isFetching}
-          />
-        )}
+        <ScreenError
+          message={query.error instanceof Error ? query.error.message : 'Kesalahan tidak diketahui.'}
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
       </div>
     )
   }
@@ -231,7 +206,7 @@ export function JadwalTanding() {
 
       <div className="row mb-1 pb-2">
         <div className="col-5">
-          <form method="get" action="/pertandingan/jadwal/tanding">
+          <form method="get" action={`${pageBase(tid)}/pertandingan/jadwal/tanding`}>
             <div className="row">
               <label className="col-form-label col-sm-2" htmlFor="kelas">
                 Kelas
@@ -300,6 +275,7 @@ export function JadwalTanding() {
 
       {jumlahGelanggang > 0 ? (
         <VenueSection
+          tid={tid}
           data={data}
           busy={action.busy}
           onStart={startMatch}
@@ -499,6 +475,7 @@ function RoundTable({ rows, busy, onAtur }: RoundTableProps) {
 }
 
 interface VenueSectionProps {
+  tid: number
   data: JadwalTandingScreen
   busy: boolean
   onStart: (row: TandingMatchRow, nomorGelanggang: number) => void
@@ -507,7 +484,7 @@ interface VenueSectionProps {
 }
 
 /** The `Jadwal Tanding` block: print link + one card per configured venue. */
-function VenueSection({ data, busy, onStart, onStop, cetakSuffix }: VenueSectionProps) {
+function VenueSection({ tid, data, busy, onStart, onStop, cetakSuffix }: VenueSectionProps) {
   const jumlahGelanggang = data.tournament.jumlah_gelanggang ?? 0
   const venues = Array.from({ length: jumlahGelanggang }, (_, index) => index + 1)
 
@@ -518,7 +495,7 @@ function VenueSection({ data, busy, onStart, onStop, cetakSuffix }: VenueSection
           <div>
             <h4>Jumlah Gelanggang : {jumlahGelanggang}</h4>
             <a
-              href={`${CETAK_SEMUA_URL}${cetakSuffix}`}
+              href={`${apiBase(tid)}/schedules/print/tanding-all${cetakSuffix}`}
               className="mb-1 btn btn-sm btn-info"
             >
               Cetak Jadwal
@@ -535,13 +512,13 @@ function VenueSection({ data, busy, onStart, onStop, cetakSuffix }: VenueSection
                 <div className="card-header">
                   <h4>Gelanggang {nomorGelanggang}</h4>
                   <a
-                    href={`/tanding/gelanggang/${nomorGelanggang}`}
+                    href={`${pageBase(tid)}/tanding/gelanggang/${nomorGelanggang}`}
                     className="mb-1 btn btn-sm btn-success"
                   >
                     Luncurkan Gelanggang
                   </a>
                   <a
-                    href={`${CETAK_GELANGGANG_URL}${cetakSuffix}&nomor_gelanggang=${nomorGelanggang}`}
+                    href={`${apiBase(tid)}/schedules/print/gelanggang${cetakSuffix}&nomor_gelanggang=${nomorGelanggang}`}
                     className="mb-1 btn btn-sm btn-info"
                   >
                     Cetak Jadwal

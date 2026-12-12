@@ -1,6 +1,6 @@
 /**
- * Peserta contracts shared by the `/api/participants/*` routes and the
- * React screens that consume them.
+ * Peserta contracts shared by the `/api/turnamen/:tid/participants/*` routes and
+ * the React screens that consume them.
  *
  * Source of truth: `docs/ADMIN_PORT_SPEC.md` §5 (the frozen Edge views and the
  * `PesertaController` handlers). The payload names keep the spelling the Edge
@@ -12,9 +12,7 @@
  * edit form gets the FK ids it must pre-select. Timestamps, `tournament_id`
  * and the rest of the row never reach the client.
  *
- * `tournament` is nullable by design: with no active tournament the Edge
- * handlers redirect to `/tournament` (`requireTournament`), so the SPA needs to
- * know to do the same client-side instead of dereferencing a missing id.
+ * `tournament` is the row named by the URL; the server always sends it.
  */
 import { z } from 'zod'
 import { apiResponseSchema } from './http'
@@ -75,21 +73,21 @@ export const pesertaOfficialRowSchema = z.strictObject({
 export type PesertaOfficialRow = z.infer<typeof pesertaOfficialRowSchema>
 
 export const pesertaTandingListSchema = z.strictObject({
-  tournament: tournamentRowSchema.nullable(),
+  tournament: tournamentRowSchema,
   pesilatList: z.array(pesertaTandingRowSchema),
 })
 
 export type PesertaTandingList = z.infer<typeof pesertaTandingListSchema>
 
 export const pesertaSeniListSchema = z.strictObject({
-  tournament: tournamentRowSchema.nullable(),
+  tournament: tournamentRowSchema,
   pesilatList: z.array(pesertaSeniRowSchema),
 })
 
 export type PesertaSeniList = z.infer<typeof pesertaSeniListSchema>
 
 export const pesertaOfficialListSchema = z.strictObject({
-  tournament: tournamentRowSchema.nullable(),
+  tournament: tournamentRowSchema,
   officialList: z.array(pesertaOfficialRowSchema),
 })
 
@@ -134,7 +132,7 @@ export const pesertaFormOptionsSchema = z.strictObject({
 export type PesertaFormOptions = z.infer<typeof pesertaFormOptionsSchema>
 
 export const pesertaFormSchema = z.strictObject({
-  tournament: tournamentRowSchema.nullable(),
+  tournament: tournamentRowSchema,
   type: pesertaTypeSchema,
   kontingenList: z.array(pesertaOptionSchema),
   kelasList: z.array(pesertaOptionSchema),
@@ -156,7 +154,7 @@ export type PesertaFormResponse = z.infer<typeof pesertaFormResponseSchema>
 
 /** `/peserta/create-group/:type` — tanding-style rows (`kelas`). */
 export const pesertaGroupTandingSchema = z.strictObject({
-  tournament: tournamentRowSchema.nullable(),
+  tournament: tournamentRowSchema,
   type: z.literal('tanding'),
   kontingenList: z.array(pesertaOptionSchema),
   kelasList: z.array(pesertaOptionSchema),
@@ -170,7 +168,7 @@ export type PesertaGroupTanding = z.infer<typeof pesertaGroupTandingSchema>
  * explicit `null` here.
  */
 export const pesertaGroupSeniSchema = z.strictObject({
-  tournament: tournamentRowSchema.nullable(),
+  tournament: tournamentRowSchema,
   type: z.null(),
   kontingenList: z.array(pesertaOptionSchema),
   kategoriList: z.array(pesertaOptionSchema),
@@ -185,38 +183,6 @@ export type PesertaGroupForm = z.infer<typeof pesertaGroupFormSchema>
 export const pesertaGroupFormResponseSchema = apiResponseSchema(pesertaGroupFormSchema)
 
 export type PesertaGroupFormResponse = z.infer<typeof pesertaGroupFormResponseSchema>
-
-/* ------------------------------------------------------------------------- */
-/* Typed participants API (`/api/participants`)                               */
-/* ------------------------------------------------------------------------- */
-
-/** Canonical collection path; `:type` is `tanding | seni | official`. */
-export const PESERTA_API_PATH = '/api/participants'
-
-/** `GET/POST /api/participants/:type`. */
-export function pesertaApiCollection(type: PesertaType): string {
-  return `${PESERTA_API_PATH}/${type}`
-}
-
-/** `GET/PATCH/DELETE /api/participants/:type/:id`. */
-export function pesertaApiItem(type: PesertaType, id: string | number): string {
-  return `${pesertaApiCollection(type)}/${encodeURIComponent(String(id))}`
-}
-
-/** Create-form options (`pesilat: null`). */
-export function pesertaApiOptions(type: PesertaType): string {
-  return `${pesertaApiCollection(type)}/options`
-}
-
-/** Bulk-create endpoint (body carries the members). */
-export function pesertaApiGroups(type: 'tanding' | 'seni'): string {
-  return `${PESERTA_API_PATH}/groups/${type}`
-}
-
-/** Bulk-form options (kontingen + kelas/kategori selects). */
-export function pesertaApiGroupOptions(type: 'tanding' | 'seni'): string {
-  return `${PESERTA_API_PATH}/groups/${type}/options`
-}
 
 /** One written participant, projected for the client. */
 export const pesertaResourceSchema = z.strictObject({
@@ -252,7 +218,7 @@ export const pesertaWriteBodySchema = z.strictObject({
 
 export type PesertaWriteBody = z.infer<typeof pesertaWriteBodySchema>
 
-/** `POST /api/participants/groups/:type` — one kontingen, ordered members. */
+/** `POST /api/turnamen/:tid/participants/groups/:type` — one kontingen, ordered members. */
 export const pesertaGroupWriteBodySchema = z.strictObject({
   kontingen_id: z.number().int().positive(),
   members: z

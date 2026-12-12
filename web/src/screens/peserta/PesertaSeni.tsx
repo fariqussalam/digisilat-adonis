@@ -2,8 +2,9 @@ import { Link } from '@tanstack/react-router'
 import type { PesertaSeniRow } from '@shared/peserta'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import { PesertaListError, PesertaListPending, PesertaListShell } from './PesertaListShell'
+import { useTid } from '../../lib/tournament'
 import { usePesertaDelete } from './usePesertaDelete'
-import { usePesertaSeniQuery, useTournamentRedirect } from './queries'
+import { usePesertaSeniQuery } from './queries'
 
 /**
  * `/peserta/seni` — port of `resources/views/peserta/seni.edge`.
@@ -12,11 +13,10 @@ import { usePesertaSeniQuery, useTournamentRedirect } from './queries'
  * camelCase `kategoriSeni` relation (legacy `getPesilatSeniList` shape).
  */
 export function PesertaSeni() {
+  const tid = useTid()
   const query = usePesertaSeniQuery()
   const payload = query.data?.data
-  const remove = usePesertaDelete('seni', payload?.tournament?.id)
-
-  useTournamentRedirect(payload?.tournament)
+  const remove = usePesertaDelete('seni')
 
   return (
     <PesertaListShell
@@ -24,10 +24,10 @@ export function PesertaSeni() {
       cardHeader={
         <>
           <div className="float-end">
-            <Link to="/peserta/create/$type" params={{ type: 'seni' }} className="btn btn-primary">
+            <Link to="/turnamen/$tid/peserta/create/$type" params={{ tid: String(tid), type: 'seni' }} className="btn btn-primary">
               Tambah Pesilat
             </Link>
-            <Link to="/peserta/create-group-seni" className="btn btn-primary">
+            <Link to="/turnamen/$tid/peserta/create-group-seni" params={{ tid: String(tid) }} className="btn btn-primary">
               Tambah Pesilat Massal
             </Link>
           </div>
@@ -63,6 +63,7 @@ interface PesertaSeniTableProps {
 }
 
 function PesertaSeniTable({ rows, onDelete }: PesertaSeniTableProps) {
+  const tid = useTid()
   const columns: TableColumn<PesertaSeniRow>[] = [
     {
       id: 'no',
@@ -104,8 +105,8 @@ function PesertaSeniTable({ rows, onDelete }: PesertaSeniTableProps) {
       cell: (row) => (
         <div className="d-flex gap-1">
           <Link
-            to="/peserta/edit/$type/$id"
-            params={{ type: 'seni', id: String(row.id) }}
+            to="/turnamen/$tid/peserta/edit/$type/$id"
+            params={{ tid: String(tid), type: 'seni', id: String(row.id) }}
             className="btn btn-sm btn-info"
             aria-label={`Edit ${row.nama ?? ''}`}
           >

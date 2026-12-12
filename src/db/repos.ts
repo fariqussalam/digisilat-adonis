@@ -95,11 +95,6 @@ export interface OfficialWithRelations extends Official {
 /* Tournaments                                                                */
 /* ------------------------------------------------------------------------- */
 
-/** `TournamentHelper`: the single `is_active = 1` row (partial unique index). */
-export function findActiveTournament(database: Db = appDb()): Tournament | undefined {
-  return database.select().from(tournament).where(eq(tournament.is_active, 1)).get()
-}
-
 /** `TournamentService.getTournamentList` — every tournament, oldest id first. */
 export function listTournaments(database: Db = appDb()): Tournament[] {
   return database.select().from(tournament).orderBy(asc(tournament.id)).all()
@@ -119,7 +114,6 @@ export function createTournament(
     .values({
       created_at: stamp,
       updated_at: stamp,
-      is_active: 0,
       jadwal_generated: 0,
       jadwal_seni_generated: 0,
       ...input,
@@ -144,17 +138,6 @@ export function updateTournament(
 /** `TournamentController.delete` — children cascade in the clean schema. */
 export function deleteTournament(id: number, database: Db = appDb()): boolean {
   return database.delete(tournament).where(eq(tournament.id, id)).returning({ id: tournament.id }).get() !== undefined
-}
-
-/**
- * `TournamentService.activateTournament`: exactly one active row.
- * Legacy did two unguarded statements; here the swap is one transaction.
- */
-export function activateTournament(id: number, database: Db = appDb()): void {
-  database.transaction((tx) => {
-    tx.update(tournament).set({ is_active: 0, updated_at: nowStamp() }).where(eq(tournament.is_active, 1)).run()
-    tx.update(tournament).set({ is_active: 1, updated_at: nowStamp() }).where(eq(tournament.id, id)).run()
-  })
 }
 
 /* ------------------------------------------------------------------------- */

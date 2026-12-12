@@ -6,7 +6,7 @@ import { TandingJuri } from './TandingJuri'
 import { TandingTimer } from './TandingTimer'
 
 /**
- * `/tanding/gelanggang/:nomor/:halaman` — the server whitelists
+ * `/turnamen/:tid/tanding/gelanggang/:nomor/:halaman` — the server whitelists
  * dewan/display/juri/timer (legacy also rendered an arbitrary view path).
  * One React route dispatches to the four role screens.
  */

@@ -20,7 +20,7 @@ const DEWAN_NAME: Record<SeniHalamanScreen['tipe'], string> = {
 }
 
 /**
- * `/seni/pool/:nomor/dewan` — one screen for tunggal, ganda and regu.
+ * `/turnamen/:tid/seni/pool/:nomor/dewan` — one screen for tunggal, ganda and regu.
  *
  * The legacy server resolved `seni.<tipe>.dewan` from the running match's
  * category; the React screen reads `tipe` from the loader and renders the same

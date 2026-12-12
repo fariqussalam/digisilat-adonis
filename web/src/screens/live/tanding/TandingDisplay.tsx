@@ -1,5 +1,5 @@
 /**
- * `/tanding/gelanggang/:n/display` — the arena scoreboard.
+ * `/turnamen/:tid/tanding/gelanggang/:n/display` — the arena scoreboard.
  *
  * Port of `resources/views/tanding/display.edge` + `tanding-display.js`
  * (spec §3.3). Every `.js-tanding-display-*` class, `data-*` attribute and

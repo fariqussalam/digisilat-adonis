@@ -1,13 +1,8 @@
 /**
- * `/undian/bagan` — bracket gallery, ported from
- * `resources/views/undian/bagan.edge`.
+ * `/turnamen/$tid/undian/bagan`: bracket gallery, one bracket per template size.
  *
- * The Edge page printed `TEMPLATE_BAGAN` into a hidden input that the legacy JS
- * never used: `initContohBagan` fetched `/template-bagan.json` instead. The
- * gallery therefore tries that static file first (sizes 2..50) and falls back
- * to the `TEMPLATE_BAGAN` setting returned by the screen loader (sizes 2..19 in
- * the seed). One bracket per size, a missing size skipped like the legacy
- * `if (bracketData)`, with the `Bracket <n> : ` labels and `teamWidth: 200`.
+ * The static `/template-bagan.json` covers sizes 2..50. If it fails to load,
+ * the gallery falls back to the `TEMPLATE_BAGAN` setting (sizes 2..19).
  */
 import { useMemo } from 'react'
 import { BracketGallery } from '../../components/bracket/Bracket'
@@ -22,7 +17,7 @@ export function UndianBagan() {
 
   const templateState = useMemo(() => {
     if (!page) return { kind: 'none' as const }
-    // Legacy gallery source first: `/template-bagan.json` covers sizes 2..50.
+    // Static template first: it covers sizes 2..50.
     if (staticTemplate.data) {
       return { kind: 'ready' as const, template: staticTemplate.data }
     }

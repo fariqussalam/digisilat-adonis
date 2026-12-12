@@ -3,27 +3,24 @@ import type { TournamentRow } from '@shared/tournament'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import { useTournamentsQuery } from '../../features/tournaments/queries'
 import {
-  useActivateTournamentMutation,
   useDeleteTournamentMutation,
   useTournamentDataMutation,
 } from '../../features/tournaments/mutations'
 
 /**
- * Tournament list, ported from `resources/views/tournament/index.edge`.
+ * Tournament list (the `/` page), ported from `resources/views/tournament/index.edge`.
  *
- * The card/header markup and Indonesian copy are unchanged. Activation and
- * deletion now call the typed API through Query mutations and invalidate the
- * tournament query tree, so the table updates without a document reload. The
- * same confirmation text and the "active row cannot be deleted" rule stay.
+ * The card/header markup and Indonesian copy are unchanged. A tournament name
+ * opens its home (`/turnamen/<id>`). Delete and the sample-data actions call the
+ * typed API and invalidate the affected queries, so the table updates without a
+ * document reload.
  */
 export function TournamentList() {
   const tournaments = useTournamentsQuery()
-  const activate = useActivateTournamentMutation()
   const remove = useDeleteTournamentMutation()
-
   const data = useTournamentDataMutation()
-  const actionError = activate.error ?? remove.error ?? data.error
-  const busy = activate.isPending || remove.isPending || data.isPending
+  const actionError = remove.error ?? data.error
+  const busy = remove.isPending || data.isPending
 
   return (
     <div className="container-fluid p-0">
@@ -36,7 +33,7 @@ export function TournamentList() {
         <div className="col-12">
           <div className="card">
             <div className="card-header">
-              <Link to="/tournament/create" className="float-end btn btn-primary">
+              <Link to="/turnamen/baru" className="float-end btn btn-primary">
                 <i className="fas fa-plus" /> Tambah Turnamen
               </Link>
               <h5 className="card-title">Daftar Turnamen</h5>
@@ -59,7 +56,6 @@ export function TournamentList() {
                 isFetching={tournaments.isFetching}
                 errorMessage={tournaments.error instanceof Error ? tournaments.error.message : undefined}
                 onRetry={() => void tournaments.refetch()}
-                activatingId={activate.isPending ? activate.variables : undefined}
                 deletingId={remove.isPending ? remove.variables : undefined}
                 busy={busy}
                 onData={(row, action) => {
@@ -67,11 +63,6 @@ export function TournamentList() {
                     ? `Tambahkan data contoh ke ${row.nama}?`
                     : `Hapus semua peserta, kategori, jadwal dan hasil ${row.nama}? Turnamen tetap tersimpan.`
                   if (window.confirm(prompt)) data.mutate({ id: row.id, action })
-                }}
-                onActivate={(id) => {
-                  data.reset()
-                  if (!window.confirm('Yakin ingin mengaktifkan turnamen ?')) return
-                  activate.mutate(id)
                 }}
                 onDelete={(id) => {
                   data.reset()
@@ -94,11 +85,9 @@ interface TournamentListBodyProps {
   isFetching: boolean
   errorMessage: string | undefined
   onRetry: () => void
-  activatingId: string | number | undefined
-  deletingId: string | number | undefined
+  deletingId: number | undefined
   busy: boolean
   onData: (row: TournamentRow, action: 'seed' | 'clear-data') => void
-  onActivate: (id: number) => void
   onDelete: (id: number) => void
 }
 
@@ -109,11 +98,9 @@ function TournamentListBody({
   isFetching,
   errorMessage,
   onRetry,
-  activatingId,
   deletingId,
   busy,
   onData,
-  onActivate,
   onDelete,
 }: TournamentListBodyProps) {
   if (isPending) {
@@ -152,30 +139,20 @@ function TournamentListBody({
       selector: (_row, index) => (index ?? 0) + 1,
       cell: (_row, index) => (index ?? 0) + 1,
     },
-    { id: 'nama', name: 'Nama', selector: (row) => row.nama, sortable: true, grow: 2 },
+    {
+      id: 'nama',
+      name: 'Nama',
+      selector: (row) => row.nama,
+      sortable: true,
+      grow: 2,
+      cell: (row) => (
+        <Link to="/turnamen/$tid" params={{ tid: String(row.id) }}>
+          {row.nama}
+        </Link>
+      ),
+    },
     { id: 'tempat', name: 'Tempat', selector: (row) => row.tempat ?? '', sortable: true },
     { id: 'waktu', name: 'Waktu', selector: (row) => row.waktu ?? '', sortable: true },
-    {
-      id: 'aktif',
-      name: 'Aktif',
-      width: '120px',
-      sortable: false,
-      cell: (tournament) =>
-        tournament.is_active === 1 ? (
-          <span className="badge bg-success">Aktif</span>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            disabled={busy}
-            aria-busy={activatingId === tournament.id}
-            title={activatingId === tournament.id ? 'Mengaktifkan…' : undefined}
-            onClick={() => onActivate(tournament.id)}
-          >
-            {activatingId === tournament.id ? 'Mengaktifkan…' : 'Aktifkan'}
-          </button>
-        ),
-    },
     {
       id: 'data',
       name: 'Data',
@@ -199,15 +176,14 @@ function TournamentListBody({
       cell: (tournament) => (
         <div className="d-flex gap-1">
           <Link
-            to="/tournament/edit/$id"
-            params={{ id: String(tournament.id) }}
+            to="/turnamen/$tid/edit"
+            params={{ tid: String(tournament.id) }}
             className="btn btn-sm btn-info"
             aria-label={`Edit ${tournament.nama}`}
           >
             <i className="fas fa-edit" />
           </Link>
-          {tournament.is_active === 1 ? null : (
-            <button
+          <button
               type="button"
               className="btn btn-sm btn-danger"
               disabled={busy}
@@ -218,7 +194,6 @@ function TournamentListBody({
             >
               <i className="fas fa-trash" />
             </button>
-          )}
         </div>
       ),
     },

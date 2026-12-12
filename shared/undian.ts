@@ -1,44 +1,30 @@
 /**
- * Undian (`/undian/tanding`, `/undian/seni`, `/undian/bagan`) contracts shared
- * by the API read routes and the React screens.
+ * Undian (`/turnamen/:tid/undian/tanding`, `.../undian/seni`, `.../undian/bagan`)
+ * contracts shared by the API routes and the React screens.
  *
- * The DTOs mirror the Edge page locals (`src/domain/undian.ts`), with three
+ * The DTOs are the page locals the screens render, with three
  * deliberate projections:
- * - the selected filter is the raw query string, exactly like the Edge template
- *   compared `k.id == kelas` (loose string/number equality);
+ * - the selected filter is the raw query string (compared with the option ids
+ *   as strings);
  * - athlete rows only expose the fields the table and the bracket use
  *   (`nomor_undian` is normalised to a draw number or `'-'`, and relation rows
  *   shrink to `{id, nama}` / `{id, nama, jenis}`);
- * - the optional fields are *branch-dependent*: the loader keeps the legacy
- *   three render branches, so the React screen can tell "class not picked"
- *   (`pesilatList` missing) from "class picked but empty" (`pesilatList: []`).
+ * - the optional fields are *branch-dependent*, so the React screen can tell
+ *   "class not picked" (`pesilatList` missing) from "class picked but empty"
+ *   (`pesilatList: []`).
  *
- * `GET /api/draws/brackets` returns the `TEMPLATE_BAGAN` setting text
- * the handler read (`src/http/handlers/undian.ts:66-70`); the gallery parses it
- * client-side, like the legacy `initContohBagan` parsed `/template-bagan.json`.
+ * `GET .../draws/brackets` returns the `TEMPLATE_BAGAN` setting text; the
+ * gallery parses it client-side.
  */
 import { z } from 'zod'
 import { apiResponseSchema } from './http'
 import { kategoriSeniJenisSchema } from './kategori'
 
 /* ------------------------------------------------------------------------- */
-/* Paths                                                                      */
-/* ------------------------------------------------------------------------- */
-
-/** `GET /api/draws/tanding?kelas=<id>` */
-export const UNDIAN_TANDING_SCREEN_PATH = '/api/draws/tanding'
-
-/** `GET /api/draws/seni?kategori=<id>` */
-export const UNDIAN_SENI_SCREEN_PATH = '/api/draws/seni'
-
-/** `GET /api/draws/brackets` */
-export const UNDIAN_BAGAN_SCREEN_PATH = '/api/draws/brackets'
-
-/* ------------------------------------------------------------------------- */
 /* Shared projections                                                         */
 /* ------------------------------------------------------------------------- */
 
-/** The active tournament, as far as these screens render it. */
+/** The tournament in the URL, as far as these screens render it. */
 export const undianTournamentSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -72,8 +58,8 @@ export const undianRelationSchema = z.strictObject({
 export type UndianRelation = z.infer<typeof undianRelationSchema>
 
 /**
- * `peserta.nomor_undian` as the Edge view rendered it (`@set`): the draw
- * number, or `'-'` when the athlete has no slot / no draw row exists.
+ * `peserta.nomor_undian`: the draw number, or `'-'` when the athlete has no
+ * slot or no draw row exists.
  */
 export const undianNomorSchema = z.union([z.number().int(), z.literal('-')])
 
@@ -93,13 +79,12 @@ export const undianRowSchema = z.strictObject({
 export type UndianRow = z.infer<typeof undianRowSchema>
 
 /* ------------------------------------------------------------------------- */
-/* `/undian/tanding`                                                          */
+/* Tanding draw page                                                        */
 /* ------------------------------------------------------------------------- */
 
 /**
  * One row of the `Daftar Pesilat` table. `kelas`/`kontingen` are nullable
- * because the legacy view dereferenced them directly and the clean schema can
- * hold a dangling relation in seeded data.
+ * because a relation can dangle in seeded data.
  */
 export const undianTandingPesilatSchema = z.strictObject({
   id: z.number().int(),
@@ -140,7 +125,7 @@ export const undianTandingResponseSchema = apiResponseSchema(undianTandingPageSc
 export type UndianTandingResponse = z.infer<typeof undianTandingResponseSchema>
 
 /* ------------------------------------------------------------------------- */
-/* `/undian/seni`                                                            */
+/* Seni draw page                                                          */
 /* ------------------------------------------------------------------------- */
 
 /** One row of the seni draw table (`nama` is nullable in the schema). */
@@ -173,11 +158,11 @@ export const undianSeniResponseSchema = apiResponseSchema(undianSeniPageSchema)
 export type UndianSeniResponse = z.infer<typeof undianSeniResponseSchema>
 
 /* ------------------------------------------------------------------------- */
-/* `/undian/bagan`                                                           */
+/* Bracket gallery page                                                */
 /* ------------------------------------------------------------------------- */
 
 /**
- * `UndianController.bagan` locals: the active tournament plus the raw
+ * Bagan gallery locals: the tournament plus the raw
  * `TEMPLATE_BAGAN` setting text (`null` when the setting is missing).
  */
 export const undianBaganPageSchema = z.strictObject({
@@ -222,21 +207,14 @@ export const bracketTemplateSchema = z.strictObject({
 export type BracketTemplate = z.infer<typeof bracketTemplateSchema>
 
 /* ------------------------------------------------------------------------- */
-/* Typed draw API (`/api/draws`)                                              */
+/* Typed draw API (`/api/turnamen/:tid/draws`)                                */
 /* ------------------------------------------------------------------------- */
-
-export const UNDIAN_API_PATH = '/api/draws'
-
-/** Build `/api/draws/:id/<command>` URLs for lock/export. */
-export function undianApiCommand(id: string | number, command: 'lock' | 'export'): string {
-  return `${UNDIAN_API_PATH}/${encodeURIComponent(String(id))}/${command}`
-}
 
 export const undianTypeSchema = z.enum(['tanding', 'seni'])
 
 export type UndianType = z.infer<typeof undianTypeSchema>
 
-/** `POST /api/draws` — randomise one class/category of the active tournament. */
+/** `POST .../draws` — randomise one class/category of the tournament in the URL. */
 export const drawBodySchema = z.strictObject({
   type: undianTypeSchema,
   kategori_id: z.number().int().positive(),
@@ -268,8 +246,8 @@ export const undianLockResponseSchema = apiResponseSchema(
 export type UndianLockResponse = z.infer<typeof undianLockResponseSchema>
 
 /**
- * `POST /api/draws/:id/export` — `filename` is `null` when the class has no
- * bracket sheet (legacy answered an empty 200 and the UI simply did nothing).
+ * `POST .../draws/:id/export` — `filename` is `null` when the class has no
+ * bracket sheet.
  */
 export const undianExportResponseSchema = apiResponseSchema(
   z.strictObject({ filename: z.string().nullable() }),

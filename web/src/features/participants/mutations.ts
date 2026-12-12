@@ -1,16 +1,12 @@
 /**
- * Participants mutations (typed API).
+ * Participant mutations (typed API) for the tournament in the URL.
  *
- * All writes invalidate the `['peserta', <type>]` subtree, which covers the
- * list, the form options and any open edit query. The bulk mutation also
- * invalidates the other type when relevant? No — tanding and seni are separate
- * tables, so only the written type refreshes.
+ * Every write invalidates the `['peserta', tid, <type>]` subtree it changes:
+ * the list, the form options and any open edit query. Tanding and seni are
+ * separate tables, so a write refreshes only its own type.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  pesertaApiCollection,
-  pesertaApiGroups,
-  pesertaApiItem,
   pesertaCommandResponseSchema,
   pesertaGroupResultResponseSchema,
   pesertaResourceResponseSchema,
@@ -19,78 +15,71 @@ import {
   type PesertaWriteBody,
 } from '@shared/peserta'
 import { apiWrite } from '../../lib/api-client'
+import { apiBase, useTid } from '../../lib/tournament'
 import { pesertaQueryKeys } from './queries'
 
-function invalidateType(
-  queryClient: ReturnType<typeof useQueryClient>,
-  type: PesertaType,
-): void {
-  queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(type) })
-}
-
 export function useCreatePesertaMutation(type: PesertaType) {
+  const tid = useTid()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ body, tournamentId }: { body: PesertaWriteBody; tournamentId: number }) =>
-      apiWrite(pesertaApiCollection(type), {
+    mutationFn: ({ body }: { body: PesertaWriteBody }) =>
+      apiWrite(`${apiBase(tid)}/participants/${type}`, {
         method: 'POST',
-        tournamentId,
         body,
         schema: pesertaResourceResponseSchema,
       }),
-    onSuccess: () => invalidateType(queryClient, type),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(tid, type) }),
   })
 }
 
 export interface UpdatePesertaVariables {
   id: string | number
   body: PesertaWriteBody
-  tournamentId: number
 }
 
 export function useUpdatePesertaMutation(type: PesertaType) {
+  const tid = useTid()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, body, tournamentId }: UpdatePesertaVariables) =>
-      apiWrite(pesertaApiItem(type, id), {
+    mutationFn: ({ id, body }: UpdatePesertaVariables) =>
+      apiWrite(`${apiBase(tid)}/participants/${type}/${encodeURIComponent(String(id))}`, {
         method: 'PATCH',
-        tournamentId,
         body,
         schema: pesertaResourceResponseSchema,
       }),
-    onSuccess: () => invalidateType(queryClient, type),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(tid, type) }),
   })
 }
 
 export function useDeletePesertaMutation(type: PesertaType) {
+  const tid = useTid()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, tournamentId }: { id: string | number; tournamentId: number }) =>
-      apiWrite(pesertaApiItem(type, id), {
+    mutationFn: ({ id }: { id: string | number }) =>
+      apiWrite(`${apiBase(tid)}/participants/${type}/${encodeURIComponent(String(id))}`, {
         method: 'DELETE',
-        tournamentId,
         schema: pesertaCommandResponseSchema,
       }),
-    onSuccess: () => invalidateType(queryClient, type),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(tid, type) }),
   })
 }
 
 export interface CreateGroupVariables {
   type: 'tanding' | 'seni'
   body: PesertaGroupWriteBody
-  tournamentId: number
 }
 
 export function useCreatePesertaGroupMutation() {
+  const tid = useTid()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ type, body, tournamentId }: CreateGroupVariables) =>
-      apiWrite(pesertaApiGroups(type), {
+    mutationFn: ({ type, body }: CreateGroupVariables) =>
+      apiWrite(`${apiBase(tid)}/participants/groups/${type}`, {
         method: 'POST',
-        tournamentId,
         body,
         schema: pesertaGroupResultResponseSchema,
       }),
-    onSuccess: (_result, variables) => invalidateType(queryClient, variables.type),
+    onSuccess: (_result, variables) =>
+      queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(tid, variables.type) }),
   })
 }

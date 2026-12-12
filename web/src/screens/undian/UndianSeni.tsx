@@ -1,24 +1,19 @@
 /**
- * `/undian/seni` — draw table, ported from
- * `resources/views/undian/seni.edge`.
+ * `/turnamen/$tid/undian/seni`: draw table for one seni category.
  *
- * Same card/table structure as the tanding page minus bracket and export.
- * The table class was `.datatables-kategori` (generic DataTables config, not
- * the 50-row undian one), so the shared `DataTable` uses the default page size.
- * Draw and lock are explicit typed POSTs; locking never uses the legacy GET.
+ * Redraw and lock are typed POSTs; the screen query is refetched afterwards.
  */
 import { useState } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import type { UndianSeniPesilat } from '@shared/undian'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import { useDrawMutation, useLockDrawMutation } from '../../features/draws/mutations'
+import { useTid } from '../../lib/tournament'
 import { UndianDrawDialog } from './UndianDrawDialog'
 import { UndianScreenState } from './UndianScreenState'
 import { useUndianSeniQuery } from './queries'
 
-const SENI_PATH = '/undian/seni'
-
-/** `?kategori=<id>` from the router (`js-auto-submit` keeps it in the URL). */
+/** `?kategori=<id>` from the URL. */
 function useKategoriParam(): string | undefined {
   const search = useSearch({ strict: false }) as Record<string, unknown>
   return typeof search.kategori === 'string' && search.kategori !== ''
@@ -26,19 +21,22 @@ function useKategoriParam(): string | undefined {
     : undefined
 }
 
-function goToKategori(kategori: string): void {
-  window.location.assign(
-    kategori ? `${SENI_PATH}?kategori=${encodeURIComponent(kategori)}` : SENI_PATH,
-  )
-}
-
 export function UndianSeni() {
+  const tid = useTid()
   const kategoriParam = useKategoriParam()
   const navigate = useNavigate()
   const screen = useUndianSeniQuery(kategoriParam)
   const page = screen.data?.data
-  const drawMutation = useDrawMutation(page?.tournament.id)
-  const lockMutation = useLockDrawMutation(page?.tournament.id)
+  const drawMutation = useDrawMutation()
+  const lockMutation = useLockDrawMutation()
+
+  function goToKategori(kategori: string | undefined) {
+    return navigate({
+      to: '/turnamen/$tid/undian/seni',
+      params: { tid: String(tid) },
+      search: { kategori },
+    })
+  }
 
   const [drawOpen, setDrawOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -70,10 +68,7 @@ export function UndianSeni() {
     try {
       const response = await lockMutation.mutateAsync(undian.id)
       const lockedUndian = response.data.undian
-      await navigate({
-        to: '/undian/seni',
-        search: { kategori: String(lockedUndian.kategori_seni_id ?? page?.kategori ?? '') },
-      })
+      await goToKategori(String(lockedUndian.kategori_seni_id ?? page?.kategori ?? '') || undefined)
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Gagal mengunci undian.')
     }
@@ -165,7 +160,7 @@ export function UndianSeni() {
                       data-placeholder="Pilih Kelas"
                       value={kategoriParam ?? page?.kategori ?? ''}
                       disabled={!page}
-                      onChange={(event) => goToKategori(event.target.value)}
+                      onChange={(event) => void goToKategori(event.target.value || undefined)}
                     >
                       <option value="" />
                       {(page?.kategoriSeniList ?? []).map((kategori) => (

@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { TournamentDetail } from '@shared/tournament'
@@ -8,23 +8,17 @@ import { useUpdateTournamentMutation } from '../../features/tournaments/mutation
 import { TournamentFields } from '../../features/tournaments/TournamentFields'
 
 /**
- * Port of `resources/views/tournament/edit.edge`.
+ * Port of `resources/views/tournament/edit.edge`, at `/turnamen/$tid/edit`.
  *
- * The current row comes from `GET /api/tournaments/:id`; submission is a JSON
+ * The current row comes from `GET /api/turnamen/:tid`; submission is a JSON
  * `PATCH` of the text fields. Logo upload is frozen until the Rust FS
  * integration (docs/PLAN.md).
  *
- * On success the screen navigates back to the list, which refetches because the
- * mutation invalidated the list/detail queries — no document reload.
+ * On success the screen goes back to the list, which refetches because the
+ * mutation invalidated the list/detail queries.
  */
 export function TournamentEdit() {
-  const params = useParams({ strict: false })
-  const id = typeof params.id === 'string' ? params.id : ''
-  const query = useTournamentQuery(id)
-
-  if (!id) {
-    return <EditShell>{renderMessage('Turnamen tidak ditemukan.', true)}</EditShell>
-  }
+  const query = useTournamentQuery()
 
   if (query.isPending) {
     return <EditShell>{renderMessage('Memuat…', false)}</EditShell>
@@ -84,7 +78,7 @@ function renderMessage(message: string, withLink: boolean) {
       <div className="card-body">
         <p className={withLink ? 'mb-1' : 'mb-0'}>{message}</p>
         {withLink ? (
-          <a href="/tournament" className="btn btn-sm btn-link p-0">
+          <a href="/" className="btn btn-sm btn-link p-0">
             Kembali ke daftar turnamen
           </a>
         ) : null}
@@ -109,7 +103,7 @@ function renderError(message: string, retry: () => void, retrying: boolean) {
               {retrying ? 'Memuat…' : 'Coba lagi'}
             </button>
             <div className="small mt-1">
-              <a href="/tournament">Kembali ke daftar turnamen</a>
+              <a href="/">Kembali ke daftar turnamen</a>
             </div>
           </div>
         </div>
@@ -137,8 +131,8 @@ function TournamentEditForm({ tournament }: { tournament: TournamentDetail }) {
     setError(null)
     setFieldErrors({})
     try {
-      await update.mutateAsync({ id: tournament.id, body })
-      await navigate({ to: '/tournament' })
+      await update.mutateAsync(body)
+      await navigate({ to: '/' })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Gagal menyimpan turnamen.')
       if (caught instanceof ApiError && caught.fields) setFieldErrors(caught.fields)
@@ -146,9 +140,7 @@ function TournamentEditForm({ tournament }: { tournament: TournamentDetail }) {
   }
 
   return (
-    <form
-      onSubmit={(event) => void handleSubmit(event)}
-    >
+    <form onSubmit={(event) => void handleSubmit(event)}>
       {error ? (
         <div className="alert alert-danger" role="alert">
           <div className="alert-message">{error}</div>

@@ -1,6 +1,5 @@
 /**
- * React replacement for `jquery.bracket` on `/undian/tanding` and
- * `/undian/bagan`.
+ * Bracket renderer for the tanding draw and the bracket gallery.
  *
  * Rendering is plain JSX + CSS (`bracket.css`), keeping the plugin's class
  * names and byes/TBD semantics. No jQuery, underscore or mustache remains: the
@@ -8,7 +7,7 @@
  * round progression all live in `bracketData.ts`.
  *
  * A missing template/size or an inconsistent draw renders an inline
- * `alert-danger` instead of the legacy JavaScript crash.
+ * `alert-danger`.
  */
 import type { BracketTemplate, BracketTemplateEntry } from '@shared/undian'
 import {
@@ -25,7 +24,7 @@ export interface BracketProps {
   entry: BracketTemplateEntry | null | undefined
   /** Draw rows; `"Undian:n"` sides resolve to their names. */
   peserta?: readonly BracketParticipant[]
-  /** Legacy `teamWidth` (300 on the tanding page, 200 in the gallery). */
+  /** Team box width (300 on the tanding page, 200 in the gallery). */
   teamWidth?: number
   ariaLabel?: string
 }
@@ -98,15 +97,15 @@ export function Bracket({ entry, peserta = [], teamWidth = 300, ariaLabel }: Bra
 
 export interface BracketGalleryProps {
   template: BracketTemplate
-  /** Legacy loop bounds (`i = 2; i <= 50; i++`). */
+  /** Gallery sizes: 2 to 50. */
   from?: number
   to?: number
   teamWidth?: number
 }
 
 /**
- * `/undian/bagan` gallery: one labelled bracket per template size.
- * A missing size is skipped, exactly like the legacy `if (bracketData)`.
+ * Bracket gallery: one labelled bracket per template size.
+ * A missing size is skipped.
  */
 export function BracketGallery({
   template,

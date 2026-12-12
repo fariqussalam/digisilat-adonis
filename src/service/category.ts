@@ -415,7 +415,6 @@ export function listCategories(database: Db, tournament: Tournament): KategoriLi
       nama: tournament.nama,
       tempat: tournament.tempat,
       waktu: tournament.waktu,
-      is_active: tournament.is_active,
       jadwal_generated: tournament.jadwal_generated,
       jadwal_seni_generated: tournament.jadwal_seni_generated,
     },

@@ -169,19 +169,6 @@ export function KategoriList() {
             </div>
           </div>
         </div>
-      ) : query.data.data.tournament === null ? (
-        <div className="row">
-          <div className="col-12">
-            <div className="card">
-              <div className="card-body">
-                <p className="mb-0">
-                  Belum ada turnamen aktif. Mengalihkan ke{' '}
-                  <a href="/">daftar turnamen</a>…
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
       ) : (
         <KategoriTables
           data={query.data.data}

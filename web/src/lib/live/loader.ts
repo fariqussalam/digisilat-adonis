@@ -16,17 +16,19 @@ import {
   type TandingHalamanName,
 } from '@shared/live'
 import { ApiError, fetchScreen } from '../../api'
+import { useTid } from '../tournament'
 
-export function tandingGelanggangQueryKey(nomorGelanggang: string) {
-  return ['live-tanding', 'gelanggang', nomorGelanggang] as const
+export function tandingGelanggangQueryKey(tournamentId: number, nomorGelanggang: string) {
+  return ['live-tanding', tournamentId, 'gelanggang', nomorGelanggang] as const
 }
 
 export function tandingHalamanQueryKey(
+  tournamentId: number,
   nomorGelanggang: string,
   halaman: TandingHalamanName,
   search = '',
 ) {
-  return ['live-tanding', 'halaman', nomorGelanggang, halaman, search] as const
+  return ['live-tanding', tournamentId, 'halaman', nomorGelanggang, halaman, search] as const
 }
 
 /**
@@ -38,12 +40,13 @@ function currentSearch(): string {
   return typeof window === 'undefined' ? '' : window.location.search
 }
 
-/** `/api/live/tanding/arenas/:nomor` — the operator page. */
+/** `/api/turnamen/:tid/live/tanding/arenas/:nomor` — the operator page. */
 export function useTandingGelanggangScreen(nomorGelanggang: string) {
+  const tid = useTid()
   return useQuery({
-    queryKey: tandingGelanggangQueryKey(nomorGelanggang),
+    queryKey: tandingGelanggangQueryKey(tid, nomorGelanggang),
     queryFn: ({ signal }) =>
-      fetchScreen(tandingGelanggangScreenUrl(nomorGelanggang), tandingGelanggangScreenResponseSchema, {
+      fetchScreen(tandingGelanggangScreenUrl(tid, nomorGelanggang), tandingGelanggangScreenResponseSchema, {
         signal,
       }),
     staleTime: Infinity,
@@ -51,18 +54,19 @@ export function useTandingGelanggangScreen(nomorGelanggang: string) {
   })
 }
 
-/** `/api/live/tanding/arenas/:nomor/:halaman` — one role screen. */
+/** `/api/turnamen/:tid/live/tanding/arenas/:nomor/:halaman` — one role screen. */
 export function useTandingHalamanScreen(
   nomorGelanggang: string,
   halaman: TandingHalamanName,
   options: { enabled?: boolean; search?: string } = {},
 ) {
+  const tid = useTid()
   const search = options.search ?? currentSearch()
   return useQuery({
-    queryKey: tandingHalamanQueryKey(nomorGelanggang, halaman, search),
+    queryKey: tandingHalamanQueryKey(tid, nomorGelanggang, halaman, search),
     queryFn: ({ signal }) =>
       fetchScreen(
-        `${tandingHalamanScreenUrl(nomorGelanggang, halaman)}${search}`,
+        `${tandingHalamanScreenUrl(tid, nomorGelanggang, halaman)}${search}`,
         tandingHalamanScreenResponseSchema,
         { signal },
       ),

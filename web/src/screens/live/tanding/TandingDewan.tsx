@@ -1,5 +1,5 @@
 /**
- * `/tanding/gelanggang/:n/dewan` — the printed dewan sheet.
+ * `/turnamen/:tid/tanding/gelanggang/:n/dewan` — the printed dewan sheet.
  *
  * Port of `resources/views/tanding/dewan.edge` + `tanding-admin.js` (spec §3.2).
  * The markup is generated from the same loops the Edge template unrolls by hand,
@@ -23,6 +23,7 @@ import {
 } from '../../../lib/live'
 import { useLiveMatch } from '../../../lib/live/v2'
 import { getJudges } from '../../../lib/live/match-state'
+import { apiBase, useTid } from '../../../lib/tournament'
 import { useTandingHalamanScreen } from '../../../lib/live/loader'
 import {
   kelasNama,
@@ -53,6 +54,7 @@ function DewanSheet({
   const winner = winnerPeserta(match)
   const [announcementOpen, setAnnouncementOpen] = useState(false)
   const exportPdf = usePdfExport(currentUrl)
+  const tid = useTid()
   const nomorPartai = match?.nomor_partai ?? data.pertandingan.nomor_partai ?? ''
   const kelas = match?.kelas?.nama ?? kelasNama(data.pertandingan)
 
@@ -477,7 +479,7 @@ function DewanSheet({
                 style={{ margin: 5 }}
                 id="admin_pertandingan_baru"
                 data-pertandingan={data.pertandingan.id}
-                data-url="/tanding/pengumuman-pemenang"
+                data-url={`${apiBase(tid)}/live/tanding/announce`}
                 onClick={() => setAnnouncementOpen(true)}
               >
                 Pengumuman Pemenang
@@ -496,7 +498,6 @@ function DewanSheet({
       </div>
       <PengumumanPemenangModal
         pertandinganId={data.pertandingan.id}
-        tournamentId={data.tournament.id}
         currentUrl={currentUrl}
         open={announcementOpen}
         onClose={() => setAnnouncementOpen(false)}

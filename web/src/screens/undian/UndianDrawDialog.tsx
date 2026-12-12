@@ -1,20 +1,15 @@
 /**
- * "Undi" confirmation dialog, ported from the legacy `vex.dialog.open` draw
- * dialog (`legacy/public/js/digisilat-admin.js:243-289`).
- *
- * The legacy dialog had one `Draw` button and a slot-machine box that cycled
- * through the athlete names every 40 ms. It also had a documented quirk: the
- * callback ignored the dialog result, so closing by overlay/ESC still drew.
- * Here only the Draw action posts; closing does nothing.
+ * "Undi" dialog: a slot-machine box cycles through the athlete names, then the
+ * Draw button posts the redraw. Closing the dialog never draws.
  *
  * The `.undian-box*` / `.undian-nama` classes are kept because the admin CSS
- * (`public/css/digisilat-admin.css`) styles the box through them.
+ * styles the box through them.
  */
 import { useEffect, useMemo, useState } from 'react'
 
 export interface UndianDrawDialogProps {
   open: boolean
-  /** `pesilatNamaList` from the screen payload (legacy `data-peserta-undian`). */
+  /** `pesilatNamaList` from the screen payload. */
   names: readonly string[]
   /** Set while the POST/refetch is in flight. */
   busy: boolean
@@ -23,7 +18,7 @@ export interface UndianDrawDialogProps {
   onDraw: () => void
 }
 
-/** 40 ms, exactly the legacy `setInterval` delay. */
+/** Slot-machine tick: 40 ms. */
 const SLOT_MACHINE_MS = 40
 
 export function UndianDrawDialog({

@@ -90,8 +90,18 @@ import {
   setScoringRound,
   updatePertandingan,
 } from '../db/repos'
-import { pertandingan as pertandinganTable, type Pertandingan } from '../db/schema'
+import { pertandingan as pertandinganTable, type Pertandingan, type Tournament } from '../db/schema'
 import { nowStamp } from '../db/time'
+import {
+  tandingGelanggangScreenSchema,
+  tandingHalamanNameSchema,
+  tandingHalamanScreenSchema,
+  type LiveTournamentHeader,
+  type RequestParams,
+  type TandingGelanggangScreen,
+  type TandingHalamanScreen,
+} from '../../shared/live'
+import { ApiError } from '../modules/errors'
 import { getPertandinganAktif, getPertandinganGelanggang, type PertandinganListItem } from './schedule-tanding'
 import { tandingPayload, tandingPayloadForMatch, type TandingPayload } from './tanding-payload'
 
@@ -681,4 +691,102 @@ export function getTandingHalamanData(
   const venue = toInteger(nomorGelanggang)
   if (venue === null) return null
   return getPertandinganAktif(venue, tournamentId, database)
+}
+
+/** The match, or 404 when it is missing or belongs to another tournament. */
+export function requireTandingInTournament(database: Db, tournamentId: number, id: number): Pertandingan {
+  const match = findPertandingan(id, database)
+  if (!match || match.tournament_id !== tournamentId) {
+    throw new ApiError('NOT_FOUND', 'Pertandingan tidak ditemukan.')
+  }
+  return match
+}
+
+/** Tournament header as the live screens show it. */
+function liveHeader(tournament: Tournament): LiveTournamentHeader {
+  return {
+    id: tournament.id,
+    nama: tournament.nama,
+    tempat: tournament.tempat,
+    waktu: tournament.waktu,
+    logo_1: tournament.logo_1,
+    logo_2: tournament.logo_2,
+  }
+}
+
+function requireNomor(nomor: string): string {
+  const value = nomor.trim()
+  if (!value) throw new ApiError('BAD_REQUEST', 'Parameter nomor_gelanggang wajib diisi.')
+  return value
+}
+
+/** Same-origin SPA page path of an arena screen (the dewan PDF form appends `?for_printed=1`). */
+function arenaPagePath(tournamentId: number, nomor: string, halaman?: TandingHalamanName): string {
+  const base = `/turnamen/${tournamentId}/tanding/gelanggang/${encodeURIComponent(nomor)}`
+  return halaman ? `${base}/${halaman}` : base
+}
+
+/** The operator (gelanggang) screen payload for `GET .../live/tanding/arenas/:nomor`. */
+export function loadTandingGelanggangScreen(
+  database: Db,
+  tournament: Tournament,
+  nomor: string,
+): TandingGelanggangScreen {
+  const nomorGelanggang = requireNomor(nomor)
+  const page = getTandingGelanggangPage(nomorGelanggang, tournament.id, database)
+
+  return tandingGelanggangScreenSchema.parse({
+    role: 'admin',
+    nomor_gelanggang: page.nomor_gelanggang,
+    tournament: liveHeader(tournament),
+    halaman: TANDING_HALAMAN_LIST.map((entry) => ({
+      name: entry.name,
+      label: entry.label,
+      slug: entry.name.toLowerCase(),
+    })),
+    pertandinganList: page.pertandinganList.map(({ version: _version, ...row }) => row),
+    pertandinganAktif: page.pertandinganAktif
+      ? (({ version: _version, ...row }) => row)(page.pertandinganAktif)
+      : null,
+    currentUrl: arenaPagePath(tournament.id, page.nomor_gelanggang),
+  })
+}
+
+/** One of the four arena role screens for `GET .../live/tanding/arenas/:nomor/:halaman`. */
+export function loadTandingHalamanScreen(
+  database: Db,
+  tournament: Tournament,
+  nomor: string,
+  halamanRaw: string,
+  requestParams: RequestParams = {},
+): TandingHalamanScreen {
+  const nomorGelanggang = requireNomor(nomor)
+  const halaman = halamanRaw.trim().toLowerCase()
+  if (!TANDING_HALAMAN_NAMES.has(halaman)) {
+    throw new ApiError('NOT_FOUND', `Halaman tidak ditemukan: ${halamanRaw}`)
+  }
+  const role: TandingHalamanName = tandingHalamanNameSchema.parse(halaman)
+
+  const pertandingan = getTandingHalamanData(nomorGelanggang, tournament.id, database)
+  if (!pertandingan) {
+    throw new ApiError(
+      'NOT_FOUND',
+      `Tidak ada pertandingan yang berjalan di gelanggang ${nomorGelanggang}.`,
+    )
+  }
+
+  // `for_printed` is truthy in the Edge template for any non-empty value
+  // (`@if(!request_params.for_printed)`), so `"0"` also hides the actions.
+  const forPrinted = Boolean(requestParams.for_printed)
+
+  return tandingHalamanScreenSchema.parse({
+    role,
+    nomor_gelanggang: nomorGelanggang,
+    tournament: liveHeader(tournament),
+    pertandingan: (({ version: _version, ...row }) => row)(pertandingan),
+    request_params: requestParams,
+    forPrinted,
+    initialPayload: getTandingMatchData(pertandingan.id, database),
+    currentUrl: arenaPagePath(tournament.id, nomorGelanggang, role),
+  })
 }

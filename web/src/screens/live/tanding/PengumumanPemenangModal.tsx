@@ -1,13 +1,13 @@
 /**
  * Single React replacement for `partials/pengumuman.edge` and the inline copy in
  * `tanding/dewan.edge:393-461` (spec §1.6): same Bootstrap modal classes, same
- * fields, same POST to `/tanding/pengumuman-pemenang-baru`.
+ * fields, same announce request (`POST .../live/tanding/announce`).
  *
  * Behaviour preserved from `digisilat-admin.js:721-770`:
  * - `sudut` options come from `window.sudut`, `alasan_kemenangan` from
  *   `window.alasanKemenangan` (now the constants in `@shared/live`);
  * - choosing **Menang Angka** reveals the point inputs and GETs
- *   `/pertandingan/get-nilai` for the tied judges, rendered with the
+ *   `.../live/tanding/nilai/:id` for the tied judges, rendered with the
  *   `juriSeriTemplate` markup (radios `pemenang_juri_<n>`);
  * - the hidden `url` was rendered empty by legacy (Q16); React passes the
  *   current same-origin screen path so the 302 returns here.
@@ -23,13 +23,13 @@ import {
   submitPengumumanPemenang,
   type JuriSeri,
 } from '../../../lib/live/mutations'
+import { useTid } from '../../../lib/tournament'
 
 const PLACEHOLDER_SUDUT = 'Pilih Sudut'
 const PLACEHOLDER_ALASAN = 'Pilih Alasan Kemenangan'
 
 export interface PengumumanPemenangModalProps {
   pertandinganId: PertandinganId
-  tournamentId: number
   /** Same-origin path the POST redirects back to. */
   currentUrl: string
   open: boolean
@@ -38,11 +38,11 @@ export interface PengumumanPemenangModalProps {
 
 export function PengumumanPemenangModal({
   pertandinganId,
-  tournamentId,
   currentUrl,
   open,
   onClose,
 }: PengumumanPemenangModalProps) {
+  const tid = useTid()
   const [sudut, setSudut] = useState<string>(PLACEHOLDER_SUDUT)
   const [alasan, setAlasan] = useState<string>(PLACEHOLDER_ALASAN)
   const [poinMerah, setPoinMerah] = useState('0')
@@ -71,7 +71,7 @@ export function PengumumanPemenangModal({
     if (!open || alasan !== 'Menang Angka') return
     let cancelled = false
     setSeriError(null)
-    void fetchNilaiSeri(pertandinganId)
+    void fetchNilaiSeri(tid, pertandinganId)
       .then((rows) => {
         if (!cancelled) setJuriSeri(rows)
       })
@@ -81,7 +81,7 @@ export function PengumumanPemenangModal({
     return () => {
       cancelled = true
     }
-  }, [open, alasan, pertandinganId])
+  }, [open, alasan, pertandinganId, tid])
 
   if (!open) return null
 
@@ -91,9 +91,8 @@ export function PengumumanPemenangModal({
     event.preventDefault()
     setSubmitting(true)
     setError(null)
-    void submitPengumumanPemenang({
+    void submitPengumumanPemenang(tid, {
       pertandingan_id: pertandinganId,
-      tournamentId,
       sudut,
       alasan_kemenangan: alasan,
       poin_merah: menangAngka ? poinMerah : undefined,

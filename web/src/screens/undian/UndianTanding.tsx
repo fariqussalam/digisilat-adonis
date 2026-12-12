@@ -1,17 +1,8 @@
 /**
- * `/undian/tanding` — draw table + bracket, ported from
- * `resources/views/undian/tanding.edge`.
+ * `/turnamen/$tid/undian/tanding`: draw table and bracket for one class.
  *
- * The card/header/column markup, column order (`No / Nama / Kelas / Kontingen /
- * Nomor Undian`) and the Indonesian copy are the legacy ones. DataTables is the
- * shared `DataTable` (50 rows per page, like `.datatables-undian`); the draw
- * action still POSTs `{kategori, type:"tanding"}` to `/undian/undi`
- * via the typed draw mutation, then invalidates the screen query instead of
- * reloading the page. Locking is an explicit POST (the legacy GET side effect is
- * not reachable from this screen anymore).
- *
- * The legacy quirk "no draw row -> no Undi/Kunci/Export buttons" is preserved:
- * the first draw needs a pre-existing `undian` row.
+ * Redraw, lock and export are typed POSTs; the screen query is refetched after
+ * a redraw or lock. Kunci and Export appear only once a draw row exists.
  */
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
@@ -24,30 +15,34 @@ import {
   useExportDrawMutation,
   useLockDrawMutation,
 } from '../../features/draws/mutations'
+import { useTid } from '../../lib/tournament'
 import { UndianDrawDialog } from './UndianDrawDialog'
 import { UndianScreenState } from './UndianScreenState'
 import { useUndianTandingQuery } from './queries'
 
-const TANDING_PATH = '/undian/tanding'
-
-/** `?kelas=<id>` from the router (`js-auto-submit` keeps it in the URL). */
+/** `?kelas=<id>` from the URL. */
 function useKelasParam(): string | undefined {
   const search = useSearch({ strict: false }) as Record<string, unknown>
   return typeof search.kelas === 'string' && search.kelas !== '' ? search.kelas : undefined
 }
 
-function goToKelas(kelas: string): void {
-  window.location.assign(kelas ? `${TANDING_PATH}?kelas=${encodeURIComponent(kelas)}` : TANDING_PATH)
-}
-
 export function UndianTanding() {
+  const tid = useTid()
   const kelasParam = useKelasParam()
   const navigate = useNavigate()
   const screen = useUndianTandingQuery(kelasParam)
   const page = screen.data?.data
-  const drawMutation = useDrawMutation(page?.tournament.id)
-  const lockMutation = useLockDrawMutation(page?.tournament.id)
-  const exportMutation = useExportDrawMutation(page?.tournament.id)
+  const drawMutation = useDrawMutation()
+  const lockMutation = useLockDrawMutation()
+  const exportMutation = useExportDrawMutation()
+
+  function goToKelas(kelas: string | undefined) {
+    return navigate({
+      to: '/turnamen/$tid/undian/tanding',
+      params: { tid: String(tid) },
+      search: { kelas },
+    })
+  }
 
   const [drawOpen, setDrawOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -60,7 +55,7 @@ export function UndianTanding() {
   const pesilatList = page?.pesilatList ?? []
   const showTable = pesilatList.length > 0
 
-  /** `undefined` = no draw yet (legacy left the wrapper empty). */
+  /** `undefined` = no draw yet. */
   const bracketState = useMemo(() => {
     const template = page?.templateBagan
     if (template === undefined) return { kind: 'none' as const }
@@ -106,10 +101,7 @@ export function UndianTanding() {
     try {
       const response = await lockMutation.mutateAsync(undian.id)
       const lockedUndian = response.data.undian
-      await navigate({
-        to: '/undian/tanding',
-        search: { kelas: String(lockedUndian.kelas_id ?? page?.kelas ?? '') },
-      })
+      await goToKelas(String(lockedUndian.kelas_id ?? page?.kelas ?? '') || undefined)
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Gagal mengunci undian.')
     }
@@ -120,7 +112,7 @@ export function UndianTanding() {
     setActionError(null)
     try {
       const response = await exportMutation.mutateAsync(undian.id)
-      // Missing bracket sheet returns `filename: null`; the legacy UI did nothing.
+      // Missing bracket sheet returns `filename: null`: nothing to download.
       const filename = response.data.filename
       if (filename) {
         window.location.assign(`/file/download?filename=${encodeURIComponent(filename)}`)
@@ -216,7 +208,7 @@ export function UndianTanding() {
                       data-placeholder="Pilih Kelas"
                       value={kelasParam ?? page?.kelas ?? ''}
                       disabled={!page}
-                      onChange={(event) => goToKelas(event.target.value)}
+                      onChange={(event) => void goToKelas(event.target.value || undefined)}
                     >
                       <option value="" />
                       {(page?.kelasList ?? []).map((kelas) => (

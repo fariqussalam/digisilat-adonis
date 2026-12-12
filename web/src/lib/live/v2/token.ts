@@ -1,5 +1,5 @@
 /**
- * Realtime v2 token provider — `GET /api/live/token` plus a per-key cache.
+ * Realtime v2 token provider — `GET /api/turnamen/:tid/live/token` plus a per-key cache.
  *
  * The token endpoint mints a capability token for one `(type, matchId, role,
  * judgeNo)` tuple. Tokens live 8 h; the provider keeps one cached entry per key
@@ -10,7 +10,7 @@
  * on the page shares it. Injections (`fetchImpl`, `now`) keep it testable.
  */
 import {
-  LIVE_TOKEN_PATH,
+  liveTokenPath,
   liveTokenResponseSchema,
   type LiveMatchType,
   type LiveRole,
@@ -22,6 +22,8 @@ export const LIVE_TOKEN_REFRESH_MARGIN_SECONDS = 5 * 60
 
 /** Cache key parts for one live screen capability. */
 export interface LiveTokenKey {
+  /** Tournament the match belongs to (the token route is scoped to it). */
+  tournamentId: number
   type: LiveMatchType
   matchId: number
   role: LiveRole
@@ -49,7 +51,7 @@ export interface LiveTokenProvider {
 
 /** Stable cache key; `judgeNo` is part of identity for judges. */
 export function liveTokenCacheKey(key: LiveTokenKey): string {
-  return `${key.type}:${key.matchId}:${key.role}:${key.judgeNo ?? ''}`
+  return `${key.tournamentId}:${key.type}:${key.matchId}:${key.role}:${key.judgeNo ?? ''}`
 }
 
 /** Request URL for a token (query parameters per docs/REALTIME_V2.md §2). */
@@ -60,7 +62,7 @@ export function liveTokenUrl(key: LiveTokenKey): string {
     role: key.role,
   })
   if (key.judgeNo !== undefined) query.set('judgeNo', String(key.judgeNo))
-  return `${LIVE_TOKEN_PATH}?${query.toString()}`
+  return `${liveTokenPath(key.tournamentId)}?${query.toString()}`
 }
 
 /** `expiresAt` is epoch seconds in the contract; tolerate epoch ms too. */
@@ -78,7 +80,7 @@ function fetchToken(
     credentials: 'same-origin',
   }).then(async (response) => {
     if (!response.ok) {
-      throw new Error(`GET ${LIVE_TOKEN_PATH} failed with ${response.status}`)
+      throw new Error(`GET ${liveTokenPath(key.tournamentId)} failed with ${response.status}`)
     }
     const body: unknown = await response.json()
     // Every API read result is wrapped in the standard

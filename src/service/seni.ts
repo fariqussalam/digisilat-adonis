@@ -69,7 +69,8 @@ import {
   setSeniKemantapan,
   updatePertandinganSeni,
 } from '../db/repos'
-import type { KategoriSeni, PertandinganSeni } from '../db/schema'
+import type { KategoriSeni, PertandinganSeni, Tournament } from '../db/schema'
+import { seniHalamanScreenSchema, seniPoolScreenSchema, type SeniHalamanScreen, type SeniPoolScreen, type SeniScheduleRow, type SeniTournamentHeader } from '../../shared/live-seni'
 import {
   GANDA_HUKUMAN_KEYS,
   daftarNilaiRegu,
@@ -81,6 +82,8 @@ import {
   type SeniJuriTunggalRegu,
   type SeniPayload as DomainSeniPayload,
 } from './seni-payload'
+import type { SeniScheduleRow as DomainScheduleRow } from './schedule-seni'
+import { ApiError } from '../modules/errors'
 
 /* ------------------------------------------------------------------------- */
 /* Constants                                                                  */
@@ -524,4 +527,101 @@ export async function seniPengumumanSkor(
   })
 
   return composeLivePayload(pertandinganId, database)
+}
+
+/* ------------------------------------------------------------------------- */
+/* Live screen payloads (pool admin page and the four role screens)          */
+/* ------------------------------------------------------------------------- */
+
+function seniTournamentHeader(tournament: Tournament): SeniTournamentHeader {
+  return {
+    id: tournament.id,
+    nama: tournament.nama,
+    tempat: tournament.tempat,
+    waktu: tournament.waktu,
+    logo_1: tournament.logo_1,
+    logo_2: tournament.logo_2,
+  }
+}
+
+function projectKategori(row: KategoriSeni | null): SeniScheduleRow['kategori'] {
+  if (!row) return null
+  return { id: row.id, nama: row.nama, jenis: row.jenis }
+}
+
+function projectRelation(row: { id: number; nama: string | null } | null): { id: number; nama: string | null } | null {
+  if (!row) return null
+  return { id: row.id, nama: row.nama }
+}
+
+/** Project one schedule row into the shape the live screens render. */
+export function projectSeniRow(row: DomainScheduleRow): SeniScheduleRow {
+  return {
+    id: row.id,
+    nomor_pool: row.nomor_pool,
+    nomor_penampil: row.nomor_penampil,
+    tanggal_pertandingan: row.tanggal_pertandingan,
+    skor_akhir: row.skor_akhir,
+    kategori: projectKategori(row.kategori),
+    pesilat: projectRelation(row.pesilat),
+    kontingen: projectRelation(row.kontingen),
+    status: { name: row.status.name, value: row.status.value },
+  }
+}
+
+/** The performance, or 404 when it is missing or belongs to another tournament. */
+export function requirePenampilanInTournament(database: Db, tournamentId: number, id: number): PertandinganSeni {
+  const match = findPertandinganSeni(id, database)
+  if (!match || match.tournament_id !== tournamentId) {
+    throw new ApiError('NOT_FOUND', 'Penampilan tidak ditemukan.')
+  }
+  return match
+}
+
+/** Payload of the pool admin page `GET .../live/seni/pools/:nomor`. */
+export function buildSeniPoolScreen(
+  tournament: Tournament,
+  nomorPool: string,
+  page: { pertandinganList: DomainScheduleRow[]; pertandinganAktif: DomainScheduleRow | null },
+  halamanList: readonly { name: string; label: string }[],
+): SeniPoolScreen {
+  return seniPoolScreenSchema.parse({
+    role: 'admin',
+    nomor_pool: nomorPool,
+    tournament: seniTournamentHeader(tournament),
+    halaman: halamanList.map((entry) => ({ name: entry.name, label: entry.label })),
+    pertandinganList: page.pertandinganList.map(projectSeniRow),
+    pertandinganAktif: page.pertandinganAktif ? projectSeniRow(page.pertandinganAktif) : null,
+    currentUrl: `/turnamen/${tournament.id}/seni/pool/${nomorPool}`,
+  })
+}
+
+/**
+ * Payload of a role screen `GET .../live/seni/pools/:nomor/:halaman`.
+ * `role` must already be whitelisted by the caller.
+ */
+export function buildSeniHalamanScreen(
+  database: Db,
+  tournament: Tournament,
+  nomorPool: string,
+  role: string,
+  page: { pertandingan: DomainScheduleRow; tipe: TipeSeni },
+  forPrinted: boolean,
+): SeniHalamanScreen {
+  const completePayload = composeLivePayload(page.pertandingan.id, database)
+  // The public display must not receive unpublished judge cards in its loader.
+  const initialPayload = role === 'display' && completePayload && !completePayload.skor_akhir
+    ? { ...completePayload, dewanJuri: undefined }
+    : completePayload
+
+  return seniHalamanScreenSchema.parse({
+    role,
+    nomor_pool: nomorPool,
+    tipe: page.tipe,
+    pertandingan: projectSeniRow(page.pertandingan),
+    tournament: seniTournamentHeader(tournament),
+    forPrinted,
+    initialPayload,
+    currentUrl: `/turnamen/${tournament.id}/seni/pool/${nomorPool}/${role}`,
+  })
 }

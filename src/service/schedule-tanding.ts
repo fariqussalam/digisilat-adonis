@@ -84,9 +84,24 @@ import {
   collectPesertaUndian,
   type CollectedPeserta,
 } from './draw'
-import { getTemplateBagan, type MatchupTeam, type TemplateBagan } from './bracket'
+import {
+  collectBracketUndians,
+  generateJadwalForTournament,
+  getTemplateBagan,
+  type MatchupTeam,
+  type TemplateBagan,
+} from './bracket'
 import { renderDocx, type TandingJadwalRow } from '../exports/docx'
 import { jadwalTandingAllFilename, jadwalTandingGelanggangFilename } from '../exports/filenames'
+import { ApiError } from '../modules/errors'
+import {
+  jadwalTandingScreenSchema,
+  type JadwalTandingScreen,
+  type ScheduleTournament,
+  type TandingMatchBody,
+  type TandingPeserta,
+  type TandingSettingsBody,
+} from '../../shared/jadwal'
 
 /* ------------------------------------------------------------------------- */
 /* Public types                                                               */
@@ -994,3 +1009,146 @@ export async function buildCetakJadwalGelanggang(
   }
 }
 
+/* ------------------------------------------------------------------------- */
+/* Schedule API (`/api/turnamen/:tid/schedules/tanding...`)                   */
+/* ------------------------------------------------------------------------- */
+
+/** Result of a generate call; the seni service returns the same shape. */
+export interface ScheduleGenerateResult {
+  generated: boolean
+  reason: 'already-generated' | null
+  matches: number
+}
+
+/** Project the tournament row the schedule screens read (`jumlah_*`, flags). */
+export function scheduleTournament(row: Tournament): ScheduleTournament {
+  return {
+    id: row.id,
+    nama: row.nama,
+    jumlah_gelanggang: row.jumlah_gelanggang,
+    jumlah_pool: row.jumlah_pool,
+    jadwal_generated: row.jadwal_generated,
+    jadwal_seni_generated: row.jadwal_seni_generated,
+  }
+}
+
+/** The 422 shape the settings forms read (`fields.<name>[0]`). */
+export function validationError(field: string, message: string): ApiError {
+  return new ApiError('VALIDATION', 'Data permintaan tidak valid.', 422, { [field]: [message] })
+}
+
+/** `PertandinganListItem.merah|biru` → the projected corner cell. */
+function projectPeserta(peserta: PertandinganListItem['merah']): TandingPeserta {
+  if (peserta === null) return null
+  if ('isBye' in peserta) return { isBye: true }
+  return {
+    id: peserta.id,
+    nama: peserta.nama,
+    kontingen: peserta.kontingen ? { id: peserta.kontingen.id, nama: peserta.kontingen.nama } : null,
+  }
+}
+
+function projectTandingRow(row: PertandinganListItem) {
+  return {
+    id: row.id,
+    version: row.version,
+    nomor_partai: row.nomor_partai,
+    nomor_gelanggang: row.nomor_gelanggang,
+    kelas: row.kelas ? { id: row.kelas.id, nama: row.kelas.nama } : null,
+    jenis: row.jenis,
+    status: row.status,
+    pemenang: row.pemenang,
+    alasan_kemenangan: row.alasan_kemenangan,
+    ronde: row.ronde,
+    merah: projectPeserta(row.merah),
+    biru: projectPeserta(row.biru),
+  }
+}
+
+/** `GET /schedules/tanding?kelas=<all|id>`: the page locals plus the tournament header. */
+export function loadJadwalTandingScreen(
+  database: Db,
+  tournament: Tournament,
+  kelas: string | null,
+): JadwalTandingScreen {
+  const page = getJadwalTandingPage(tournament, { kelas }, database)
+
+  return jadwalTandingScreenSchema.parse({
+    tournament: scheduleTournament(tournament),
+    kelasList: page.kelasList.map((row) => ({ id: row.id, nama: row.nama })),
+    kelas: page.kelas ?? null,
+    rondePertandinganList: page.rondePertandinganList.map((ronde) => ({
+      ronde: ronde.ronde,
+      pertandinganList: ronde.pertandinganList.map(projectTandingRow),
+    })),
+    gelanggangMap: Object.fromEntries(
+      Object.entries(page.gelanggangMap).map(([nomor, rows]) => [
+        nomor,
+        rows.map(projectTandingRow),
+      ]),
+    ),
+  })
+}
+
+/**
+ * Generate the tanding schedule. Generating twice reports `already-generated`
+ * instead of duplicating rows.
+ */
+export function generateTandingSchedule(database: Db, tournament: Tournament): ScheduleGenerateResult {
+  if (tournament.jadwal_generated) {
+    return { generated: false, reason: 'already-generated', matches: 0 }
+  }
+
+  try {
+    const undians = collectBracketUndians(tournament.id, database)
+    const created = generateJadwalForTournament(undians, { id: tournament.id }, database)
+    return { generated: true, reason: null, matches: created.length }
+  } catch (error) {
+    console.error('[schedules] tanding generation failed:', error)
+    throw new ApiError('INTERNAL', 'Gagal membuat jadwal tanding.')
+  }
+}
+
+export function updateTandingSettings(
+  database: Db,
+  tournament: Tournament,
+  body: TandingSettingsBody,
+): void {
+  if (!updateGelanggang(tournament.id, body.jumlah_gelanggang, database)) {
+    throw validationError('jumlah_gelanggang', 'Jumlah gelanggang tidak valid.')
+  }
+}
+
+/** PATCH a match's venue and partai. An omitted field keeps the stored value. */
+export function updateTandingMatch(
+  database: Db,
+  tournament: Tournament,
+  id: number,
+  body: TandingMatchBody,
+): void {
+  const match = findPertandingan(id, database)
+  if (!match || match.tournament_id !== tournament.id) {
+    throw new ApiError('NOT_FOUND', 'Pertandingan tidak ditemukan.')
+  }
+  if (body.version !== undefined && body.version !== match.version) {
+    throw new ApiError('CONFLICT', 'Jadwal telah berubah. Muat ulang data sebelum menyimpan.')
+  }
+
+  const gelanggang =
+    body.nomor_gelanggang === undefined ? match.nomor_gelanggang : body.nomor_gelanggang
+  const partai = body.nomor_partai === undefined ? match.nomor_partai : body.nomor_partai
+
+  const updated = updatePartai(
+    { id, nomor_gelanggang: gelanggang, nomor_partai: partai },
+    database,
+  )
+  if (!updated) throw new ApiError('NOT_FOUND', 'Pertandingan tidak ditemukan.')
+}
+
+export function resetTandingSchedule(database: Db, tournament: Tournament): void {
+  const matches = listPertandingan({ tournamentId: tournament.id }, database)
+  if (matches.some((match) => match.status === 'BERJALAN' || (match.pemenang && match.alasan_kemenangan !== 'MENANG_BYE'))) {
+    throw new ApiError('CONFLICT', 'Jadwal memiliki pertandingan berjalan atau hasil. Reset tidak tersedia.')
+  }
+  resetGelanggang(tournament.id, database)
+}

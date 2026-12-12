@@ -311,21 +311,18 @@ CREATE TABLE `tournament` (
 	`nama` text NOT NULL,
 	`tempat` text,
 	`waktu` text,
-	`is_active` integer DEFAULT 0 NOT NULL,
 	`logo_1` text,
 	`logo_2` text,
 	`jadwal_generated` integer DEFAULT 0 NOT NULL,
 	`jumlah_gelanggang` integer,
 	`jadwal_seni_generated` integer DEFAULT 0 NOT NULL,
 	`jumlah_pool` integer,
-	CONSTRAINT "ck_tournament_is_active" CHECK("tournament"."is_active" IN (0, 1)),
 	CONSTRAINT "ck_tournament_jadwal_generated" CHECK("tournament"."jadwal_generated" IN (0, 1)),
 	CONSTRAINT "ck_tournament_jadwal_seni_generated" CHECK("tournament"."jadwal_seni_generated" IN (0, 1)),
 	CONSTRAINT "ck_tournament_created_at" CHECK("tournament"."created_at" IS NULL OR "tournament"."created_at" GLOB '????-??-?? ??:??:??'),
 	CONSTRAINT "ck_tournament_updated_at" CHECK("tournament"."updated_at" IS NULL OR "tournament"."updated_at" GLOB '????-??-?? ??:??:??')
 ) STRICT;
 --> statement-breakpoint
-CREATE UNIQUE INDEX `ux_tournament_active` ON `tournament` (`is_active`) WHERE "tournament"."is_active" = 1;--> statement-breakpoint
 CREATE TABLE `undian` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`created_at` text,

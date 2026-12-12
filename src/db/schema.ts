@@ -75,7 +75,6 @@ export const tournament = sqliteTable(
     nama: text('nama').notNull(),
     tempat: text('tempat'),
     waktu: text('waktu'),
-    is_active: integer('is_active').notNull().default(0),
     logo_1: text('logo_1'),
     logo_2: text('logo_2'),
     jadwal_generated: integer('jadwal_generated').notNull().default(0),
@@ -84,9 +83,6 @@ export const tournament = sqliteTable(
     jumlah_pool: integer('jumlah_pool'),
   },
   (t) => [
-    // "at most one active tournament" — legacy TournamentHelper assumed it.
-    uniqueIndex('ux_tournament_active').on(t.is_active).where(sql`${t.is_active} = 1`),
-    boolCheck('ck_tournament_is_active', t.is_active),
     boolCheck('ck_tournament_jadwal_generated', t.jadwal_generated),
     boolCheck('ck_tournament_jadwal_seni_generated', t.jadwal_seni_generated),
     tsCheck('ck_tournament_created_at', t.created_at),

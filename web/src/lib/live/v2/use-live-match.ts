@@ -48,6 +48,7 @@ import {
   type LiveStore,
   type LiveTimerView,
 } from './state'
+import { useTid } from '../../tournament'
 import { getLiveToken, type LiveTokenKey } from './token'
 
 export interface UseLiveMatchOptions {
@@ -127,6 +128,7 @@ export function useLiveMatch<TPayload = unknown>(
   options: UseLiveMatchOptions,
 ): UseLiveMatchResult<TPayload> {
   const { type, matchId, role, judgeNo, enabled = true } = options
+  const tournamentId = useTid()
 
   const activeMatchId =
     typeof matchId === 'number' && Number.isFinite(matchId) && matchId > 0 ? matchId : null
@@ -188,6 +190,7 @@ export function useLiveMatch<TPayload = unknown>(
     outboxRef.current = outbox
 
     const tokenKey: LiveTokenKey = {
+      tournamentId,
       type,
       matchId: activeMatchId,
       role,
@@ -287,7 +290,7 @@ export function useLiveMatch<TPayload = unknown>(
       setSocket(null)
       setConnected(false)
     }
-  }, [active, activeMatchId, type, role, judgeNo])
+  }, [active, activeMatchId, tournamentId, type, role, judgeNo])
 
   // Recompute the derived timer immediately when a new timer frame lands, then
   // tick every 100 ms while the server says the clock is running.

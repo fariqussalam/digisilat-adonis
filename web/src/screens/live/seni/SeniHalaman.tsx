@@ -6,7 +6,7 @@ import { SeniJuri } from './SeniJuri'
 import { SeniTimer } from './SeniTimer'
 
 /**
- * `/seni/pool/:nomor/:halaman` — the legacy server resolved the running match
+ * `/turnamen/:tid/seni/pool/:nomor/:halaman` — the legacy server resolved the running match
  * type (tunggal/ganda/regu) and rendered `seni.<tipe>.<halaman>`. The React role
  * screens take the type from the match data, so this dispatcher only picks the
  * role.

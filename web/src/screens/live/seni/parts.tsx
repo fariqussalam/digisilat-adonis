@@ -133,7 +133,7 @@ export function SeniError({ message }: { message: string }) {
     <div className="container" id="container">
       <div className="alert alert-danger" role="alert">
         <div className="alert-message">{message}</div>
-        <a className="alert-link" href="/tournament">
+        <a className="alert-link" href="/">
           Kembali ke daftar turnamen
         </a>
       </div>

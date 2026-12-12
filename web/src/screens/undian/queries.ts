@@ -1,52 +1,51 @@
 /**
- * Screen queries for the undian pages.
+ * Screen queries for the undian pages of the tournament in the URL.
  *
- * The endpoint paths and zod contracts live in `shared/undian.ts`, so the Bun
- * loader and the React client cannot drift. Filter values stay in the URL
- * query string, like the legacy `js-auto-submit` form (`?kelas=` / `?kategori=`).
- *
- * These hooks stay local to the undian workstream: `web/src/queries.ts` and
- * `web/src/api.ts` are shared seams owned elsewhere.
+ * The zod contracts live in `shared/undian.ts`, so the server loader and the
+ * React client cannot drift. Filter values stay in the URL query string
+ * (`?kelas=` / `?kategori=`). Keys include the tournament id.
  */
 import { useQuery } from '@tanstack/react-query'
 import {
-  UNDIAN_BAGAN_SCREEN_PATH,
-  UNDIAN_SENI_SCREEN_PATH,
-  UNDIAN_TANDING_SCREEN_PATH,
   undianBaganResponseSchema,
   undianSeniResponseSchema,
   undianTandingResponseSchema,
 } from '@shared/undian'
 import { fetchScreen } from '../../api'
 import { parseBracketTemplate } from '../../components/bracket/bracketData'
+import { apiBase, useTid } from '../../lib/tournament'
 
 /** Append `?name=value` only when a filter is actually selected. */
 function withQuery(path: string, name: string, value: string | undefined): string {
   return value ? `${path}?${name}=${encodeURIComponent(value)}` : path
 }
 
-export const undianTandingQueryKey = (kelas: string | undefined) =>
-  ['undian-tanding', kelas ?? null] as const
+export const undianTandingQueryKey = (tid: number, kelas: string | undefined) =>
+  ['undian-tanding', tid, kelas ?? null] as const
 
 export function useUndianTandingQuery(kelas: string | undefined) {
+  const tid = useTid()
   return useQuery({
-    queryKey: undianTandingQueryKey(kelas),
+    queryKey: undianTandingQueryKey(tid, kelas),
     queryFn: ({ signal }) =>
-      fetchScreen(withQuery(UNDIAN_TANDING_SCREEN_PATH, 'kelas', kelas), undianTandingResponseSchema, {
-        signal,
-      }),
+      fetchScreen(
+        withQuery(`${apiBase(tid)}/draws/tanding`, 'kelas', kelas),
+        undianTandingResponseSchema,
+        { signal },
+      ),
   })
 }
 
-export const undianSeniQueryKey = (kategori: string | undefined) =>
-  ['undian-seni', kategori ?? null] as const
+export const undianSeniQueryKey = (tid: number, kategori: string | undefined) =>
+  ['undian-seni', tid, kategori ?? null] as const
 
 export function useUndianSeniQuery(kategori: string | undefined) {
+  const tid = useTid()
   return useQuery({
-    queryKey: undianSeniQueryKey(kategori),
+    queryKey: undianSeniQueryKey(tid, kategori),
     queryFn: ({ signal }) =>
       fetchScreen(
-        withQuery(UNDIAN_SENI_SCREEN_PATH, 'kategori', kategori),
+        withQuery(`${apiBase(tid)}/draws/seni`, 'kategori', kategori),
         undianSeniResponseSchema,
         { signal },
       ),
@@ -54,19 +53,18 @@ export function useUndianSeniQuery(kategori: string | undefined) {
 }
 
 export function useUndianBaganQuery() {
+  const tid = useTid()
   return useQuery({
-    queryKey: ['undian-bagan'] as const,
+    queryKey: ['undian-bagan', tid] as const,
     queryFn: ({ signal }) =>
-      fetchScreen(UNDIAN_BAGAN_SCREEN_PATH, undianBaganResponseSchema, { signal }),
+      fetchScreen(`${apiBase(tid)}/draws/brackets`, undianBaganResponseSchema, { signal }),
   })
 }
 
-
 /**
- * Legacy `/undian/bagan` source: `initContohBagan` XHR-fetched the static
- * `/template-bagan.json` (sizes 2..50), not the `TEMPLATE_BAGAN` setting (which
- * only ships 2..19). The screen tries the static file first and falls back to
- * the API setting, so the gallery keeps the legacy 2..50 coverage.
+ * Gallery source: the static `/template-bagan.json` covers sizes 2..50, while
+ * the `TEMPLATE_BAGAN` setting only covers 2..19. The gallery tries the file
+ * first and falls back to the setting (see `UndianBagan`).
  */
 export function useBracketGalleryTemplateQuery() {
   return useQuery({

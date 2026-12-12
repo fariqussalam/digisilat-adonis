@@ -1,25 +1,38 @@
 /**
- * Peserta port — `PesertaController` + `PesilatService`
- * (legacy `app/Controllers/Http/PesertaController.js`,
- * `app/Services/PesilatService.js`).
+ * Participant rules (tanding, seni, official) and the
+ * `/api/turnamen/:tid/participants` resource API.
  *
- * Two "type" mechanisms coexist in the legacy routes and are preserved:
- *  - `save`/`update`/`delete` take `type` from the **request body**
- *    (`request.input('type')` / `request.only(['id','type'])`),
- *  - `createGroup`/`saveGroup` take it from the **path** param.
- * The views post the hidden body field, so both agree in the UI.
+ * Every write checks that the kontingen, kelas, kategori and jabatan it refers
+ * to belong to the tournament in the URL. Bulk group insert runs in one
+ * transaction and reports the member index on a validation failure.
  *
- * Documented crash bugs that are fixed here (nothing else changes):
- *  1. bulk inserts are awaited instead of `_.each(x, async …)` fire-and-forget,
- *  2. the "kontingen not found" redirect now `return`s (legacy continued into
- *     `kontingen.id` ⇒ guaranteed 500),
- *  3. a single `nama`/`kelas`/`kategori` form value is treated as one row
- *     (legacy `_.each('Okky', …)` iterated the characters of the name),
- *  4. unselected (empty) `kelas`/`kategori` selects are dropped instead of
- *     binding `''` to an INTEGER FK.
+ * Unchanged rules: an empty select stores NULL, never 0 or ''; a missing row is
+ * a 404; deleting a row that is still referenced is a 409 (`PesertaInUseError`).
  */
 import { loadKategoriSeniMap, loadKontingenMap } from '../db/batch'
 import { eq } from 'drizzle-orm'
+import {
+  pesertaFormSchema,
+  pesertaGroupFormSchema,
+  pesertaOfficialListSchema,
+  pesertaSeniListSchema,
+  pesertaTandingListSchema,
+  type PesertaEditRow,
+  type PesertaForm,
+  type PesertaGroupForm,
+  type PesertaGroupResult,
+  type PesertaGroupWriteBody,
+  type PesertaOfficialList,
+  type PesertaOption,
+  type PesertaResource,
+  type PesertaSeniList,
+  type PesertaTandingList,
+  type PesertaType,
+  type PesertaWriteBody,
+} from '../../shared/peserta'
+import { ApiError } from '../modules/errors'
+import { getKategoriListByType, getKelasList, getKontingenList } from './category'
+import { toTournamentRow } from './tournament'
 import { db as appDb, type Db } from '../db/client'
 import {
   createOfficial,
@@ -28,7 +41,9 @@ import {
   deleteOfficial,
   deletePesilat,
   deletePesilatSeni,
+  findJabatan,
   findKategoriSeni,
+  findKelas,
   findKontingen,
   findOfficial,
   findPesilat,
@@ -45,6 +60,7 @@ import {
 import {
   anggotaSeni,
   pesertaUndian,
+  type Tournament,
   type Jabatan,
   type KategoriSeni,
   type Kelas,
@@ -62,8 +78,6 @@ export interface PesilatSeniListRow extends PesilatSeni {
   kategoriSeni: KategoriSeni | null
   kontingen: Kontingen | null
 }
-
-export type PesertaType = 'tanding' | 'seni' | 'official'
 
 /** Legacy body types used to pick the field map (`typeProps`). */
 const TYPE_PROPS = {
@@ -430,6 +444,328 @@ function toId(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null
   const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+/* ------------------------------------------------------------------------- */
+/* Participant resource API (`/api/turnamen/:tid/participants`)               */
+/* ------------------------------------------------------------------------- */
+
+/** The three list payloads, picked by the `:type` path segment. */
+export type PesertaList = PesertaTandingList | PesertaSeniList | PesertaOfficialList
+
+function option(row: { id: number; nama: string } | null | undefined): PesertaOption | null {
+  return row ? { id: row.id, nama: row.nama } : null
+}
+
+function optionList(rows: ReadonlyArray<{ id: number; nama: string }>): PesertaOption[] {
+  return rows.map((row) => ({ id: row.id, nama: row.nama }))
+}
+
+function formOptions(database: Db, tournamentId: number) {
+  return {
+    kontingenList: optionList(getKategoriListByType('KONTINGEN', tournamentId, database)),
+    kelasList: optionList(getKategoriListByType('KELAS', tournamentId, database)),
+    seniList: optionList(getKategoriListByType('SENI', tournamentId, database)),
+    jabatanList: optionList(getKategoriListByType('JABATAN', tournamentId, database)),
+  }
+}
+
+/** `GET /participants/:type` */
+export function listParticipants(database: Db, tournament: Tournament, type: PesertaType): PesertaList {
+  const tournamentRow = toTournamentRow(tournament)
+  switch (type) {
+    case 'tanding':
+      return pesertaTandingListSchema.parse({
+        tournament: tournamentRow,
+        pesilatList: getPesilatTandingList(tournament.id, database).map((row) => ({
+          id: row.id,
+          nama: row.nama,
+          kelas: option(row.kelas),
+          kontingen: option(row.kontingen),
+        })),
+      })
+    case 'seni':
+      return pesertaSeniListSchema.parse({
+        tournament: tournamentRow,
+        pesilatList: getPesilatSeniList(tournament.id, database).map((row) => ({
+          id: row.id,
+          nama: row.nama ?? null,
+          kategoriSeni: option(row.kategoriSeni),
+          kontingen: option(row.kontingen),
+        })),
+      })
+    case 'official':
+      return pesertaOfficialListSchema.parse({
+        tournament: tournamentRow,
+        officialList: getOfficialList(tournament.id, database).map((row) => ({
+          id: row.id,
+          nama: row.nama,
+          kontingen: option(row.kontingen),
+          jabatan: option(row.jabatan),
+        })),
+      })
+  }
+}
+
+/** `GET /participants/:type/options`: the create-form payload (`pesilat: null`). */
+export function participantOptions(database: Db, tournament: Tournament, type: PesertaType): PesertaForm {
+  return pesertaFormSchema.parse({
+    tournament: toTournamentRow(tournament),
+    type,
+    ...formOptions(database, tournament.id),
+    pesilat: null,
+  })
+}
+
+/** `GET /participants/:type/:id`: the edit-form payload. `null` row is a 404. */
+export function participantForm(database: Db, tournament: Tournament, type: PesertaType, id: number): PesertaForm {
+  const row = findPeserta(type, id, database)
+  if (!row || row.tournament_id !== tournament.id) {
+    throw new ApiError('NOT_FOUND', `Peserta tidak ditemukan: ${id}`)
+  }
+  return pesertaFormSchema.parse({
+    tournament: toTournamentRow(tournament),
+    type,
+    ...formOptions(database, tournament.id),
+    pesilat: editRow(row),
+  })
+}
+
+/** `GET /participants/groups/:type/options` */
+export function participantGroupOptions(
+  database: Db,
+  tournament: Tournament,
+  type: 'tanding' | 'seni',
+): PesertaGroupForm {
+  const tournamentRow = toTournamentRow(tournament)
+  const kontingenList = optionList(getKontingenList(tournament.id, database))
+  if (type === 'seni') {
+    return pesertaGroupFormSchema.parse({
+      tournament: tournamentRow,
+      type: null,
+      kontingenList,
+      kategoriList: optionList(getKategoriListByType('SENI', tournament.id, database)),
+    })
+  }
+  return pesertaGroupFormSchema.parse({
+    tournament: tournamentRow,
+    type: 'tanding',
+    kontingenList,
+    kelasList: optionList(getKelasList(tournament.id, database)),
+  })
+}
+
+/** `POST /participants/:type` */
+export function createParticipant(
+  database: Db,
+  tournament: Tournament,
+  type: PesertaType,
+  body: PesertaWriteBody,
+): PesertaResource {
+  assertReferences(type, body, tournament.id, database)
+  const row = createPeserta(type, toDomainInput(body), tournament.id, database)
+  return toResource(type, row)
+}
+
+/** `PATCH /participants/:type/:id`. `null` when the row is missing or in another tournament. */
+export function updateParticipant(
+  database: Db,
+  tournament: Tournament,
+  type: PesertaType,
+  id: number,
+  body: PesertaWriteBody,
+): PesertaResource | null {
+  const existing = findPeserta(type, id, database)
+  if (!existing || existing.tournament_id !== tournament.id) return null
+
+  // PATCH semantics: an omitted relation keeps the stored value. The domain
+  // update writes every column, so merge here before validating/writing.
+  const merged: PesertaWriteBody = {
+    nama: body.nama,
+    kontingen_id:
+      body.kontingen_id === undefined ? (existing.kontingen_id ?? null) : body.kontingen_id,
+    kelas_id:
+      body.kelas_id === undefined
+        ? ('kelas_id' in existing ? (existing.kelas_id ?? null) : null)
+        : body.kelas_id,
+    kategori_seni_id:
+      body.kategori_seni_id === undefined
+        ? ('kategori_seni_id' in existing ? (existing.kategori_seni_id ?? null) : null)
+        : body.kategori_seni_id,
+    jabatan_id:
+      body.jabatan_id === undefined
+        ? ('jabatan_id' in existing ? (existing.jabatan_id ?? null) : null)
+        : body.jabatan_id,
+  }
+
+  assertReferences(type, merged, tournament.id, database)
+  const row = updatePeserta(type, id, toDomainInput(merged), tournament.id, database)
+  return row ? toResource(type, row) : null
+}
+
+/** `DELETE /participants/:type/:id`. `false` when the row is missing or in another tournament. */
+export function deleteParticipant(database: Db, tournament: Tournament, type: PesertaType, id: number): boolean {
+  const existing = findPeserta(type, id, database)
+  if (!existing || existing.tournament_id !== tournament.id) return false
+  try {
+    return deletePeserta(type, id, database)
+  } catch (error) {
+    if (error instanceof PesertaInUseError) {
+      throw new ApiError('CONFLICT', error.message)
+    }
+    throw error
+  }
+}
+
+/**
+ * `POST /participants/groups/:type`: one kontingen's members in one transaction.
+ *
+ * All validation happens before the transaction, so a bad member never leaves a
+ * half-inserted group. The error names the member index:
+ * `fields['members/2/kelas_id']`.
+ */
+export function createParticipantGroup(
+  database: Db,
+  tournament: Tournament,
+  type: 'tanding' | 'seni',
+  body: PesertaGroupWriteBody,
+): PesertaGroupResult {
+  requireOwnedMaster('kontingen_id', body.kontingen_id, tournament.id, database)
+
+  const itemField = type === 'tanding' ? 'kelas_id' : 'kategori_seni_id'
+  body.members.forEach((member, index) => {
+    const itemId = type === 'tanding' ? member.kelas_id : member.kategori_seni_id
+    if (itemId === null || itemId === undefined) {
+      throw validationError(`members/${index}/${itemField}`, 'Wajib dipilih.')
+    }
+    requireOwnedMaster(itemField, itemId, tournament.id, database, `members/${index}/${itemField}`)
+  })
+
+  const created = database.transaction((tx) =>
+    body.members.map((member) =>
+      createPeserta(
+        type,
+        {
+          nama: member.nama,
+          kontingen: body.kontingen_id,
+          kelas: member.kelas_id ?? null,
+          kategoriSeni: member.kategori_seni_id ?? null,
+        },
+        tournament.id,
+        tx,
+      ),
+    ),
+  )
+
+  return {
+    inserted: created.length,
+    participants: created.map((row) => ({ id: row.id, nama: row.nama ?? null })),
+  }
+}
+
+/** The edit-form projection of any of the three row types. */
+function editRow(row: PesertaRow): PesertaEditRow {
+  return {
+    id: row.id,
+    nama: row.nama ?? null,
+    kontingen_id: row.kontingen_id ?? null,
+    kelas_id: 'kelas_id' in row ? row.kelas_id : null,
+    kategori_seni_id: 'kategori_seni_id' in row ? row.kategori_seni_id : null,
+    jabatan_id: 'jabatan_id' in row ? row.jabatan_id : null,
+  }
+}
+
+function toDomainInput(body: PesertaWriteBody) {
+  return {
+    nama: body.nama,
+    kontingen: body.kontingen_id ?? null,
+    kelas: body.kelas_id ?? null,
+    kategoriSeni: body.kategori_seni_id ?? null,
+    jabatan: body.jabatan_id ?? null,
+  }
+}
+
+function assertReferences(
+  type: PesertaType,
+  body: PesertaWriteBody,
+  tournamentId: number,
+  database: Db,
+): void {
+  if (type === 'tanding' || type === 'seni') {
+    if (body.kontingen_id === null || body.kontingen_id === undefined) {
+      throw validationError('kontingen_id', 'Kontingen wajib dipilih.')
+    }
+  }
+
+  if (body.kontingen_id !== null && body.kontingen_id !== undefined) {
+    requireOwnedMaster('kontingen_id', body.kontingen_id, tournamentId, database)
+  }
+
+  if (type === 'tanding') {
+    if (body.kelas_id === null || body.kelas_id === undefined) {
+      throw validationError('kelas_id', 'Kelas wajib dipilih.')
+    }
+    requireOwnedMaster('kelas_id', body.kelas_id, tournamentId, database)
+  }
+
+  if (type === 'seni') {
+    if (body.kategori_seni_id === null || body.kategori_seni_id === undefined) {
+      throw validationError('kategori_seni_id', 'Kategori seni wajib dipilih.')
+    }
+    requireOwnedMaster('kategori_seni_id', body.kategori_seni_id, tournamentId, database)
+  }
+
+  if (body.jabatan_id !== null && body.jabatan_id !== undefined) {
+    requireOwnedMaster('jabatan_id', body.jabatan_id, tournamentId, database)
+  }
+}
+
+function requireOwnedMaster(
+  field: string,
+  id: number,
+  tournamentId: number,
+  database: Db,
+  errorField: string = field,
+): void {
+  const row = findMaster(field, id, database)
+  if (!row || row.tournament_id !== tournamentId) {
+    throw validationError(errorField, 'Data tidak ditemukan pada turnamen ini.')
+  }
+}
+
+function findMaster(
+  field: string,
+  id: number,
+  database: Db,
+): { tournament_id: number | null } | undefined {
+  switch (field) {
+    case 'kontingen_id':
+      return findKontingen(id, database)
+    case 'kelas_id':
+      return findKelas(id, database)
+    case 'kategori_seni_id':
+      return findKategoriSeni(id, database)
+    case 'jabatan_id':
+      return findJabatan(id, database)
+    default:
+      return undefined
+  }
+}
+
+function validationError(field: string, message: string): ApiError {
+  return new ApiError('VALIDATION', 'Data permintaan tidak valid.', 422, { [field]: [message] })
+}
+
+function toResource(type: PesertaType, row: PesertaRow): PesertaResource {
+  return {
+    id: row.id,
+    type,
+    nama: row.nama ?? null,
+    kontingen_id: row.kontingen_id ?? null,
+    kelas_id: 'kelas_id' in row ? (row.kelas_id ?? null) : null,
+    kategori_seni_id: 'kategori_seni_id' in row ? (row.kategori_seni_id ?? null) : null,
+    jabatan_id: 'jabatan_id' in row ? (row.jabatan_id ?? null) : null,
+  }
 }
 
 // Silence "declared but never used" for the row-type aliases re-exported above:

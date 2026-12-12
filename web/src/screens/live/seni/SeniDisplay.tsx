@@ -21,7 +21,7 @@ const JURI_LIST = [1, 2, 3, 4, 5]
 const TYPE_LABEL = { tunggal: 'TUNGGAL', ganda: 'GANDA', regu: 'REGU' } as const
 
 /**
- * `/seni/pool/:nomor/display` — the arena scoreboard for all three types.
+ * `/turnamen/:tid/seni/pool/:nomor/display` — the arena scoreboard for all three types.
  *
  * Legacy picked `{tipe}-display.js` server-side; here the type comes from the
  * loader/payload. The publish reveal is pure derived state from `skor_akhir`:

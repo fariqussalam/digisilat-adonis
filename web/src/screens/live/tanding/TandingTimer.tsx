@@ -1,5 +1,5 @@
 /**
- * `/tanding/gelanggang/:n/timer` — the round/timer control page.
+ * `/turnamen/:tid/tanding/gelanggang/:n/timer` — the round/timer control page.
  *
  * Port of `resources/views/tanding/timer.edge` + `tanding-timer.js` (spec §3.5).
  * Realtime v2: the clock is server-authoritative (`useLiveMatch` derives

@@ -4,10 +4,11 @@ import { useParams } from '@tanstack/react-router'
 import type { SeniHalamanLink, SeniScheduleRow } from '@shared/live-seni'
 import { DataTable, type TableColumn } from '../../../components/DataTable'
 import { useSeniPoolQuery, useSeniSocket, mulaiPertandinganSeni } from './hooks'
+import { apiBase, pageBase, useTid } from '../../../lib/tournament'
 import { SeniLiveAlert } from './parts'
 
 /**
- * `/seni/pool/:nomor` — port of `resources/views/seni/admin.edge`.
+ * `/turnamen/:tid/seni/pool/:nomor` — port of `resources/views/seni/admin.edge`.
  *
  * DataTables becomes the shared `DataTable`; the start/stop buttons keep the
  * legacy `.js-gelanggang__mulai-pertandingan-seni` classes and `data-*`
@@ -19,6 +20,7 @@ import { SeniLiveAlert } from './parts'
 export function SeniAdmin() {
   const params = useParams({ strict: false }) as { nomor?: string }
   const nomorPool = params.nomor ?? ''
+  const tid = useTid()
   const query = useSeniPoolQuery(nomorPool)
   const queryClient = useQueryClient()
 
@@ -44,9 +46,8 @@ export function SeniAdmin() {
     setBusyId(row.id)
     setActionError(null)
     try {
-      await mulaiPertandinganSeni({
+      await mulaiPertandinganSeni(tid, {
         id: row.id,
-        tournamentId: data.tournament!.id,
         nomor_pool: nomorPool,
         ...(stop ? { status: 'BELUM_DIMULAI' } : {}),
       })
@@ -54,7 +55,7 @@ export function SeniAdmin() {
       // active match room (all room types) before reloading. Here the loader
       // re-runs instead of a hard reload.
       if (active?.id) emit('refresh-pertandingan', active.id)
-      await queryClient.invalidateQueries({ queryKey: ['seni', 'pool', nomorPool] })
+      await queryClient.invalidateQueries({ queryKey: ['seni', tid, 'pool', nomorPool] })
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Gagal memulai pertandingan.')
     } finally {
@@ -71,7 +72,7 @@ export function SeniAdmin() {
           data-id={row.id}
           data-nomor-pool={nomorPool}
           data-aktif={active?.id ?? ''}
-          data-url="/seni/jadwal/mulai-pertandingan"
+          data-url={`${apiBase(tid)}/live/seni/start-stop`}
           disabled={busyId === row.id}
           onClick={() => void handleStartStop(row, false)}
         >
@@ -87,7 +88,7 @@ export function SeniAdmin() {
           data-id={row.id}
           data-nomor-pool={nomorPool}
           data-aktif={active?.id ?? ''}
-          data-url="/seni/jadwal/mulai-pertandingan"
+          data-url={`${apiBase(tid)}/live/seni/start-stop`}
           data-status="BELUM_DIMULAI"
           disabled={busyId === row.id}
           onClick={() => void handleStartStop(row, true)}
@@ -161,7 +162,7 @@ export function SeniAdmin() {
         <a
           target="_blank"
           rel="noreferrer"
-          href={`/seni/pool/${nomorPool}/${entry.name.toLowerCase()}`}
+          href={`${pageBase(tid)}/seni/pool/${nomorPool}/${entry.name.toLowerCase()}`}
         >
           {entry.label}
         </a>
@@ -174,7 +175,7 @@ export function SeniAdmin() {
       <div className="row mb-2 mb-xl-3">
         <div className="col-auto d-none d-sm-block">
           <h3>Pool {nomorPool}</h3>
-          <a href="/pertandingan/jadwal/seni">Kembali Ke Jadwal</a>
+          <a href={`${pageBase(tid)}/pertandingan/jadwal/seni`}>Kembali Ke Jadwal</a>
         </div>
       </div>
 
@@ -187,7 +188,7 @@ export function SeniAdmin() {
                   {query.error instanceof Error
                     ? query.error.message
                     : 'Gagal memuat jadwal pool.'}{' '}
-                  <a href="/tournament" className="alert-link">
+                  <a href="/" className="alert-link">
                     Kembali ke daftar turnamen
                   </a>
                 </div>

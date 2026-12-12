@@ -2,8 +2,9 @@ import { Link } from '@tanstack/react-router'
 import type { PesertaOfficialRow } from '@shared/peserta'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import { PesertaListError, PesertaListPending, PesertaListShell } from './PesertaListShell'
+import { useTid } from '../../lib/tournament'
 import { usePesertaDelete } from './usePesertaDelete'
-import { usePesertaOfficialQuery, useTournamentRedirect } from './queries'
+import { usePesertaOfficialQuery } from './queries'
 
 /**
  * `/peserta/official` — port of `resources/views/peserta/official.edge`.
@@ -12,18 +13,17 @@ import { usePesertaOfficialQuery, useTournamentRedirect } from './queries'
  * single `Tambah Official` header action.
  */
 export function PesertaOfficial() {
+  const tid = useTid()
   const query = usePesertaOfficialQuery()
   const payload = query.data?.data
-  const remove = usePesertaDelete('official', payload?.tournament?.id)
-
-  useTournamentRedirect(payload?.tournament)
+  const remove = usePesertaDelete('official')
 
   return (
     <PesertaListShell
       title="Official"
       cardHeader={
         <>
-          <Link to="/peserta/create/$type" params={{ type: 'official' }} className="btn btn-primary float-end">
+          <Link to="/turnamen/$tid/peserta/create/$type" params={{ tid: String(tid), type: 'official' }} className="btn btn-primary float-end">
             Tambah Official
           </Link>
           <h5 className="card-title">Daftar Official</h5>
@@ -58,6 +58,7 @@ interface PesertaOfficialTableProps {
 }
 
 function PesertaOfficialTable({ rows, onDelete }: PesertaOfficialTableProps) {
+  const tid = useTid()
   const columns: TableColumn<PesertaOfficialRow>[] = [
     {
       id: 'no',
@@ -92,8 +93,8 @@ function PesertaOfficialTable({ rows, onDelete }: PesertaOfficialTableProps) {
       cell: (row) => (
         <div className="d-flex gap-1">
           <Link
-            to="/peserta/edit/$type/$id"
-            params={{ type: 'official', id: String(row.id) }}
+            to="/turnamen/$tid/peserta/edit/$type/$id"
+            params={{ tid: String(tid), type: 'official', id: String(row.id) }}
             className="btn btn-sm btn-info"
             aria-label={`Edit ${row.nama}`}
           >

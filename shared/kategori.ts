@@ -7,10 +7,6 @@
  *   the display `name` the Edge template printed (`Daftar {{type.name}}`),
  * - `kategoriSeniList` — the seni categories with their `jenis`.
  *
- * `tournament` is nullable by design: the Edge handler redirects to
- * `/tournament` when no tournament is active (`requireTournament`), so the DTO
- * has to tell the SPA to do the same instead of dereferencing a missing id.
- *
  * The DTOs are projections: only `id`, `nama` and (for seni) `jenis` reach the
  * client, so timestamps/FKs cannot leak into the React tables.
  */
@@ -55,7 +51,7 @@ export type KategoriSeniRow = z.infer<typeof kategoriSeniRowSchema>
 /** Data payload of the index screen (same order as `KategoriController.index`). */
 export const kategoriListSchema = z.strictObject({
   /** Active tournament header; `null` ⇒ the SPA redirects to `/tournament`. */
-  tournament: tournamentRowSchema.nullable(),
+  tournament: tournamentRowSchema,
   typeList: z.array(kategoriTypeGroupSchema),
   kategoriSeniList: z.array(kategoriSeniRowSchema),
 })

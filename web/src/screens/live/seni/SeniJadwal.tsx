@@ -1,18 +1,18 @@
 import { useParams, useSearch } from '@tanstack/react-router'
 import type { SeniJadwalRow } from '@shared/jadwal'
 import { DataTable, type TableColumn } from '../../../components/DataTable'
-import { useSeniJadwalQuery } from './hooks'
+import { useSeniJadwalQuery } from '../../../features/schedules/queries'
 
 /**
  * Read-only seni pool schedule — the React port of `seni/jadwal.edge`.
  *
  * Two routes share it:
  *
- * - `/pertandingan/lihat-jadwal/pool/:nomorPool` (legacy print view): the pool
- *   number comes from the route param and the table is exactly the legacy
+ * - `/turnamen/$tid/pertandingan/lihat-jadwal/pool/$nomorPool` (print view): the
+ *   pool number comes from the route param and the table is exactly the legacy
  *   `Kategori | Nama | Kontingen | Nomor Penampil` table;
- * - `/seni/jadwal` (arena layout, no pool segment): pages-jadwal's loader returns
- *   the unfiltered list; `?pool=2` narrows it without adding a React-only route.
+ * - `/turnamen/$tid/seni/jadwal` (arena layout, no pool segment): the server
+ *   returns the unfiltered list; `?pool=2` narrows it without adding a route.
  *
  * No socket: the rows are already sorted by the domain builder (category id,
  * then the *string* `nomor_penampil`). The grid uses the shared `DataTable`
@@ -67,7 +67,7 @@ export function SeniJadwal() {
           <div className="alert-message">
             {query.error instanceof Error ? query.error.message : 'Gagal memuat jadwal seni.'}
           </div>
-          <a className="alert-link" href="/tournament">
+          <a className="alert-link" href="/">
             Kembali ke daftar turnamen
           </a>
         </div>

@@ -1,13 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import {
-  JADWAL_SENI_SCREEN_PATH,
-  jadwalSeniResponseSchema,
-  type JadwalSeniScreen,
-  type SeniMatchRow,
-} from '@shared/jadwal'
-import { fetchScreen } from '../../api'
+import type { JadwalSeniScreen, SeniMatchRow } from '@shared/jadwal'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import {
   useGenerateScheduleMutation,
@@ -16,31 +9,17 @@ import {
   useUpdateSeniMatchMutation,
   useUpdateSeniSettingsMutation,
 } from '../../features/schedules/mutations'
+import { useJadwalSeniQuery } from '../../features/schedules/queries'
+import { apiBase, pageBase, useTid } from '../../lib/tournament'
 import {
   ActionError,
   LegacyDialog,
-  NoTournamentNotice,
   ScreenError,
   ScreenLoading,
-  isNoTournamentError,
   orDash,
   queryValue,
   useScheduleAction,
 } from './controls'
-
-/** Legacy POST/GET targets (unchanged paths). */
-const MULAI_PERTANDINGAN_SENI_URL = '/api/live/seni/start-stop'
-const CETAK_SEMUA_URL = '/pertandingan/cetak-jadwal/all-pool'
-
-function useJadwalSeniQuery(kategori: string | null) {
-  const url = kategori
-    ? `${JADWAL_SENI_SCREEN_PATH}?kategori=${encodeURIComponent(kategori)}`
-    : JADWAL_SENI_SCREEN_PATH
-  return useQuery({
-    queryKey: ['jadwal-seni', kategori],
-    queryFn: ({ signal }) => fetchScreen(url, jadwalSeniResponseSchema, { signal }),
-  })
-}
 
 /** The six printable cells shared by the appearance table and the pool cards. */
 function selValue(value: string | null | undefined): string {
@@ -75,15 +54,15 @@ function seniSearch(row: SeniMatchRow): string {
  * recommends — the selected value sent to the server is unchanged.
  */
 export function JadwalSeni() {
+  const tid = useTid()
   const [kategori] = useState(() => queryValue('kategori'))
   const query = useJadwalSeniQuery(kategori)
-  const tournamentId = query.data?.data.tournament.id
-  const action = useScheduleAction(tournamentId)
-  const generate = useGenerateScheduleMutation('seni', tournamentId)
-  const settings = useUpdateSeniSettingsMutation(tournamentId)
-  const matchUpdate = useUpdateSeniMatchMutation(tournamentId)
-  const resetPools = useResetSeniPoolsMutation(tournamentId)
-  const resetPerformers = useResetSeniPerformersMutation(tournamentId)
+  const action = useScheduleAction()
+  const generate = useGenerateScheduleMutation('seni')
+  const settings = useUpdateSeniSettingsMutation()
+  const matchUpdate = useUpdateSeniMatchMutation()
+  const resetPools = useResetSeniPoolsMutation()
+  const resetPerformers = useResetSeniPerformersMutation()
   const [aturan, setAturan] = useState<SeniMatchRow | null>(null)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
 
@@ -151,15 +130,17 @@ export function JadwalSeni() {
       )
   }
 
+  const startStopUrl = `${apiBase(tid)}/live/seni/start-stop`
+
   const startMatch = (row: SeniMatchRow, nomorPool: number) => {
-    void action.run(MULAI_PERTANDINGAN_SENI_URL, {
+    void action.run(startStopUrl, {
       id: row.id,
       nomor_pool: nomorPool,
     })
   }
 
   const stopMatch = (row: SeniMatchRow, nomorPool: number) => {
-    void action.run(MULAI_PERTANDINGAN_SENI_URL, {
+    void action.run(startStopUrl, {
       id: row.id,
       nomor_pool: nomorPool,
       status: 'BELUM_DIMULAI',
@@ -178,15 +159,11 @@ export function JadwalSeni() {
     return (
       <div className="container-fluid p-0">
         <h3 className="mb-3">Daftar Penampilan</h3>
-        {isNoTournamentError(query.error) ? (
-          <NoTournamentNotice />
-        ) : (
-          <ScreenError
-            message={query.error instanceof Error ? query.error.message : 'Kesalahan tidak diketahui.'}
-            onRetry={() => void query.refetch()}
-            retrying={query.isFetching}
-          />
-        )}
+        <ScreenError
+          message={query.error instanceof Error ? query.error.message : 'Kesalahan tidak diketahui.'}
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
       </div>
     )
   }
@@ -223,7 +200,7 @@ export function JadwalSeni() {
               <div className="row">
                 <div className="col-5">
                   <div style={{ paddingTop: '20px' }}>
-                    <form method="get" action="/pertandingan/jadwal/seni">
+                    <form method="get" action={`${pageBase(tid)}/pertandingan/jadwal/seni`}>
                       <div className="row">
                         <label className="col-form-label col-sm-3" htmlFor="kategori">
                           Kategori Seni
@@ -297,7 +274,7 @@ export function JadwalSeni() {
             <div className="col-8">
               <div>
                 <h4>Jumlah Pool : {jumlahPool}</h4>
-                <a href={`${CETAK_SEMUA_URL}${cetakSuffix}`} className="mb-1 btn btn-sm btn-info">
+                <a href={`${apiBase(tid)}/schedules/print/pool-all${cetakSuffix}`} className="mb-1 btn btn-sm btn-info">
                   Cetak Jadwal
                 </a>
               </div>
@@ -310,7 +287,7 @@ export function JadwalSeni() {
                   <div className="card-header">
                     <h4>Pool {nomorPool}</h4>
                     <a
-                      href={`/seni/pool/${nomorPool}`}
+                      href={`${pageBase(tid)}/seni/pool/${nomorPool}`}
                       className="mb-1 btn btn-sm btn-success"
                     >
                       Luncurkan Pool

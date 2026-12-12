@@ -5,7 +5,7 @@
  * Two independent contracts live here on purpose:
  *
  * 1. **Loader DTOs** (`tandingGelanggangScreenSchema`, `tandingHalamanScreenSchema`)
- *    — zod schemas for the `/api/live/tanding/...` responses, validated on
+ *    — zod schemas for the `/api/turnamen/:tid/live/tanding/...` responses, validated on
  *    both sides of the seam.
  * 2. **Socket wire types** — a faithful *copy* of the frozen realtime contract
  *    (`src/realtime/contract.ts`) for the tanding screen. The browser must not
@@ -22,29 +22,33 @@ import { apiResponseSchema } from './http'
 /* ------------------------------------------------------------------------- */
 
 /**
- * Live API read routes. `:nomor` is the
+ * Live API read routes, scoped to one tournament. `:nomor` is the
  * `nomor_gelanggang` URL segment; `:halaman` is whitelisted to the four role
- * screens (`dewan|display|juri|timer`), mirroring `TandingController.halaman`.
+ * screens (`dewan|display|juri|timer`).
  */
 
-/** Browser URL of the admin (gelanggang) screen loader. */
-export function tandingGelanggangScreenUrl(nomorGelanggang: string | number): string {
-  return `/api/live/tanding/arenas/${encodeURIComponent(String(nomorGelanggang))}`
+/** API URL of the admin (gelanggang) screen loader. */
+export function tandingGelanggangScreenUrl(
+  tournamentId: number | string,
+  nomorGelanggang: string | number,
+): string {
+  return `/api/turnamen/${tournamentId}/live/tanding/arenas/${encodeURIComponent(String(nomorGelanggang))}`
 }
 
-/** Browser URL of a role-screen loader. */
+/** API URL of a role-screen loader. */
 export function tandingHalamanScreenUrl(
+  tournamentId: number | string,
   nomorGelanggang: string | number,
   halaman: TandingHalamanName,
 ): string {
-  return `/api/live/tanding/arenas/${encodeURIComponent(String(nomorGelanggang))}/${halaman}`
+  return `${tandingGelanggangScreenUrl(tournamentId, nomorGelanggang)}/${halaman}`
 }
 
 /* ------------------------------------------------------------------------- */
 /* Screen vocabulary                                                          */
 /* ------------------------------------------------------------------------- */
 
-/** The four role screens under `/tanding/gelanggang/:nomor/:halaman`. */
+/** The four role screens under `/turnamen/:tid/tanding/gelanggang/:nomor/:halaman`. */
 export const tandingHalamanNameSchema = z.enum(['dewan', 'display', 'juri', 'timer'])
 export type TandingHalamanName = z.infer<typeof tandingHalamanNameSchema>
 
@@ -293,7 +297,7 @@ export interface TandingClientEvents {
 /* Screen payloads                                                            */
 /* ------------------------------------------------------------------------- */
 
-/** `/api/live/tanding/arenas/:nomor` — the operator page. */
+/** `/api/turnamen/:tid/live/tanding/arenas/:nomor` — the operator page. */
 export const tandingGelanggangScreenSchema = z.strictObject({
   role: z.literal('admin'),
   nomor_gelanggang: z.string(),
@@ -311,7 +315,7 @@ export const requestParamsSchema = z.record(z.string(), z.string())
 export type RequestParams = z.infer<typeof requestParamsSchema>
 
 /**
- * `/api/live/tanding/arenas/:nomor/:halaman` — one role screen.
+ * `/api/turnamen/:tid/live/tanding/arenas/:nomor/:halaman` — one role screen.
  *
  * `initialPayload` is the fresh `data-pertandingan` document so the first paint
  * is not empty (spec §2.2). Live changes arrive only over the socket.

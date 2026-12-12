@@ -1,5 +1,5 @@
 /**
- * Seni live-screen contracts shared by the `/api/live/seni/*` loaders and
+ * Seni live-screen contracts shared by the `/api/turnamen/:tid/live/seni/*` loaders and
  * the React screens.
  *
  * Two shapes live here on purpose:
@@ -24,11 +24,19 @@ import { apiResponseSchema } from './http'
 /* Paths                                                                      */
 /* ------------------------------------------------------------------------- */
 
-/** `GET /api/live/seni/pools/:nomor` — admin pool page. */
-export const SENI_POOL_SCREEN_PATH = '/api/live/seni/pools/:nomor'
+/** `GET /api/turnamen/:tid/live/seni/pools/:nomor` — admin pool page. */
+export function seniPoolScreenUrl(tournamentId: number | string, nomorPool: string | number): string {
+  return `/api/turnamen/${tournamentId}/live/seni/pools/${encodeURIComponent(String(nomorPool))}`
+}
 
-/** `GET /api/live/seni/pools/:nomor/:halaman` — role page (dewan/display/juri/timer). */
-export const SENI_HALAMAN_SCREEN_PATH = '/api/live/seni/pools/:nomor/:halaman'
+/** `GET /api/turnamen/:tid/live/seni/pools/:nomor/:halaman` — role page (dewan/display/juri/timer). */
+export function seniHalamanScreenUrl(
+  tournamentId: number | string,
+  nomorPool: string | number,
+  halaman: string,
+): string {
+  return `${seniPoolScreenUrl(tournamentId, nomorPool)}/${halaman}`
+}
 
 /* ------------------------------------------------------------------------- */
 /* Enums                                                                      */
@@ -113,7 +121,7 @@ export type SeniHalamanLink = z.infer<typeof seniHalamanLinkSchema>
 /* Loader DTOs                                                                */
 /* ------------------------------------------------------------------------- */
 
-/** `GET /api/live/seni/pools/:nomor` */
+/** `GET /api/turnamen/:tid/live/seni/pools/:nomor` */
 export const seniPoolScreenSchema = z.strictObject({
   role: z.literal('admin'),
   nomor_pool: z.string(),
@@ -130,7 +138,7 @@ export const seniPoolScreenResponseSchema = apiResponseSchema(seniPoolScreenSche
 
 export type SeniPoolScreenResponse = z.infer<typeof seniPoolScreenResponseSchema>
 
-/** `GET /api/live/seni/pools/:nomor/:halaman` */
+/** `GET /api/turnamen/:tid/live/seni/pools/:nomor/:halaman` */
 export const seniHalamanScreenSchema = z.strictObject({
   role: seniHalamanRoleSchema,
   nomor_pool: z.string(),

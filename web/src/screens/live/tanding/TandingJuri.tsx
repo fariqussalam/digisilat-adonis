@@ -1,5 +1,5 @@
 /**
- * `/tanding/gelanggang/:n/juri` — one judge's scoring pad.
+ * `/turnamen/:tid/tanding/gelanggang/:n/juri` — one judge's scoring pad.
  *
  * Port of `resources/views/tanding/juri.edge` + `tanding-juri.js` (spec §3.4).
  * All five judges share the match room; the page renders only its own

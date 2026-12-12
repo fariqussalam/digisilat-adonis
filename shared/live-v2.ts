@@ -25,8 +25,10 @@ import { z } from 'zod'
 /** Socket.IO namespace for React live screens (v2). */
 export const LIVE_NAMESPACE = '/live'
 
-/** Token endpoint for the `/live` handshake. */
-export const LIVE_TOKEN_PATH = '/api/live/token'
+/** Token endpoint for the `/live` handshake, scoped to one tournament. */
+export function liveTokenPath(tournamentId: number | string): string {
+  return `/api/turnamen/${tournamentId}/live/token`
+}
 
 /** Signed room-token lifetime (8 h — a tournament day with margin). */
 export const LIVE_TOKEN_TTL_SECONDS = 8 * 60 * 60
@@ -64,7 +66,7 @@ export interface LiveTokenClaims {
   exp: number
 }
 
-/** `GET /api/live/token` response. */
+/** `GET /api/turnamen/:tid/live/token` response. */
 export const liveTokenResponseSchema = z.strictObject({
   token: z.string().min(1),
   expiresAt: z.number().int(),

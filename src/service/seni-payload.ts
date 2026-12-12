@@ -6,7 +6,7 @@
  * blob. Legacy read path = `SeniService.getPertandinganData` (audit 04 §6):
  *
  *   - `pesilat` is the **full `pesilat_seni` row** plus `kategori_seni` and
- *     kontingen from the active tournament.
+ *     kontingen rows of the match's own tournament.
  *   - `kategori` is the full `kategori_seni` row (note: field name is
  *     `kategori`, not `kategori_seni`);
  *   - `nomor_pool` / `nomor_penampil` / `tanggal_pertandingan` are re-attached

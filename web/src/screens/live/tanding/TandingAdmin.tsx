@@ -1,5 +1,5 @@
 /**
- * `/tanding/gelanggang/:nomor` — the gelanggang operator page.
+ * `/turnamen/:tid/tanding/gelanggang/:nomor` — the gelanggang operator page.
  *
  * Port of `resources/views/tanding/admin.edge` + the operator half of
  * `public/js/digisilat-admin.js` (spec §3.1):
@@ -21,7 +21,7 @@ import {
   useTandingGelanggangScreen,
 } from '../../../lib/live'
 import { useLiveMatch } from '../../../lib/live/v2'
-import { MULAI_PERTANDINGAN_URL } from '../../../lib/live/mutations'
+import { apiBase, pageBase, useTid } from '../../../lib/tournament'
 import { isActionable, kelasNama, pesertaLabel } from './helpers'
 import { LiveErrorAlert } from './LiveErrorAlert'
 import { PengumumanPemenangModal } from './PengumumanPemenangModal'
@@ -29,8 +29,10 @@ import { PengumumanPemenangModal } from './PengumumanPemenangModal'
 export function TandingAdmin() {
   const params = useParams({ strict: false }) as { nomor?: string }
   const nomor = params.nomor ?? ''
+  const tid = useTid()
   const screen = useTandingGelanggangScreen(nomor)
   const data = screen.data?.data
+  const startStopUrl = `${apiBase(tid)}/live/tanding/start-stop`
 
   const [announcementOpen, setAnnouncementOpen] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -61,7 +63,6 @@ export function TandingAdmin() {
     try {
       await startStop({
         id: row.id,
-        tournamentId: data!.tournament.id,
         nomorGelanggang: nomor,
         // Hentikan posts BELUM_DIMULAI; Mulai posts no status at all.
         status: row.status.name === 'BERJALAN' ? 'BELUM_DIMULAI' : undefined,
@@ -147,7 +148,7 @@ export function TandingAdmin() {
             <button
               type="button"
               className="btn btn-sm btn-info js-gelanggang__mulai-pertandingan"
-              data-url={MULAI_PERTANDINGAN_URL}
+              data-url={startStopUrl}
               data-id={row.id}
               data-aktif={aktif?.id ?? ''}
               data-type="tanding"
@@ -164,7 +165,7 @@ export function TandingAdmin() {
             <button
               type="button"
               className="btn btn-sm btn-danger js-gelanggang__mulai-pertandingan"
-              data-url={MULAI_PERTANDINGAN_URL}
+              data-url={startStopUrl}
               data-id={row.id}
               data-aktif={aktif?.id ?? ''}
               data-type="tanding"
@@ -187,7 +188,7 @@ export function TandingAdmin() {
       <div className="row mb-2 mb-xl-3">
         <div className="col-auto d-none d-sm-block">
           <h3>Gelanggang {data.nomor_gelanggang}</h3>
-          <a href="/pertandingan/jadwal/tanding">Kembali Ke Jadwal</a>
+          <a href={`${pageBase(tid)}/pertandingan/jadwal/tanding`}>Kembali Ke Jadwal</a>
         </div>
       </div>
 
@@ -253,7 +254,7 @@ export function TandingAdmin() {
                   type="button"
                   className="btn btn-success js-gelanggang__pengumuman-pemenang"
                   data-pertandingan={aktif.id}
-                  data-url="/tanding/pengumuman-pemenang"
+                  data-url={`${apiBase(tid)}/live/tanding/announce`}
                   onClick={() => setAnnouncementOpen(true)}
                 >
                   Pengumuman Pemenang
@@ -271,7 +272,7 @@ export function TandingAdmin() {
                           <a
                             target="_blank"
                             rel="noreferrer"
-                            href={`/tanding/gelanggang/${encodeURIComponent(data.nomor_gelanggang)}/${halaman.slug}`}
+                            href={`${pageBase(tid)}/tanding/gelanggang/${encodeURIComponent(data.nomor_gelanggang)}/${halaman.slug}`}
                           >
                             {halaman.label}
                           </a>
@@ -289,7 +290,6 @@ export function TandingAdmin() {
       {aktif ? (
         <PengumumanPemenangModal
           pertandinganId={aktif.id}
-          tournamentId={data.tournament.id}
           currentUrl={data.currentUrl}
           open={announcementOpen}
           onClose={() => setAnnouncementOpen(false)}

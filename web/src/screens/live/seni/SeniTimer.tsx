@@ -6,7 +6,7 @@ import { LiveModal, SeniError, SeniLiveAlert, SeniLoading } from './parts'
 const TYPE_LABEL = { tunggal: 'Tunggal', ganda: 'Ganda', regu: 'Regu' } as const
 
 /**
- * `/seni/pool/:nomor/timer` — the operator clock for all three types.
+ * `/turnamen/:tid/seni/pool/:nomor/timer` — the operator clock for all three types.
  *
  * Port of `seni/{tunggal,ganda,regu}/timer.edge` + `*-timer.js`: count-**up**
  * clock, START/PAUSE, RESET behind the "Konfirmasi Reset" dialog. Only

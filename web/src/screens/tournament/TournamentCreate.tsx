@@ -10,10 +10,9 @@ import { TournamentFields } from '../../features/tournaments/TournamentFields'
  * Port of `resources/views/tournament/create.edge`.
  *
  * The card/form markup and Bootstrap classes are the Edge ones verbatim. The
- * submit path now calls `POST /api/tournaments` through a Query mutation: the
- * server validates, returns the created row and the screen navigates back to the
- * list, which refetches because the mutation invalidated the list query. Input
- * values stay in the DOM when validation fails, so nothing typed is lost.
+ * submit path calls `POST /api/turnamen` through a Query mutation: the server
+ * validates and returns the created row, then the screen goes back to the list.
+ * Input values stay in the DOM when validation fails, so nothing typed is lost.
  */
 export function TournamentCreate() {
   const navigate = useNavigate()
@@ -38,7 +37,7 @@ export function TournamentCreate() {
     setFieldErrors({})
     try {
       await create.mutateAsync(body)
-      await navigate({ to: '/tournament' })
+      await navigate({ to: '/' })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Gagal menyimpan turnamen.')
       if (caught instanceof ApiError && caught.fields) setFieldErrors(caught.fields)
@@ -61,7 +60,7 @@ export function TournamentCreate() {
                   <div className="alert-message">{error}</div>
                 </div>
               ) : null}
-              <form method="POST" action="/api/tournaments" onSubmit={(event) => void handleSubmit(event)}>
+              <form onSubmit={(event) => void handleSubmit(event)}>
                 <TournamentFields
                   defaults={{ nama: '', tempat: '', waktu: '' }}
                   fieldErrors={fieldErrors}

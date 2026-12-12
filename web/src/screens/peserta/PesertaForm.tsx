@@ -8,11 +8,12 @@ import type {
   PesertaWriteBody,
 } from '@shared/peserta'
 import { ApiError } from '../../api'
+import { useTid } from '../../lib/tournament'
 import {
   useCreatePesertaMutation,
   useUpdatePesertaMutation,
 } from '../../features/participants/mutations'
-import { usePesertaFormQuery, useTournamentRedirect } from './queries'
+import { usePesertaFormQuery } from './queries'
 
 /**
  * `/peserta/create/:type` and `/peserta/edit/:type/:id` — port of
@@ -21,7 +22,7 @@ import { usePesertaFormQuery, useTournamentRedirect } from './queries'
  * The Edge views are one dynamic template each: the `type` path segment picks
  * the second select (`kelas` / `kategoriSeni` / `jabatan`) and the `@else`
  * branch means an unknown type renders the official form. The typed API takes
- * the same value in the URL (`POST/PATCH /api/participants/:type`), so an empty
+ * the same value in the URL (`POST/PATCH /api/turnamen/:tid/participants/:type`), so an empty
  * select becomes `null` (never `''`/`0`) and a failed save keeps the input.
  */
 export function PesertaForm() {
@@ -34,8 +35,6 @@ export function PesertaForm() {
   const type: PesertaType = isPesertaType(pathType) ? pathType : 'official'
   const query = usePesertaFormQuery(type, editing ? editId : null)
   const payload = query.data?.data
-
-  useTournamentRedirect(payload?.tournament)
 
   return (
     <div className="container-fluid p-0">
@@ -67,11 +66,10 @@ export function PesertaForm() {
                     ) : null}
                   </div>
                 </div>
-              ) : payload?.tournament ? (
+              ) : payload ? (
                 <PesertaFormFields
                   key={`${type}:${editId ?? 'create'}:${payload.pesilat?.id ?? ''}`}
                   type={type}
-                  tournamentId={payload.tournament.id}
                   editId={editId}
                   options={{
                     kontingenList: payload.kontingenList,
@@ -97,7 +95,6 @@ function isPesertaType(value: string): value is PesertaType {
 interface PesertaFormFieldsProps {
   type: PesertaType
   editId: string | null
-  tournamentId: number
   options: {
     kontingenList: PesertaOption[]
     kelasList: PesertaOption[]
@@ -107,14 +104,8 @@ interface PesertaFormFieldsProps {
   pesilat: PesertaEditRow | null
 }
 
-function PesertaFormFields({
-  type,
-  editId,
-  tournamentId: initialTournamentId,
-  options,
-  pesilat,
-}: PesertaFormFieldsProps) {
-  const [tournamentId] = useState(initialTournamentId)
+function PesertaFormFields({ type, editId, options, pesilat }: PesertaFormFieldsProps) {
+  const tid = useTid()
   const navigate = useNavigate()
   const create = useCreatePesertaMutation(type)
   const update = useUpdatePesertaMutation(type)
@@ -145,11 +136,11 @@ function PesertaFormFields({
     else body.jabatan_id = toIdOrNull(jabatan)
 
     const action = editing
-      ? update.mutateAsync({ id: editId, body, tournamentId })
-      : create.mutateAsync({ body, tournamentId })
+      ? update.mutateAsync({ id: editId, body })
+      : create.mutateAsync({ body })
 
     void action
-      .then(() => navigate({ to: listPath(type) }))
+      .then(() => navigate({ to: listPath(type), params: { tid: String(tid) } }))
       .catch((cause: unknown) => {
         setError(cause instanceof Error ? cause.message : 'Gagal menyimpan data.')
         if (cause instanceof ApiError && cause.fields) setFieldErrors(cause.fields)
@@ -297,7 +288,7 @@ function toIdOrNull(value: string): number | null {
 }
 
 function listPath(type: PesertaType) {
-  if (type === 'tanding') return '/peserta/tanding' as const
-  if (type === 'seni') return '/peserta/seni' as const
-  return '/peserta/official' as const
+  if (type === 'tanding') return '/turnamen/$tid/peserta/tanding' as const
+  if (type === 'seni') return '/turnamen/$tid/peserta/seni' as const
+  return '/turnamen/$tid/peserta/official' as const
 }
