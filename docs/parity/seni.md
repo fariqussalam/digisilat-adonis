@@ -66,6 +66,8 @@ For each row repeat Tunggal, Ganda and Regu in the fixture. Open Admin, Dewan, D
 | [ ] | Dewan saves/prints score PDF | Inspect downloaded PDF, contestant, five cards, deductions and final total; exercise print-only view and failure. | Unknown; 6 |
 | [ ] | Simulate disconnect after saved input but before acknowledgement, then retry | Exactly one deduction/penalty is counted and all windows converge after reconnect. Test same request in a second pool and concurrent judges. | Unknown; desired recovery acceptance |
 
+> Resolved 2026-12-12: see [DECISIONS.md](DECISIONS.md), which overrides the open questions below.
+
 ## Decisions and broken original paths
 
 - **Ties and ranking (phase 5/6):** If A and B both publish 456 in the same category, the original exposes scores but no Seni ranking or tiebreak rule. Decide shared place or a defined tiebreak before implementing medals; no winner can be inferred from the code.

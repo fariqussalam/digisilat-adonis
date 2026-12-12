@@ -69,6 +69,8 @@ Original six-person bracket: qualification [Ari,BYE], [Bima,Citra], [Dini,Eka], 
 
 For example final J1 red uses `1+3` = 4 and blue `2` = 2. To exercise a deduction without changing final J2 total, use red `1+3` then `-1` = 3; blue `2` = 2. Apply the totals in round 1 for each judge, then check the tables by hand. The 3–2 shown as official points is an explicit fixture choice consistent with judge preferences; the original does **not** calculate it automatically. Expected final: Ari gold, Fani silver, Citra and Eka bronze (two semifinal losers). Kontingen medal totals: Awan 1 gold, Fajar 1 silver, Cahaya and Embun 1 bronze each; Bumi and Dahan zero. Gallery, score sheet, schedule and recap must agree. Test every other reason in a fresh copy so those checks cannot alter the fixture's final placements.
 
+> Resolved 2026-12-12: see [DECISIONS.md](DECISIONS.md), which overrides the open questions below.
+
 ## Decisions and known limitations
 
 1. **Phase 3, phantom BYE:** with five entrants the original includes an empty/empty match, then resolves a phantom feeder during a read. Should the new bracket retain the same visible slots while removing phantom matches? Specify the exact 5-person preview, schedule and printable outcome before implementation.
