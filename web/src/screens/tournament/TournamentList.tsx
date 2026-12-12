@@ -1,3 +1,5 @@
+import Toast from 'react-bootstrap/Toast'
+import { useConfirm } from '../../components/Confirm'
 import { Feather } from '../../components/Feather'
 import { Link } from '@tanstack/react-router'
 import type { TournamentRow } from '@shared/tournament'
@@ -17,6 +19,7 @@ import {
  * document reload.
  */
 export function TournamentList() {
+  const confirm = useConfirm()
   const tournaments = useTournamentsQuery()
   const remove = useDeleteTournamentMutation()
   const data = useTournamentDataMutation()
@@ -48,7 +51,9 @@ export function TournamentList() {
                 </div>
               ) : null}
               {data.isSuccess && (
-                <p role="status">{data.variables.action === 'seed' ? 'Data contoh ditambahkan.' : 'Data turnamen dikosongkan.'}</p>
+                <Toast role="status" onClose={() => data.reset()} autohide delay={5000}>
+                  <Toast.Body>{data.variables.action === 'seed' ? 'Data contoh ditambahkan.' : 'Data turnamen dikosongkan.'}</Toast.Body>
+                </Toast>
               )}
               <TournamentListBody
                 tournaments={tournaments.data?.data.tournaments}
@@ -59,15 +64,15 @@ export function TournamentList() {
                 onRetry={() => void tournaments.refetch()}
                 deletingId={remove.isPending ? remove.variables : undefined}
                 busy={busy}
-                onData={(row, action) => {
+                onData={async (row, action) => {
                   const prompt = action === 'seed'
                     ? `Tambahkan data contoh ke ${row.nama}?`
                     : `Hapus semua peserta, kategori, jadwal dan hasil ${row.nama}? Turnamen tetap tersimpan.`
-                  if (window.confirm(prompt)) data.mutate({ id: row.id, action })
+                  if (await confirm(prompt)) data.mutate({ id: row.id, action })
                 }}
-                onDelete={(id) => {
+                onDelete={async (id) => {
                   data.reset()
-                  if (!window.confirm('Yakin ingin menghapus turnamen ?')) return
+                  if (!await confirm('Yakin ingin menghapus turnamen ?')) return
                   remove.mutate(id)
                 }}
               />

@@ -1,3 +1,4 @@
+import Modal from 'react-bootstrap/Modal'
 /**
  * `/turnamen/:tid/tanding/gelanggang/:n/juri` — one judge's scoring pad.
  *
@@ -520,62 +521,47 @@ export function TandingJuri() {
       </div>
 
       {modalOpen ? (
-        <>
-          <div className="modal-backdrop fade show" />
-          <div
-            className="modal fade pg-show-modal show"
-            id="modalJuri"
-            tabIndex={-1}
-            role="dialog"
-            aria-hidden="true"
-            style={{ display: 'block' }}
-            data-backdrop="true"
-          >
-            <div className="modal-dialog">
-              <div className="modal-content">
-                <div className="modal-header">
-                  <button type="button" className="close" aria-hidden="true" onClick={() => setModalOpen(false)}>
-                    ×
-                  </button>
-                  <h4 className="modal-title">Pilih Nomor Juri</h4>
-                </div>
-                <div className="modal-body">
-                  <form name="form-juri">
-                    <h5>Nomor Juri</h5>
-                    <div className="form-group">
-                      {['1', '2', '3', '4', '5'].map((slot) => (
-                        <div className="radio tanding-juri-radio" key={slot}>
-                          <label>
-                            <input
-                              type="radio"
-                              name="nomor-juri"
-                              value={slot}
-                              checked={modalSelection === slot}
-                              onChange={() => setModalSelection(slot)}
-                            />
-                            Juri {slot}
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                  </form>
-                </div>
-                <div className="modal-footer">
-                  <button type="button" className="btn btn-default" onClick={() => setModalOpen(false)}>
-                    Tutup
-                  </button>
-                  <button
-                    type="button"
-                    className="js-tanding-juri-modal-submit btn btn-success"
-                    onClick={confirmSlot}
-                  >
-                    Mulai
-                  </button>
-                </div>
-              </div>
-            </div>
+        <Modal show animation={false} id="modalJuri" aria-label="Pilih Nomor Juri" backdrop="static" keyboard={false}>
+          <div className="modal-header">
+            <button type="button" className="close" aria-hidden="true" onClick={() => setModalOpen(false)}>
+              ×
+            </button>
+            <h4 className="modal-title">Pilih Nomor Juri</h4>
           </div>
-        </>
+          <div className="modal-body">
+            <form name="form-juri">
+              <h5>Nomor Juri</h5>
+              <div className="form-group">
+                {['1', '2', '3', '4', '5'].map((slot) => (
+                  <div className="radio tanding-juri-radio" key={slot}>
+                    <label>
+                      <input
+                        type="radio"
+                        name="nomor-juri"
+                        value={slot}
+                        checked={modalSelection === slot}
+                        onChange={() => setModalSelection(slot)}
+                      />
+                      Juri {slot}
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </form>
+          </div>
+          <div className="modal-footer">
+            <button type="button" className="btn btn-default" onClick={() => setModalOpen(false)}>
+              Tutup
+            </button>
+            <button
+              type="button"
+              className="js-tanding-juri-modal-submit btn btn-success"
+              onClick={confirmSlot}
+            >
+              Mulai
+            </button>
+          </div>
+        </Modal>
       ) : null}
     </div>
   )

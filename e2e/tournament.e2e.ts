@@ -3,9 +3,8 @@
  * participants, draws and schedules through the built React app.
  * Ported from tests/modules/tournament-browser.test.ts (Puppeteer).
  */
-import { acceptDialogs, expect, expectCall, rowOf, test } from './fixtures'
+import { expect, expectCall, rowOf, test } from './fixtures'
 
-test.beforeEach(({ page }) => acceptDialogs(page))
 
 test('creates, edits and deletes without a document reload', async ({ page, apiCalls }) => {
   await page.goto('/')
@@ -36,13 +35,13 @@ test('creates, edits and deletes without a document reload', async ({ page, apiC
   await expect(created).toContainText('Bandung')
 
   await page.getByLabel('Hapus Turnamen Browser').click()
+  await page.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(page.getByText('Turnamen Browser')).toHaveCount(0)
   await expectCall(apiCalls, 'DELETE', /^\/api\/turnamen\/\d+$/)
 })
 
 test('keeps an open edit bound to its own tournament when another tab edits a different one', async ({ page, app }) => {
   const other = await page.context().newPage()
-  acceptDialogs(other)
   await other.goto('/')
   await expect(rowOf(other, 'Piala Kedua')).toBeVisible()
 
@@ -91,6 +90,7 @@ test('manages kategori and kategori seni', async ({ page, apiCalls }) => {
   await expectCall(apiCalls, 'PATCH', /^\/api\/turnamen\/5\/categories\/[A-Z]+\/\d+$/)
 
   await page.getByLabel('Hapus Kontingen Browser Edit').click()
+  await page.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(page.getByText('Kontingen Browser Edit')).toHaveCount(0)
   await expectCall(apiCalls, 'DELETE', /^\/api\/turnamen\/5\/categories\/[A-Z]+\/\d+$/)
 
@@ -101,6 +101,7 @@ test('manages kategori and kategori seni', async ({ page, apiCalls }) => {
   await page.getByPlaceholder('Cari kategori seni…').fill('Seni Browser Uji')
   await expect(page.getByLabel('Hapus Seni Browser Uji')).toBeVisible()
   await page.getByLabel('Hapus Seni Browser Uji').click()
+  await page.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(page.getByText('Seni Browser Uji')).toHaveCount(0)
 })
 
@@ -124,6 +125,7 @@ test('manages individual and group participants and officials', async ({ page, a
   await expectCall(apiCalls, 'PATCH', /^\/api\/turnamen\/5\/participants\/tanding\/\d+$/)
 
   await page.getByLabel('Hapus Peserta Browser Edit').click()
+  await page.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(page.getByText('Peserta Browser Edit')).toHaveCount(0)
   await expectCall(apiCalls, 'DELETE', /^\/api\/turnamen\/5\/participants\/tanding\/\d+$/)
 
@@ -152,6 +154,7 @@ test('manages individual and group participants and officials', async ({ page, a
   await expect(page.getByLabel('Hapus Seni Browser')).toBeVisible()
   await expectCall(apiCalls, 'POST', '/api/turnamen/5/participants/seni', 201)
   await page.getByLabel('Hapus Seni Browser').click()
+  await page.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(page.getByText('Seni Browser')).toHaveCount(0)
 
   // An official with only a name (nullable relations).
@@ -164,6 +167,7 @@ test('manages individual and group participants and officials', async ({ page, a
   await expect(page.getByLabel('Hapus Official Browser')).toBeVisible()
   await expectCall(apiCalls, 'POST', '/api/turnamen/5/participants/official', 201)
   await page.getByLabel('Hapus Official Browser').click()
+  await page.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(page.getByText('Official Browser')).toHaveCount(0)
 })
 
@@ -220,6 +224,7 @@ test('edits and resets tanding and seni schedules', async ({ page, apiCalls }) =
   await expectCall(apiCalls, 'PATCH', /^\/api\/turnamen\/5\/schedules\/tanding\/matches\/\d+$/)
 
   await page.getByRole('button', { name: 'Reset Gelanggang' }).click()
+  await page.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(page.getByText('Setup Gelanggang')).toBeVisible()
   await expectCall(apiCalls, 'POST', '/api/turnamen/5/schedules/tanding/reset')
 
@@ -237,5 +242,6 @@ test('edits and resets tanding and seni schedules', async ({ page, apiCalls }) =
   await expectCall(apiCalls, 'PATCH', /^\/api\/turnamen\/5\/schedules\/seni\/matches\/\d+$/)
 
   await page.getByRole('button', { name: 'Reset Nomor Penampil' }).click()
+  await page.getByRole('button', { name: 'Ya', exact: true }).click()
   await expectCall(apiCalls, 'POST', '/api/turnamen/5/schedules/seni/reset-penampil')
 })

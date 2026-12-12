@@ -1,3 +1,4 @@
+import Modal from 'react-bootstrap/Modal'
 /**
  * Single React replacement for `partials/pengumuman.edge` and the inline copy in
  * `tanding/dewan.edge:393-461` (spec §1.6): same Bootstrap modal classes, same
@@ -106,158 +107,143 @@ export function PengumumanPemenangModal({
   }
 
   return (
-    <>
-      <div className="modal-backdrop fade show" onClick={onClose} />
-      <div
-        className="modal fade show"
-        tabIndex={-1}
-        role="dialog"
-        aria-hidden="true"
-        aria-modal="true"
-        style={{ display: 'block' }}
-        id="modalPengumumanPemenang"
-      >
-        <div className="modal-dialog" role="document">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h5 className="modal-title">Pengumuman Pemenang</h5>
-            </div>
-            <form name="form-pengumuman-pemenang" method="POST" onSubmit={handleSubmit}>
-              <div className="modal-body">
-                <input type="hidden" name="pertandingan_id" value={String(pertandinganId)} />
-                <input type="hidden" name="url" value={currentUrl} />
-                <div className="row m-b-10">
-                  <div className="m-b-5 col-md-6">
-                    <label className="form-label">Sudut</label>
-                    <select
-                      className="form-control mb-3"
-                      name="sudut"
-                      value={sudut}
-                      onChange={(event) => setSudut(event.target.value)}
-                    >
-                      <option>{PLACEHOLDER_SUDUT}</option>
-                      {TANDING_SUDUT_LIST.map((value) => (
-                        <option key={value} value={value}>
-                          {value}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="m-b-5 col-md-6">
-                    <label className="form-label">Alasan Kemenangan</label>
-                    <select
-                      className="form-control mb-3"
-                      name="alasan_kemenangan"
-                      value={alasan}
-                      onChange={(event) => setAlasan(event.target.value)}
-                    >
-                      <option>{PLACEHOLDER_ALASAN}</option>
-                      {TANDING_ALASAN_KEMENANGAN_LIST.map((value) => (
-                        <option key={value} value={value}>
-                          {value}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div className="container-pengumuman">
-                  {menangAngka ? (
-                    <>
-                      <div className="row">
-                        <div className="mb-3 col-md-6" style={{ marginBottom: 3 }}>
-                          <label className="form-label">Poin Merah</label>
-                          <input
-                            type="number"
-                            className="form-control"
-                            name="poin_merah"
-                            value={poinMerah}
-                            onChange={(event) => setPoinMerah(event.target.value)}
-                          />
-                        </div>
-                        <div className="mb-3 col-md-6" style={{ marginBottom: 3 }}>
-                          <label className="form-label">Poin Biru</label>
-                          <input
-                            type="number"
-                            className="form-control"
-                            name="poin_biru"
-                            value={poinBiru}
-                            onChange={(event) => setPoinBiru(event.target.value)}
-                          />
-                        </div>
-                      </div>
-                      {juriSeri && juriSeri.length > 0 ? (
-                        <div className="row angka-seri" style={{ margin: 15 }}>
-                          <h4>Juri Seri</h4>
-                          {juriSeri.map((juri) => {
-                            const name = `pemenang_juri_${juri.nomor_juri}`
-                            const key = String(juri.nomor_juri)
-                            return (
-                              <div className="col-md-5" key={juri.nomor_juri}>
-                                <span>
-                                  <b>Juri {juri.nomor_juri} </b>
-                                </span>
-                                <ul>
-                                  <li>Nilai Merah = {juri.nilai_merah}</li>
-                                  <li>Hukuman Merah = {juri.hukuman_merah}</li>
-                                  <li>Nilai Biru = {juri.nilai_biru}</li>
-                                  <li>Hukuman Biru = {juri.hukuman_biru}</li>
-                                  <div className="mt-1">
-                                    <h5>Pemenang</h5>
-                                    <input
-                                      type="radio"
-                                      className="m-2"
-                                      name={name}
-                                      value="merah"
-                                      checked={pemenangJuri[key] === 'merah'}
-                                      onChange={() =>
-                                        setPemenangJuri((current) => ({ ...current, [key]: 'merah' }))
-                                      }
-                                    />
-                                    <label>Merah</label>
-                                    <input
-                                      type="radio"
-                                      className="m-2"
-                                      name={name}
-                                      value="biru"
-                                      checked={pemenangJuri[key] === 'biru'}
-                                      onChange={() =>
-                                        setPemenangJuri((current) => ({ ...current, [key]: 'biru' }))
-                                      }
-                                    />
-                                    <label>Biru</label>
-                                  </div>
-                                </ul>
-                              </div>
-                            )
-                          })}
-                        </div>
-                      ) : null}
-                    </>
-                  ) : null}
-                </div>
-                {seriError ? (
-                  <div className="alert alert-danger mb-0" role="alert">
-                    {seriError}
-                  </div>
-                ) : null}
-                {error ? (
-                  <div className="alert alert-danger mt-2 mb-0" role="alert">
-                    {error}
-                  </div>
-                ) : null}
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={onClose}>
-                  Close
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  Simpan
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+    <Modal show animation={false} id="modalPengumumanPemenang" aria-label="Pengumuman Pemenang" onHide={onClose}>
+      <div className="modal-header">
+        <h5 className="modal-title">Pengumuman Pemenang</h5>
       </div>
-    </>
+      <form name="form-pengumuman-pemenang" method="POST" onSubmit={handleSubmit}>
+        <div className="modal-body">
+          <input type="hidden" name="pertandingan_id" value={String(pertandinganId)} />
+          <input type="hidden" name="url" value={currentUrl} />
+          <div className="row m-b-10">
+            <div className="m-b-5 col-md-6">
+              <label className="form-label">Sudut</label>
+              <select
+                className="form-control mb-3"
+                name="sudut"
+                value={sudut}
+                onChange={(event) => setSudut(event.target.value)}
+              >
+                <option>{PLACEHOLDER_SUDUT}</option>
+                {TANDING_SUDUT_LIST.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="m-b-5 col-md-6">
+              <label className="form-label">Alasan Kemenangan</label>
+              <select
+                className="form-control mb-3"
+                name="alasan_kemenangan"
+                value={alasan}
+                onChange={(event) => setAlasan(event.target.value)}
+              >
+                <option>{PLACEHOLDER_ALASAN}</option>
+                {TANDING_ALASAN_KEMENANGAN_LIST.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="container-pengumuman">
+            {menangAngka ? (
+              <>
+                <div className="row">
+                  <div className="mb-3 col-md-6" style={{ marginBottom: 3 }}>
+                    <label className="form-label">Poin Merah</label>
+                    <input
+                      type="number"
+                      className="form-control"
+                      name="poin_merah"
+                      value={poinMerah}
+                      onChange={(event) => setPoinMerah(event.target.value)}
+                    />
+                  </div>
+                  <div className="mb-3 col-md-6" style={{ marginBottom: 3 }}>
+                    <label className="form-label">Poin Biru</label>
+                    <input
+                      type="number"
+                      className="form-control"
+                      name="poin_biru"
+                      value={poinBiru}
+                      onChange={(event) => setPoinBiru(event.target.value)}
+                    />
+                  </div>
+                </div>
+                {juriSeri && juriSeri.length > 0 ? (
+                  <div className="row angka-seri" style={{ margin: 15 }}>
+                    <h4>Juri Seri</h4>
+                    {juriSeri.map((juri) => {
+                      const name = `pemenang_juri_${juri.nomor_juri}`
+                      const key = String(juri.nomor_juri)
+                      return (
+                        <div className="col-md-5" key={juri.nomor_juri}>
+                          <span>
+                            <b>Juri {juri.nomor_juri} </b>
+                          </span>
+                          <ul>
+                            <li>Nilai Merah = {juri.nilai_merah}</li>
+                            <li>Hukuman Merah = {juri.hukuman_merah}</li>
+                            <li>Nilai Biru = {juri.nilai_biru}</li>
+                            <li>Hukuman Biru = {juri.hukuman_biru}</li>
+                            <div className="mt-1">
+                              <h5>Pemenang</h5>
+                              <input
+                                type="radio"
+                                className="m-2"
+                                name={name}
+                                value="merah"
+                                checked={pemenangJuri[key] === 'merah'}
+                                onChange={() =>
+                                  setPemenangJuri((current) => ({ ...current, [key]: 'merah' }))
+                                }
+                              />
+                              <label>Merah</label>
+                              <input
+                                type="radio"
+                                className="m-2"
+                                name={name}
+                                value="biru"
+                                checked={pemenangJuri[key] === 'biru'}
+                                onChange={() =>
+                                  setPemenangJuri((current) => ({ ...current, [key]: 'biru' }))
+                                }
+                              />
+                              <label>Biru</label>
+                            </div>
+                          </ul>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+          {seriError ? (
+            <div className="alert alert-danger mb-0" role="alert">
+              {seriError}
+            </div>
+          ) : null}
+          {error ? (
+            <div className="alert alert-danger mt-2 mb-0" role="alert">
+              {error}
+            </div>
+          ) : null}
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Close
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
+            Simpan
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }

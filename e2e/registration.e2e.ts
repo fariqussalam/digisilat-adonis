@@ -4,12 +4,11 @@
  * opened under tournament A that save only into A, never into B.
  * Ported from tests/modules/registration-browser.test.ts (Puppeteer).
  */
-import { acceptDialogs, expect, test } from './fixtures'
+import { expect, test } from './fixtures'
 
 test.use({ appData: 'empty' })
 
 test('creates categories and participants, reports errors and keeps each form on its own tournament', async ({ page, app }) => {
-  acceptDialogs(page)
   const a = (await app.json('POST', '/api/turnamen', { nama: 'Piala Contoh', tempat: 'Jakarta', waktu: '2026' })).data.tournament.id as number
   const b = (await app.json('POST', '/api/turnamen', { nama: 'Piala Kedua', tempat: 'Bandung', waktu: '2026' })).data.tournament.id as number
 
@@ -77,6 +76,7 @@ test('creates categories and participants, reports errors and keeps each form on
   await page.locator('#nama').fill('Fani Edit')
   await page.locator('button[type=submit]').click()
   await page.getByLabel('Hapus Fani Edit').click()
+  await page.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(page.getByLabel('Edit Fani Edit')).toHaveCount(0)
   await page.reload()
   await expect(page.getByLabel('Edit Gita')).toBeVisible()

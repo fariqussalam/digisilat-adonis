@@ -3,7 +3,7 @@
  * saves, cancelled delete, and two tabs whose edits each stay on their own
  * tournament.
  */
-import { acceptDialogs, expect, rowOf, test } from './fixtures'
+import { expect, rowOf, test } from './fixtures'
 
 test.use({ appData: 'empty' })
 
@@ -33,13 +33,10 @@ test('retains invalid input, saves an edit, and cancels deletion', async ({ page
 
   // Cancelling the confirm keeps the tournament, also after reload.
   await page.goto('/')
-  let prompt = ''
-  page.once('dialog', (dialog) => {
-    prompt = dialog.message()
-    void dialog.dismiss()
-  })
   await page.getByLabel('Hapus Turnamen Sintetis').click()
-  await expect.poll(() => prompt).toContain('menghapus')
+  const confirm = page.getByRole('dialog', { name: 'Konfirmasi' })
+  await expect(confirm).toContainText('menghapus')
+  await confirm.getByText('Batal').click()
   await expect(editLink).toBeVisible()
   await page.reload()
   await expect(editLink).toBeVisible()
@@ -48,8 +45,6 @@ test('retains invalid input, saves an edit, and cancels deletion', async ({ page
 test('isolates two tournaments across tabs, clear, reload and delete', async ({ page }) => {
   const tab = page
   const other = await page.context().newPage()
-  acceptDialogs(tab)
-  acceptDialogs(other)
 
   for (const name of ['Piala Contoh', 'Piala Kedua']) {
     await tab.goto('/turnamen/baru')
@@ -69,8 +64,10 @@ test('isolates two tournaments across tabs, clear, reload and delete', async ({ 
 
   // Sample data can be added once.
   await a.locator('.btn-outline-primary').click()
+  await tab.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(tab.getByText('Data contoh ditambahkan.')).toBeVisible()
   await a.locator('.btn-outline-primary').click()
+  await tab.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(tab.getByRole('alert')).toContainText('sudah memiliki data')
 
   // A's edit form stays bound to A while B is edited in another tab.
@@ -91,8 +88,10 @@ test('isolates two tournaments across tabs, clear, reload and delete', async ({ 
 
   // Clearing A empties its entries; deleting A leaves B intact.
   await a.locator('.btn-outline-danger').click()
+  await tab.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(tab.getByText('Data turnamen dikosongkan.')).toBeVisible()
   await a.locator('.btn-danger').click()
+  await tab.getByRole('button', { name: 'Ya', exact: true }).click()
   await expect(a).toHaveCount(0)
   await tab.reload()
   await expect(b).toContainText('Bekasi')

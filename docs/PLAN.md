@@ -60,7 +60,7 @@ Each step is one commit that leaves the app running.
 - [x] Eden client everywhere; hand-written API client deleted. Typing gaps left: `/participants/:type` returns one union for all types (screens cast), and `/live/token` returns `Response | { data }` (client casts).
 - [x] `routes/` + `handlers/` + `service/`; drop `domain/` and the per-area `modules/` (left: `modules/api.ts`, `errors.ts`, `http.ts`, `outputs.ts`).
 - [x] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
-- [ ] Dialog/toast library; one shared table component.
+- [x] Dialog/toast library; one shared table component.
 - [ ] Print pages for jadwal, bagan, rekap, match result; Excel in code; drop templates, docx, puppeteer.
 - [ ] Bracket: proper single elimination; bracket template in TS; bracket renderer library; simple draw.
 - [ ] One Flashwright run of a full Tanding + Seni tournament from an empty database.

@@ -1,3 +1,5 @@
+import Modal from 'react-bootstrap/Modal'
+import { useConfirm } from '../../components/Confirm'
 import { Feather } from '../../components/Feather'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -43,6 +45,7 @@ interface KategoriDialogState {
 }
 
 export function KategoriList() {
+  const confirm = useConfirm()
   const query = useCategoriesQuery()
   const createCategory = useCreateCategoryMutation()
   const updateCategory = useUpdateCategoryMutation()
@@ -96,7 +99,7 @@ export function KategoriList() {
 
   async function deleteKategori(type: KategoriType, row: KategoriMasterRow | KategoriSeniRow) {
     // Same copy as the legacy `vex.dialog.confirm`.
-    if (!activeTournament || !window.confirm('Yakin ingin menghapus data ?')) return
+    if (!activeTournament || !await confirm('Yakin ingin menghapus data ?')) return
     setError(null)
     try {
       await deleteCategory.mutateAsync({ type, id: row.id })
@@ -414,53 +417,44 @@ function KategoriDialog({ state, busy, error, onClose, onSubmit }: KategoriDialo
   }
 
   return (
-    <div
-      className="modal fade show d-block"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
-      onClick={onClose}
-    >
-      <div className="modal-dialog" role="document" onClick={(event) => event.stopPropagation()}>
-        <form className="modal-content" onSubmit={handleSubmit}>
-          <div className="modal-header">
-            <h5 className="modal-title">{title}</h5>
-            <button type="button" className="close" aria-label="Tutup" onClick={onClose}>
-              <span aria-hidden="true">&times;</span>
-            </button>
-          </div>
-          <div className="modal-body">
-            {error ? (
-              <div className="alert alert-danger" role="alert">
-                <div className="alert-message">{error}</div>
-              </div>
-            ) : null}
-            <input type="hidden" name="type" value={state.type} />
-            <label className="form-label" htmlFor="kategori-dialog-nama">
-              Nama
-            </label>
-            <input
-              type="text"
-              className="form-control"
-              id="kategori-dialog-nama"
-              name="nama"
-              value={nama}
-              onChange={(event) => setNama(event.target.value)}
-              autoFocus
-              required
-            />
-          </div>
-          <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>
-              Kembali
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              Simpan
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Modal show animation={false} aria-label={title} onHide={onClose}>
+      <form onSubmit={handleSubmit}>
+        <div className="modal-header">
+          <h5 className="modal-title">{title}</h5>
+          <button type="button" className="close" aria-label="Tutup" onClick={onClose}>
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <div className="modal-body">
+          {error ? (
+            <div className="alert alert-danger" role="alert">
+              <div className="alert-message">{error}</div>
+            </div>
+          ) : null}
+          <input type="hidden" name="type" value={state.type} />
+          <label className="form-label" htmlFor="kategori-dialog-nama">
+            Nama
+          </label>
+          <input
+            type="text"
+            className="form-control"
+            id="kategori-dialog-nama"
+            name="nama"
+            value={nama}
+            onChange={(event) => setNama(event.target.value)}
+            autoFocus
+            required
+          />
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Kembali
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            Simpan
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }

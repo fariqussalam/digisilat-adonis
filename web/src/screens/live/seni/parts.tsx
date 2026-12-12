@@ -1,3 +1,4 @@
+import Modal from 'react-bootstrap/Modal'
 /**
  * Small presentational parts shared by the seni role screens. The markup keeps
  * the legacy Bootstrap 3 classes and the tournament header layout; the only
@@ -190,36 +191,22 @@ export function LiveModal({
 }) {
   if (!open) return null
   return (
-    <>
-      <div
-        className={['modal fade pg-show-modal in', className].filter(Boolean).join(' ')}
-        id={id}
-        tabIndex={-1}
-        role="dialog"
-        aria-hidden={false}
-        style={{ display: 'block' }}
-      >
-        <div className="modal-dialog">
-          <div className="modal-content">
-            <div className="modal-header">
-              <button type="button" className="close" onClick={onClose} aria-hidden="true">
-                &times;
-              </button>
-              <h4 className="modal-title">{title}</h4>
-            </div>
-            <div className="modal-body">{children}</div>
-            <div className="modal-footer">
-              {footer ?? (
-                <button type="button" className="btn btn-info" onClick={onClose}>
-                  OK
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+    <Modal show animation={false} id={id} className={className} aria-label={title} backdrop="static" keyboard={false}>
+      <div className="modal-header">
+        <button type="button" className="close" onClick={onClose} aria-hidden="true">
+          &times;
+        </button>
+        <h4 className="modal-title">{title}</h4>
       </div>
-      <div className="modal-backdrop fade in" />
-    </>
+      <div className="modal-body">{children}</div>
+      <div className="modal-footer">
+        {footer ?? (
+          <button type="button" className="btn btn-info" onClick={onClose}>
+            OK
+          </button>
+        )}
+      </div>
+    </Modal>
   )
 }
 

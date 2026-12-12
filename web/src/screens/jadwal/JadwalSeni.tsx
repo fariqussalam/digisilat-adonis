@@ -1,3 +1,4 @@
+import { useConfirm } from '../../components/Confirm'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { JadwalSeniScreen, SeniMatchRow } from '@shared/jadwal'
@@ -14,7 +15,7 @@ import { api, unwrap } from '../../lib/eden'
 import { apiBase, pageBase, useTid } from '../../lib/tournament'
 import {
   ActionError,
-  LegacyDialog,
+  ScheduleDialog,
   ScreenError,
   ScreenLoading,
   orDash,
@@ -55,6 +56,7 @@ function seniSearch(row: SeniMatchRow): string {
  * recommends — the selected value sent to the server is unchanged.
  */
 export function JadwalSeni() {
+  const confirm = useConfirm()
   const tid = useTid()
   const [kategori] = useState(() => queryValue('kategori'))
   const query = useJadwalSeniQuery(kategori)
@@ -67,8 +69,8 @@ export function JadwalSeni() {
   const [aturan, setAturan] = useState<SeniMatchRow | null>(null)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
 
-  const handleGenerate = () => {
-    const confirmed = window.confirm(
+  const handleGenerate = async () => {
+    const confirmed = await confirm(
       'Perhatian\nApabila Jadwal Telah Dibuat Maka Undian Sudah Tidak Bisa Diubah',
     )
     if (!confirmed) return
@@ -111,8 +113,8 @@ export function JadwalSeni() {
       )
   }
 
-  const handleResetPools = () => {
-    if (!window.confirm('Yakin ingin mereset pool ?')) return
+  const handleResetPools = async () => {
+    if (!await confirm('Yakin ingin mereset pool ?')) return
     setScheduleError(null)
     void resetPools
       .mutateAsync()
@@ -121,8 +123,8 @@ export function JadwalSeni() {
       )
   }
 
-  const handleResetPerformers = () => {
-    if (!window.confirm('Yakin ingin mereset nomor penampil ?')) return
+  const handleResetPerformers = async () => {
+    if (!await confirm('Yakin ingin mereset nomor penampil ?')) return
     setScheduleError(null)
     void resetPerformers
       .mutateAsync()
@@ -345,7 +347,7 @@ export function JadwalSeni() {
       )}
 
       {aturan ? (
-        <LegacyDialog
+        <ScheduleDialog
           title="Atur Nomor Pool"
           busy={action.busy}
           error={action.error}
@@ -386,7 +388,7 @@ export function JadwalSeni() {
               ))}
             </select>
           </div>
-        </LegacyDialog>
+        </ScheduleDialog>
       ) : null}
     </div>
   )

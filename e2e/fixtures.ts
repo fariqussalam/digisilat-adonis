@@ -114,11 +114,6 @@ export const test = base.extend<Fixtures>({
 
 export { expect }
 
-/** Accept every confirm/alert on this page (the app confirms destructive actions). */
-export function acceptDialogs(page: Page): void {
-  page.on('dialog', (dialog) => void dialog.accept())
-}
-
 /** Wait until a matching API call has been observed. */
 export async function expectCall(calls: ApiCall[], method: string, url: string | RegExp, status = 200) {
   await expect

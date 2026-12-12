@@ -1,3 +1,4 @@
+import Modal from 'react-bootstrap/Modal'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 
@@ -85,7 +86,7 @@ export function useScheduleAction(): ScheduleAction {
   return { busy, error, run, clearError: () => setError(null) }
 }
 
-interface LegacyDialogProps {
+interface ScheduleDialogProps {
   title: string
   children: ReactNode
   busy: boolean
@@ -100,14 +101,14 @@ interface LegacyDialogProps {
  * markup below keeps the form field names and labels, which are the contract
  * with the handlers.
  */
-export function LegacyDialog({
+export function ScheduleDialog({
   title,
   children,
   busy,
   error,
   onCancel,
   onSubmit,
-}: LegacyDialogProps) {
+}: ScheduleDialogProps) {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const values: Record<string, string> = {}
@@ -119,46 +120,31 @@ export function LegacyDialog({
   }
 
   return (
-    <>
-      <div className="modal-backdrop fade show" />
-      <div
-        className="modal fade show d-block"
-        role="dialog"
-        aria-modal="true"
-        tabIndex={-1}
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) onCancel()
-        }}
-      >
-        <div className="modal-dialog modal-dialog-centered" role="document">
-          <div className="modal-content">
-            <form onSubmit={handleSubmit}>
-              <div className="modal-header">
-                <h5 className="modal-title">{title}</h5>
-                <button type="button" className="close" aria-label="Tutup" onClick={onCancel}>
-                  <span aria-hidden="true">&times;</span>
-                </button>
-              </div>
-              <div className="modal-body">
-                {error ? (
-                  <div className="alert alert-danger py-2" role="alert">
-                    {error}
-                  </div>
-                ) : null}
-                {children}
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={busy}>
-                  {busy ? 'Menyimpan…' : 'OK'}
-                </button>
-              </div>
-            </form>
-          </div>
+    <Modal show animation={false} centered aria-label={title} onHide={onCancel}>
+      <form onSubmit={handleSubmit}>
+        <div className="modal-header">
+          <h5 className="modal-title">{title}</h5>
+          <button type="button" className="close" aria-label="Tutup" onClick={onCancel}>
+            <span aria-hidden="true">&times;</span>
+          </button>
         </div>
-      </div>
-    </>
+        <div className="modal-body">
+          {error ? (
+            <div className="alert alert-danger py-2" role="alert">
+              {error}
+            </div>
+          ) : null}
+          {children}
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {busy ? 'Menyimpan…' : 'OK'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }

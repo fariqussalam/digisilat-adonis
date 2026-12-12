@@ -1,3 +1,4 @@
+import { useConfirm } from '../../components/Confirm'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { JadwalTandingScreen, TandingMatchRow, TandingPeserta } from '@shared/jadwal'
@@ -13,7 +14,7 @@ import { api, unwrap } from '../../lib/eden'
 import { apiBase, pageBase, useTid } from '../../lib/tournament'
 import {
   ActionError,
-  LegacyDialog,
+  ScheduleDialog,
   ScreenError,
   ScreenLoading,
   orDash,
@@ -68,7 +69,7 @@ function rowSearch(row: TandingMatchRow): string {
  *   `BYE`) and the start/stop match button.
  *
  * The DataTables widget is replaced by the shared `DataTable`; the vex "Atur"
- * dialog and the `$.ajax` start/stop calls become `LegacyDialog` +
+ * dialog and the `$.ajax` start/stop calls become `ScheduleDialog` +
  * `postLegacyJson`. The bracket preview (`.js-bracket-info-wrapper`,
  * `jquery.bracket`) is intentionally **not** ported here: the React bracket is
  * the shared `web/src/components/bracket/**` component owned by the undian
@@ -76,6 +77,7 @@ function rowSearch(row: TandingMatchRow): string {
  * action below is unchanged.
  */
 export function JadwalTanding() {
+  const confirm = useConfirm()
   const tid = useTid()
   const [kelas] = useState(() => queryValue('kelas'))
   const query = useJadwalTandingQuery(kelas)
@@ -87,8 +89,8 @@ export function JadwalTanding() {
   const [aturan, setAturan] = useState<TandingMatchRow | null>(null)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
 
-  const handleGenerate = () => {
-    const confirmed = window.confirm(
+  const handleGenerate = async () => {
+    const confirmed = await confirm(
       'Perhatian\nApabila Jadwal Telah Dibuat Maka Undian Sudah Tidak Bisa Diubah',
     )
     if (!confirmed) return
@@ -111,8 +113,8 @@ export function JadwalTanding() {
       )
   }
 
-  const handleReset = () => {
-    if (!window.confirm('Yakin ingin mereset jadwal gelanggang ?')) return
+  const handleReset = async () => {
+    if (!await confirm('Yakin ingin mereset jadwal gelanggang ?')) return
     setScheduleError(null)
     void reset
       .mutateAsync()
@@ -322,7 +324,7 @@ export function JadwalTanding() {
       )}
 
       {aturan ? (
-        <LegacyDialog
+        <ScheduleDialog
           title="Atur Nomor Partai dan Nomor Gelanggang"
           busy={action.busy}
           error={action.error}
@@ -363,7 +365,7 @@ export function JadwalTanding() {
               ))}
             </select>
           </div>
-        </LegacyDialog>
+        </ScheduleDialog>
       ) : null}
     </div>
   )
