@@ -16,7 +16,7 @@
  * from its name, across **all** tournaments (no tournament filter, audit 01
  * §10.4), and answers `{"success":true,"count":N}`.
  */
-import { asc } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import { db as appDb, type Db } from '../db/client'
 import {
   createJabatan,
@@ -41,7 +41,21 @@ import {
   updateKontingen,
   type KategoriGroup,
 } from '../db/repos'
-import type { Jabatan, KategoriSeni, Kelas, Kontingen } from '../db/schema'
+import {
+  jabatan,
+  kelas,
+  kontingen,
+  officials,
+  pertandingan,
+  pertandinganSeni,
+  pesilat,
+  pesilatSeni,
+  undian,
+  type Jabatan,
+  type KategoriSeni,
+  type Kelas,
+  type Kontingen,
+} from '../db/schema'
 
 export type KategoriType = 'KONTINGEN' | 'KELAS' | 'SENI' | 'JABATAN'
 
@@ -99,6 +113,94 @@ export function getKelasList(tournamentId: number, database: Db = appDb()): Kela
 
 export function getKontingenList(tournamentId: number, database: Db = appDb()): Kontingen[] {
   return listKategori(tournamentId, database)[0].list
+}
+
+/* ------------------------------------------------------------------------- */
+/* create / update / delete (all four types)                                  */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * A category that other rows reference cannot be deleted.
+ *
+ * Why this exists: the clean schema declares `pesilat.kelas_id`,
+ * `pesilat.kontingen_id`, `undian.kelas_id`, `pertandingan.kelas_id` and their
+ * seni equivalents with `ON DELETE CASCADE`. Legacy ran with `foreign_keys=0`,
+ * so deleting a category left dangling participant rows; the rewrite silently
+ * deletes those participants (and, through `pertandingan`, their draws and
+ * scores). That is destructive and not a rule anyone chose. The domain refuses
+ * the delete instead; the HTTP layer maps this error to `409 CONFLICT`.
+ */
+export class KategoriInUseError extends Error {
+  readonly type: KategoriType
+  readonly id: number
+  readonly dependent: string
+
+  constructor(type: KategoriType, id: number, dependent: string) {
+    super(`Kategori masih dipakai oleh data ${dependent} dan tidak dapat dihapus.`)
+    this.name = 'KategoriInUseError'
+    this.type = type
+    this.id = id
+    this.dependent = dependent
+  }
+}
+
+/** Throw `KategoriInUseError` when a master row still has references. */
+export function assertKategoriNotInUse(
+  type: KategoriType,
+  id: number,
+  database: Db = appDb(),
+): void {
+  const dependent = findDependent(type, id, database)
+  if (dependent !== null) throw new KategoriInUseError(type, id, dependent)
+}
+
+function findDependent(type: KategoriType, id: number, database: Db): string | null {
+  switch (type) {
+    case 'KONTINGEN':
+      if (has(database, pesilat, pesilat.kontingen_id, id)) return 'peserta tanding'
+      if (has(database, pesilatSeni, pesilatSeni.kontingen_id, id)) return 'peserta seni'
+      if (has(database, officials, officials.kontingen_id, id)) return 'official'
+      return null
+    case 'KELAS':
+      if (has(database, pesilat, pesilat.kelas_id, id)) return 'peserta tanding'
+      if (has(database, undian, undian.kelas_id, id)) return 'undian'
+      if (has(database, pertandingan, pertandingan.kelas_id, id)) return 'pertandingan'
+      return null
+    case 'SENI':
+      if (has(database, pesilatSeni, pesilatSeni.kategori_seni_id, id)) return 'peserta seni'
+      if (has(database, undian, undian.kategori_seni_id, id)) return 'undian'
+      if (has(database, pertandinganSeni, pertandinganSeni.kategori_id, id)) return 'pertandingan seni'
+      return null
+    case 'JABATAN':
+      if (has(database, officials, officials.jabatan_id, id)) return 'official'
+      return null
+  }
+}
+
+function has(
+  database: Db,
+  table: typeof pesilat | typeof pesilatSeni | typeof officials | typeof undian | typeof pertandingan | typeof pertandinganSeni,
+  column:
+    | typeof pesilat.kontingen_id
+    | typeof pesilat.kelas_id
+    | typeof pesilatSeni.kontingen_id
+    | typeof pesilatSeni.kategori_seni_id
+    | typeof officials.kontingen_id
+    | typeof officials.jabatan_id
+    | typeof undian.kelas_id
+    | typeof undian.kategori_seni_id
+    | typeof pertandingan.kelas_id
+    | typeof pertandinganSeni.kategori_id,
+  id: number,
+): boolean {
+  return (
+    database
+      .select({ id: table.id })
+      .from(table)
+      .where(eq(column, id))
+      .limit(1)
+      .get() !== undefined
+  )
 }
 
 /* ------------------------------------------------------------------------- */
@@ -166,16 +268,19 @@ export function deleteKategori(
 ): boolean {
   const id = toId(input.id)
   if (id === null) return false
-
+  if (input.type === 'KONTINGEN' || input.type === 'KELAS' || input.type === 'SENI' || input.type === 'JABATAN') {
+    if (!findRowForType(input.type, id, database)) return false
+    assertKategoriNotInUse(input.type, id, database)
+  }
   switch (input.type) {
     case 'KONTINGEN':
-      return findKontingen(id, database) ? deleteKontingen(id, database) : false
+      return deleteKontingen(id, database)
     case 'KELAS':
-      return findKelas(id, database) ? deleteKelas(id, database) : false
+      return deleteKelas(id, database)
     case 'SENI':
-      return findKategoriSeni(id, database) ? deleteKategoriSeni(id, database) : false
+      return deleteKategoriSeni(id, database)
     case 'JABATAN':
-      return findJabatan(id, database) ? deleteJabatan(id, database) : false
+      return deleteJabatan(id, database)
     default:
       throw new Error(`unknown kategori type: ${String(input.type)}`)
   }
@@ -234,6 +339,7 @@ export function deleteKategoriSeniRecord(id: number | string, database: Db = app
   const numeric = toId(id)
   const existing = numeric === null ? undefined : findKategoriSeni(numeric, database)
   if (!existing) throw new Error(`kategori_seni not found: ${String(id)}`)
+  assertKategoriNotInUse('SENI', numeric!, database)
   deleteKategoriSeni(numeric!, database)
   return existing
 }
@@ -267,6 +373,19 @@ export function manualUpdateKategoriSeni(database: Db = appDb()): number {
 /* ------------------------------------------------------------------------- */
 /* helpers                                                                    */
 /* ------------------------------------------------------------------------- */
+
+function findRowForType(type: KategoriType, id: number, database: Db): KategoriRow | undefined {
+  switch (type) {
+    case 'KONTINGEN':
+      return findKontingen(id, database)
+    case 'KELAS':
+      return findKelas(id, database)
+    case 'SENI':
+      return findKategoriSeni(id, database)
+    case 'JABATAN':
+      return findJabatan(id, database)
+  }
+}
 
 function toId(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null

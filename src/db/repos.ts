@@ -27,7 +27,6 @@ import {
   kelas,
   kontingen,
   kualifikasi,
-  legacyRef,
   officials,
   pertandingan,
   pertandinganSeni,
@@ -1578,28 +1577,6 @@ export function setSetting(settingType: string, value: string, database: Db = ap
 /* Legacy reference salvage                                                   */
 /* ------------------------------------------------------------------------- */
 
-/**
- * Read a value the frozen payload still expects even though the parent row was
- * hard-deleted (e.g. `kontingen#5.tournament_id = 3`). The clean FK graph keeps
- * the reference NULL; the payload composer prints the legacy value.
- */
-export function getLegacyRef(entity: string, rowId: number, field: string, database: Db = appDb()): number | null {
-  return (
-    database
-      .select({ value: legacyRef.value })
-      .from(legacyRef)
-      .where(and(eq(legacyRef.entity, entity), eq(legacyRef.row_id, rowId), eq(legacyRef.field, field)))
-      .get()?.value ?? null
-  )
-}
-
-/** Kontingen row with the legacy `tournament_id` restored for JSON payloads. */
-export function kontingenForPayload(id: number, database: Db = appDb()): Record<string, unknown> | null {
-  const row = findKontingen(id, database)
-  if (!row) return null
-  const legacyTournamentId = getLegacyRef('kontingen', row.id, 'tournament_id', database)
-  return { ...row, tournament_id: legacyTournamentId ?? row.tournament_id }
-}
 
 /* ------------------------------------------------------------------------- */
 /* Misc helpers used by services                                              */

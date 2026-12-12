@@ -70,8 +70,6 @@ import {
   updatePertandinganSeni,
 } from '../db/repos'
 import type { KategoriSeni, PertandinganSeni } from '../db/schema'
-import { registerRealtimeServices } from '../realtime/handlers'
-import type { SeniPayload as RealtimeSeniPayload } from '../realtime/contract'
 import {
   GANDA_HUKUMAN_KEYS,
   daftarNilaiRegu,
@@ -526,50 +524,4 @@ export async function seniPengumumanSkor(
   })
 
   return composeLivePayload(pertandinganId, database)
-}
-
-/* ------------------------------------------------------------------------- */
-/* Realtime seam registration (P5)                                            */
-/* ------------------------------------------------------------------------- */
-
-/**
- * Cast helper: the domain payload (`src/domain/payloads/seni.ts`) is the frozen
- * legacy document; the realtime contract mirrors it with slightly tighter
- * literal types (and booleans instead of the DB's 0/1). The composer, not this
- * cast, is the parity authority.
- */
-function toRealtimePayload(payload: DomainSeniPayload | null): RealtimeSeniPayload | null {
-  return payload as unknown as RealtimeSeniPayload | null
-}
-
-/**
- * Attach the seni services to the realtime seam (`src/realtime/handlers.ts`).
- *
- * Called once at handler-module load (`src/http/handlers/seni.ts`), i.e. after
- * the app has imported every handler file and before the first request/socket
- * event; the server's `createRealtime()` may boot before or after this call
- * because the registry is read at event time.
- */
-export function registerSeniRealtime(): void {
-  registerRealtimeServices({
-    getSeniMatchData: async (pertandinganId) => toRealtimePayload(await getSeniMatchData(pertandinganId)),
-    inputSkorPengurangan: async (pertandinganId, nomorJuri, nilai) =>
-      toRealtimePayload(await inputSkorPengurangan(pertandinganId, nomorJuri, nilai)),
-    inputSkorKemantapan: async (pertandinganId, nomorJuri, nilai) =>
-      toRealtimePayload(await inputSkorKemantapan(pertandinganId, nomorJuri, nilai)),
-    inputSkorHukuman: async (pertandinganId, nomorJuri, hukuman) =>
-      toRealtimePayload(await inputSkorHukuman(pertandinganId, nomorJuri, hukuman)),
-    hapusSkorHukuman: async (pertandinganId, nomorJuri) =>
-      toRealtimePayload(await hapusSkorHukuman(pertandinganId, nomorJuri)),
-    setDiskualifikasi: async (pertandinganId, nomorJuri) =>
-      toRealtimePayload(await setDiskualifikasi(pertandinganId, nomorJuri)),
-    seniPengumumanSkor: async (pertandinganId, type) =>
-      toRealtimePayload(await seniPengumumanSkor(pertandinganId, type)),
-    inputSkorGanda: async (pertandinganId, nomorJuri, nilai, kategoriNilai) =>
-      toRealtimePayload(await inputSkorGanda(pertandinganId, nomorJuri, nilai, kategoriNilai)),
-    inputSkorHukumanGanda: async (pertandinganId, nomorJuri, kategori) =>
-      toRealtimePayload(await inputSkorHukumanGanda(pertandinganId, nomorJuri, kategori)),
-    hapusSkorHukumanGanda: async (pertandinganId, nomorJuri) =>
-      toRealtimePayload(await hapusSkorHukumanGanda(pertandinganId, nomorJuri)),
-  })
 }

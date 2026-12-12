@@ -16,6 +16,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@playwright/test": "npm:flashwright-test@^1.64.1-flashwright.14",
         "@types/bun": "latest",
         "drizzle-kit": "0.31.11",
         "socket.io-client": "4.8.4",
@@ -87,6 +88,8 @@
     "@fast-csv/format": ["@fast-csv/format@4.3.5", "", { "dependencies": { "@types/node": "^14.0.1", "lodash.escaperegexp": "^4.1.2", "lodash.isboolean": "^3.0.3", "lodash.isequal": "^4.5.0", "lodash.isfunction": "^3.0.9", "lodash.isnil": "^4.0.0" } }, "sha512-8iRn6QF3I8Ak78lNAa+Gdl5MJJBM5vRHivFtMRUWINdevNo00K7OXxS2PshawLKTejVwieIlPmK5YlLu6w4u8A=="],
 
     "@fast-csv/parse": ["@fast-csv/parse@4.3.6", "", { "dependencies": { "@types/node": "^14.0.1", "lodash.escaperegexp": "^4.1.2", "lodash.groupby": "^4.6.0", "lodash.isfunction": "^3.0.9", "lodash.isnil": "^4.0.0", "lodash.isundefined": "^3.0.1", "lodash.uniq": "^4.5.0" } }, "sha512-uRsLYksqpbDmWaSmzvJcuApSEe38+6NQZBUsuAyMZKqHxH0g1wcJgsKUvN3WC8tewaqFjBMMGrkHmC+T7k8LvA=="],
+
+    "@playwright/test": ["flashwright-test@1.64.1-flashwright.14", "", { "dependencies": { "playwright": "npm:flashwright@1.64.1-flashwright.14" }, "bin": { "playwright": "cli.js" } }, "sha512-KzRB3uiHK+AfSoY/LIVLVCoi0c98+K7mE3xw11QYUlMDMGq1w500W9jI1vPc+70gdI+SVP7q/vbD/Tb4MHpOig=="],
 
     "@puppeteer/browsers": ["@puppeteer/browsers@3.3.2", "", { "dependencies": { "modern-tar": "^0.8.7", "yargs": "^18.0.0" }, "peerDependencies": { "proxy-agent": ">=8.0.1", "yauzl": "^2.10.0 || ^3.4.0" }, "optionalPeers": ["proxy-agent", "yauzl"], "bin": { "browsers": "lib/main-cli.js" } }, "sha512-1rWoNCQQycUgZX0Wtn3yQBO58zxFaQa6DXMXLHZC4lNPpS5SJ1FDEzdl5iNf6d4TXERXdAl9j7aw1h8it8VqFA=="],
 
@@ -433,6 +436,10 @@
     "pako": ["pako@1.0.11", "", {}, "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw=="],
 
     "path-is-absolute": ["path-is-absolute@1.0.1", "", {}, "sha512-AVbw3UJ2e9bq64vSaS9Am0fje1Pa8pbGqTTsmXfaIiMpnr5DlDhfJOuLj9Sf95ZPVDAUerDfEk88MPmPe7UCQg=="],
+
+    "playwright": ["flashwright@1.64.1-flashwright.14", "", { "dependencies": { "playwright-core": "npm:flashwright-core@1.64.1-flashwright.14" }, "bin": { "playwright": "cli.js" } }, "sha512-fNw6mJ6cZ4pmgcUHPXzhfIkp0gF2C8U1S0on7rMLyAeBtVW78JlLOer1dJzIl5Xg6oLY3tiR3ck+2whrbcnqQw=="],
+
+    "playwright-core": ["flashwright-core@1.64.1-flashwright.14", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-sY8yLULoPKST+9XhaDJ4MuvyYKFVo0vVrY/AoSG0+2SSZD+OJMO/LXmKjMOfgr8y20y9Ta9emaL9HamrFu7+Iw=="],
 
     "possible-typed-array-names": ["possible-typed-array-names@1.1.0", "", {}, "sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg=="],
 

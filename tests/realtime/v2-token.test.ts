@@ -8,7 +8,7 @@
  * tampered/expired/malformed values, not user identity.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { handleApi } from '../../src/api'
+import { handleApi } from '../support/api'
 import { mintLiveToken, verifyLiveToken } from '../../src/realtime/v2/token'
 import {
   LIVE_TOKEN_PATH,
@@ -51,7 +51,7 @@ describe('live token mint/verify', () => {
       judgeNo: 2,
       exp: minted.expiresAt,
     })
-    expect(verifyLiveToken(minted.token)).toEqual(minted.claims)
+    expect(verifyLiveToken(minted.token, { now })).toEqual(minted.claims)
   })
 
   it('returns a shape that satisfies the shared response schema', () => {

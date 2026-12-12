@@ -27,20 +27,16 @@ function queryParams(request: Request | undefined): RequestParams {
 export const liveTandingRoutes: readonly ApiRoute[] = [
   {
     path: TANDING_GELANGGANG_SCREEN_PATH,
-    methods: {
-      GET: (deps) => loadTandingGelanggangScreen(deps.params?.nomor ?? null, deps.database),
-    },
+    load: (deps) => loadTandingGelanggangScreen(deps.params?.nomor ?? null, deps.database),
   },
   {
     path: TANDING_HALAMAN_SCREEN_PATH,
-    methods: {
-      GET: (deps) =>
-        loadTandingHalamanScreen(
-          deps.params?.nomor ?? null,
-          deps.params?.halaman ?? null,
-          queryParams(deps.request),
-          deps.database,
-        ),
-    },
+    load: (deps) =>
+      loadTandingHalamanScreen(
+        deps.params?.nomor ?? null,
+        deps.params?.halaman ?? null,
+        queryParams(deps.request),
+        deps.database,
+      ),
   },
 ]

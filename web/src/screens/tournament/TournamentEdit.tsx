@@ -1,30 +1,29 @@
-import { useQuery } from '@tanstack/react-query'
-import { useParams } from '@tanstack/react-router'
+import { useNavigate, useParams } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import {
-  tournamentEditResponseSchema,
-  tournamentEditScreenPath,
-  type TournamentEditRow,
-} from '@shared/tournament'
-import { fetchScreen } from '../../api'
-import { submitMultipartForm } from '../../lib/mutations'
+import type { TournamentDetail } from '@shared/tournament'
+import { ApiError } from '../../api'
+import { useTournamentQuery } from '../../features/tournaments/queries'
+import { useUpdateTournamentMutation } from '../../features/tournaments/mutations'
+import { TournamentFields } from '../../features/tournaments/TournamentFields'
 
 /**
  * Port of `resources/views/tournament/edit.edge`.
  *
- * The current row comes from `GET /api/v2/screens/tournament/form/:id`
- * instead of the server-rendered view locals. The form keeps the Edge markup
- * (including the legacy "Tambah Turnamen Baru" heading bug) and the logo
- * replace/remove behaviour: an existing logo renders as an image plus a hidden
- * `url_logo_n` keep-input, and "X Ganti" swaps in the file input exactly like
- * the jQuery handler did. Submission is `submitMultipartForm` → the same
- * `POST /tournament/update` handler, which redirects to `/tournament`.
+ * The current row comes from `GET /api/tournaments/:id`. Submission is one
+ * multipart `PATCH` to the same resource: text fields always, a logo file only
+ * when the operator chose a replacement. Absence of a logo field means "keep",
+ * so the old hidden `url_logo_n` keep-inputs are gone; the API's `remove_logo_n`
+ * intent exists but the legacy screen had no remove control, so this UI keeps
+ * the original keep/replace behaviour.
+ *
+ * On success the screen navigates back to the list, which refetches because the
+ * mutation invalidated the list/detail queries — no document reload.
  */
 export function TournamentEdit() {
   const params = useParams({ strict: false })
   const id = typeof params.id === 'string' ? params.id : ''
-  const query = useTournamentEditQuery(id)
+  const query = useTournamentQuery(id)
 
   if (!id) {
     return <EditShell>{renderMessage('Turnamen tidak ditemukan.', true)}</EditShell>
@@ -51,16 +50,6 @@ export function TournamentEdit() {
       <TournamentEditForm tournament={query.data.data.tournament} />
     </EditShell>
   )
-}
-
-/** The edit payload query (`id` is a legacy integer id). */
-function useTournamentEditQuery(id: string) {
-  return useQuery({
-    queryKey: ['tournament-edit', id],
-    queryFn: ({ signal }) =>
-      fetchScreen(tournamentEditScreenPath(id), tournamentEditResponseSchema, { signal }),
-    enabled: id !== '',
-  })
 }
 
 /** Page heading + breadcrumb, exactly the Edge `tournament/edit.edge` block. */
@@ -132,32 +121,43 @@ function renderError(message: string, retry: () => void, retrying: boolean) {
   )
 }
 
-function TournamentEditForm({ tournament }: { tournament: TournamentEditRow }) {
+function TournamentEditForm({ tournament }: { tournament: TournamentDetail }) {
+  const navigate = useNavigate()
+  const update = useUpdateTournamentMutation()
   const [replacing, setReplacing] = useState<{ logo_1: boolean; logo_2: boolean }>({
     logo_1: false,
     logo_2: false,
   })
-  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
+
+  const submitting = update.isPending
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting) return
 
-    // Snapshot every named field (text, hidden keep-logo input or file input)
-    // before the async CSRF round-trip. The helper appends `_csrf`.
-    const fields: Record<string, string | File> = {}
-    new FormData(event.currentTarget).forEach((value, key) => {
-      fields[key] = value
-    })
+    // Build the explicit multipart intent: text always, a logo part only when
+    // the operator picked a replacement (no part = keep the current file).
+    const source = new FormData(event.currentTarget)
+    const form = new FormData()
+    for (const field of ['nama', 'tempat', 'waktu'] as const) {
+      const value = source.get(field)
+      if (typeof value === 'string') form.set(field, value)
+    }
+    for (const field of ['logo_1', 'logo_2'] as const) {
+      const file = source.get(field)
+      if (file instanceof File && file.size > 0) form.set(field, file)
+    }
 
-    setSubmitting(true)
     setError(null)
+    setFieldErrors({})
     try {
-      await submitMultipartForm('/tournament/update', fields)
+      await update.mutateAsync({ id: tournament.id, form })
+      await navigate({ to: '/tournament' })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Gagal menyimpan turnamen.')
-      setSubmitting(false)
+      if (caught instanceof ApiError && caught.fields) setFieldErrors(caught.fields)
     }
   }
 
@@ -165,7 +165,7 @@ function TournamentEditForm({ tournament }: { tournament: TournamentEditRow }) {
     <form
       method="POST"
       encType="multipart/form-data"
-      action="/tournament/update"
+      action={`/api/tournaments/${tournament.id}`}
       onSubmit={(event) => void handleSubmit(event)}
     >
       {error ? (
@@ -175,53 +175,14 @@ function TournamentEditForm({ tournament }: { tournament: TournamentEditRow }) {
       ) : null}
       <div className="card">
         <div className="card-body">
-          <input type="hidden" name="id" value={tournament.id} />
-          <div className="row">
-            <div className="mb-3 col-md-6">
-              <label className="form-label" htmlFor="nama">
-                Nama
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                id="nama"
-                name="nama"
-                defaultValue={tournament.nama}
-                placeholder="Nama Turnamen"
-                required
-              />
-            </div>
-            <div className="mb-3 col-md-6">
-              <label className="form-label" htmlFor="tempat">
-                Tempat
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                id="tempat"
-                name="tempat"
-                defaultValue={tournament.tempat ?? ''}
-                placeholder="Tempat Pelaksanaan Turnamen"
-                required
-              />
-            </div>
-          </div>
-          <div className="row">
-            <div className="mb-3 col-md-6">
-              <label className="form-label" htmlFor="waktu">
-                Waktu
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                id="waktu"
-                name="waktu"
-                defaultValue={tournament.waktu ?? ''}
-                placeholder="Waktu Pelaksanaan Turnamen"
-                required
-              />
-            </div>
-          </div>
+          <TournamentFields
+            defaults={{
+              nama: tournament.nama,
+              tempat: tournament.tempat ?? '',
+              waktu: tournament.waktu ?? '',
+            }}
+            fieldErrors={fieldErrors}
+          />
         </div>
       </div>
       <div className="card">
@@ -232,6 +193,7 @@ function TournamentEditForm({ tournament }: { tournament: TournamentEditRow }) {
               label="Logo 1"
               url={tournament.logo_1}
               replacing={replacing.logo_1}
+              error={fieldErrors.logo_1}
               onChange={() => setReplacing((state) => ({ ...state, logo_1: true }))}
             />
             <LogoField
@@ -239,33 +201,34 @@ function TournamentEditForm({ tournament }: { tournament: TournamentEditRow }) {
               label="Logo 2"
               url={tournament.logo_2}
               replacing={replacing.logo_2}
+              error={fieldErrors.logo_2}
               onChange={() => setReplacing((state) => ({ ...state, logo_2: true }))}
             />
           </div>
         </div>
       </div>
       <button type="submit" className="btn btn-primary" disabled={submitting}>
-        Simpan
+        {submitting ? 'Menyimpan…' : 'Simpan'}
       </button>
     </form>
   )
 }
 
 interface LogoFieldProps {
-  /** Field/base name: legacy `logo_1` / `logo_2` (keep input is `url_<name>`). */
   name: 'logo_1' | 'logo_2'
   label: string
   url: string | null
   replacing: boolean
+  error: string[] | undefined
   onChange: () => void
 }
 
 /**
- * One logo block. Mirrors the Edge branch:
- * - existing logo → thumbnail + "X Ganti" + hidden `url_logo_n` keep-input,
- * - no logo (or "Ganti" clicked) → plain file input `logo_n`.
+ * One logo block. Existing logo → thumbnail + "X Ganti"; after "Ganti" (or when
+ * there is no logo) → file input. No hidden keep-input: the API treats an
+ * absent file part as "keep".
  */
-function LogoField({ name, label, url, replacing, onChange }: LogoFieldProps) {
+function LogoField({ name, label, url, replacing, error, onChange }: LogoFieldProps) {
   return (
     <div className="mb-3 col-md-6" style={{ width: '30%' }}>
       {url !== null && !replacing ? (
@@ -281,12 +244,17 @@ function LogoField({ name, label, url, replacing, onChange }: LogoFieldProps) {
           >
             {' X Ganti'}
           </button>
-          <input type="hidden" name={`url_${name}`} value={url} />
         </>
       ) : (
         <>
           <label className="form-label">{label}</label>
-          <input type="file" className="form-control" name={name} />
+          <input
+            type="file"
+            className={error ? 'form-control is-invalid' : 'form-control'}
+            name={name}
+            accept="image/*"
+          />
+          {error ? <div className="invalid-feedback d-block">{error.join(' ')}</div> : null}
         </>
       )}
     </div>

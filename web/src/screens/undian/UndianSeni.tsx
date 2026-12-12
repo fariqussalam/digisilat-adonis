@@ -5,13 +5,13 @@
  * Same card/table structure as the tanding page minus bracket and export.
  * The table class was `.datatables-kategori` (generic DataTables config, not
  * the 50-row undian one), so the shared `DataTable` uses the default page size.
- * Draw POSTs `{kategori, type:"seni"}` to `/undian/undi` with CSRF.
+ * Draw and lock are explicit typed POSTs; locking never uses the legacy GET.
  */
 import { useState } from 'react'
-import { useSearch } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import type { UndianSeniPesilat } from '@shared/undian'
 import { DataTable, type TableColumn } from '../../components/DataTable'
-import { postLegacyJson } from '../../lib/mutations'
+import { useDrawMutation, useLockDrawMutation } from '../../features/draws/mutations'
 import { UndianDrawDialog } from './UndianDrawDialog'
 import { UndianScreenState } from './UndianScreenState'
 import { useUndianSeniQuery } from './queries'
@@ -34,12 +34,16 @@ function goToKategori(kategori: string): void {
 
 export function UndianSeni() {
   const kategoriParam = useKategoriParam()
+  const navigate = useNavigate()
   const screen = useUndianSeniQuery(kategoriParam)
   const page = screen.data?.data
+  const drawMutation = useDrawMutation(page?.tournament.id)
+  const lockMutation = useLockDrawMutation(page?.tournament.id)
 
   const [drawOpen, setDrawOpen] = useState(false)
-  const [drawBusy, setDrawBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+
+  const drawBusy = drawMutation.isPending || lockMutation.isPending
 
   const undian = page?.undian ?? null
   const locked = undian?.is_locked === 1
@@ -48,16 +52,30 @@ export function UndianSeni() {
 
   async function handleDraw(): Promise<void> {
     if (!page?.kategori) return
-    setDrawBusy(true)
     setActionError(null)
     try {
-      await postLegacyJson('/undian/undi', { kategori: page.kategori, type: 'seni' })
-      await screen.refetch()
+      await drawMutation.mutateAsync({
+        type: 'seni',
+        kategori_id: Number(page.kategori),
+      })
       setDrawOpen(false)
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Gagal mengundi peserta.')
-    } finally {
-      setDrawBusy(false)
+    }
+  }
+
+  async function handleLock(): Promise<void> {
+    if (!undian) return
+    setActionError(null)
+    try {
+      const response = await lockMutation.mutateAsync(undian.id)
+      const lockedUndian = response.data.undian
+      await navigate({
+        to: '/undian/seni',
+        search: { kategori: String(lockedUndian.kategori_seni_id ?? page?.kategori ?? '') },
+      })
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Gagal mengunci undian.')
     }
   }
 
@@ -176,14 +194,16 @@ export function UndianSeni() {
             <div className="card">
               <div className="card-header">
                 <div className="float-end">
-                  {undian && !locked ? (
+                  {!locked ? (
                     <>
-                      <a
-                        href={`/undian/lock?tipe=seni&id=${undian.id}`}
+                      {undian ? <button
+                        type="button"
                         className="btn btn-danger"
+                        onClick={() => void handleLock()}
+                        disabled={lockMutation.isPending}
                       >
-                        Kunci Undian
-                      </a>
+                        {lockMutation.isPending ? 'Mengunci…' : 'Kunci Undian'}
+                      </button> : null}
                       <button
                         type="button"
                         className="btn btn-primary js-undian-undi"

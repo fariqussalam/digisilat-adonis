@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'bun:test'
 import { csrfResponseSchema } from '../../shared/csrf'
 import { apiErrorSchema, JSON_CONTENT_TYPE } from '../../shared/http'
-import { CSRF_PATH, handleApi } from '../../src/api'
+import { CSRF_PATH, handleApi } from '../support/api'
 
 const SECRET_PATTERN = /^[0-9a-f]{32}$/
 const SIGNATURE_PATTERN = /^[0-9a-f]{64}$/
@@ -117,7 +117,7 @@ describe('GET /api/v2/csrf — method handling', () => {
   it('answers 405 with Allow: GET for POST', async () => {
     const response = await callCsrf({ method: 'POST' })
     expect(response.status).toBe(405)
-    expect(response.headers.get('allow')).toBe('GET')
+    expect(response.headers.get('allow')).toBe('GET, HEAD')
     expect(response.headers.get('content-type')).toBe(JSON_CONTENT_TYPE)
 
     const body = apiErrorSchema.parse(await response.json())

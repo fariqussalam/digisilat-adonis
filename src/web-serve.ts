@@ -1,30 +1,3 @@
-/**
- * React SPA hosting (Phase 1 pilot + Phase 2 page cutover).
- *
- * The Vite app lives in `web/`, builds to `web/dist/` with `base: '/app/'`, and
- * is served by the same Bun process. All page URLs are served by the SPA by
- * default (the server no longer renders Edge pages); `REACT_PAGES`
- * (`src/http/react-manifest.ts`) can narrow the owned areas to specific keys,
- * or disable ownership with an explicit empty string. Server-only GETs
- * (downloads/prints/JSON actions) never match the manifest, so they still fall
- * through to the route table.
- *
- * Behaviour:
- * - `GET /app` and `GET /app/<anything>` -> `dist/index.html` (client-side
- *   routing; TanStack Router owns the sub-paths),
- * - `GET /app/assets/...` (and any real file under `dist/`) -> the file with
- *   its mime type; hashed assets are immutable, `index.html` is no-cache,
- * - `GET <react-owned page path>` (every page pattern by default) ->
- *   `dist/index.html`; those paths never map to a file, they are always the SPA
- *   shell,
- * - traversal/dotfiles/absolute paths are rejected (falls through to the legacy
- *   404),
- * - a missing build answers `503` with a build hint instead of a 404, so a
- *   forgotten `bun run web:build` is obvious.
- *
- * The API lives at `/api/v2/*` and is handled by `src/api/`; this module never
- * touches it.
- */
 import { existsSync, statSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { config } from './config'
@@ -68,38 +41,14 @@ function requestPathname(request: Request): string | null {
   }
 }
 
-export interface ServeWebAppOptions {
-  /**
-   * React area keys whose page paths this handler owns. Omitted -> read
-   * `process.env.REACT_PAGES` (the production call site; unset means every page
-   * is owned). An explicit empty array disables the cutover regardless of the
-   * environment.
-   */
-  readonly pages?: readonly string[]
-}
-
-/** Does this path belong to an enabled React area? */
-function ownsLegacyPath(pathname: string, pages: readonly string[] | undefined): boolean {
-  // `pages` is the parsed area-key list (`parseReactPages` output); explicit
-  // `/patterns` are accepted too, so tests can pass one path without a flag.
-  return isReactOwnedPath(pathname, pages)
-}
-
-/**
- * Is this request for the React app? Returns `null` for everything else so the
- * caller can continue with the legacy pipeline.
- */
-export async function serveWebApp(
-  request: Request,
-  options: ServeWebAppOptions = {},
-): Promise<Response | null> {
+export async function serveWebApp(request: Request): Promise<Response | null> {
   if (request.method !== 'GET') return null
 
   const pathname = requestPathname(request)
   if (pathname === null) return null
 
   const isAppPath = pathname === APP_PREFIX || pathname.startsWith(`${APP_PREFIX}/`)
-  if (!isAppPath && !ownsLegacyPath(pathname, options.pages)) return null
+  if (!isAppPath && !isReactOwnedPath(pathname)) return null
 
   // `/app/*` can resolve to a real built file; a React-owned legacy path never
   // does (it is a page URL, not an asset URL) and always gets the SPA shell.

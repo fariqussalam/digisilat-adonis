@@ -24,6 +24,7 @@ let app: TempApp
 
 beforeEach(() => {
   app = createTempApp()
+  app.handle.client.exec("INSERT INTO officials(id,nama,kontingen_id,jabatan_id,tournament_id) VALUES(3,'Official Contoh',2,2,5)")
 })
 
 afterEach(() => {
@@ -38,27 +39,27 @@ describe('PesertaController list pages', () => {
   it('tanding rows carry `kelas` and `kontingen` objects (views read .nama)', () => {
     const list = getPesilatTandingList(5, db())
     expect(list).toHaveLength(10)
-    expect(list[0]!.nama).toBe('Okky Muharia')
-    expect(list[0]!.kelas!.nama).toBe('A Putra 1')
-    expect(list[0]!.kontingen!.nama).toBe('Sulawesi Selatan')
+    expect(list[0]!.nama).toBe('Atlet 2')
+    expect(list[0]!.kelas!.nama).toBe('kelas 3')
+    expect(list[0]!.kontingen!.nama).toBe('kontingen 2')
     // id order matches the legacy `where({tournament_id}).fetch()`.
-    expect(list.map((row) => row.id)).toEqual([5, 6, 7, 8, 9, 10, 11, 12, 13, 17])
+    expect(list.map((row) => row.id)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
   })
 
   it('seni rows attach the relation as `kategoriSeni` (camelCase, legacy quirk)', () => {
     const list = getPesilatSeniList(5, db())
-    expect(list).toHaveLength(6)
-    expect(list[0]!.nama).toBe('Hafizh Anjani')
-    expect(list[0]!.kategoriSeni!.nama).toBe('Tunggal Putra')
-    expect(list[0]!.kontingen!.nama).toBe('Sulawesi Selatan')
+    expect(list).toHaveLength(3)
+    expect(list[0]!.nama).toBe('Seni 4')
+    expect(list[0]!.kategoriSeni!.nama).toBe('TUNGGAL 4')
+    expect(list[0]!.kontingen!.nama).toBe('kontingen 4')
     expect(Object.keys(list[0]!)).toContain('kategoriSeni')
   })
 
   it('official rows carry `jabatan` and `kontingen` objects', () => {
     const list = getOfficialList(5, db())
-    expect(list).toHaveLength(4)
+    expect(list).toHaveLength(1)
     expect(list[0]!.jabatan!.nama).toBe('Manajer')
-    expect(list[0]!.kontingen!.nama).toBe('Sulawesi Selatan')
+    expect(list[0]!.kontingen!.nama).toBe('kontingen 2')
   })
 })
 
@@ -118,17 +119,27 @@ describe('PesertaController update / delete (type from the BODY)', () => {
 
   it('updates seni and official rows', () => {
     expect(
-      updatePeserta('seni', 2, { nama: 'Hafizh Ubah', kategoriSeni: '5', kontingen: '8' }, 5, db())!.nama,
+      updatePeserta('seni', 4, { nama: 'Hafizh Ubah', kategoriSeni: '5', kontingen: '8' }, 5, db())!.nama,
     ).toBe('Hafizh Ubah')
     expect(
-      updatePeserta('official', 3, { nama: 'Rizki Ubah', jabatan: '3', kontingen: '8' }, 5, db())!.nama,
+      updatePeserta('official', 3, { nama: 'Rizki Ubah', jabatan: '2', kontingen: '8' }, 5, db())!.nama,
     ).toBe('Rizki Ubah')
   })
 
-  it('deletes per type and reports false for missing rows (legacy 500 path)', () => {
-    expect(deletePeserta('tanding', 5, db())).toBe(true)
-    expect(findPeserta('tanding', 5, db())).toBeUndefined()
-    expect(deletePeserta('seni', 2, db())).toBe(true)
+  it('deletes undrawn rows, refuses drawn ones and reports false for missing rows', () => {
+    // 5 and 2 are in the seeded draw; deleting them would corrupt the bracket.
+    expect(() => deletePeserta('tanding', 5, db())).toThrow()
+    expect(findPeserta('tanding', 5, db())).toBeDefined()
+    expect(() => deletePeserta('seni', 4, db())).toThrow()
+
+    const created = createPeserta(
+      'tanding',
+      { nama: 'Hapus Saya', kelas: '5', kontingen: '7' },
+      5,
+      db(),
+    )
+    expect(deletePeserta('tanding', created.id, db())).toBe(true)
+    expect(findPeserta('tanding', created.id, db())).toBeUndefined()
     expect(deletePeserta('official', 3, db())).toBe(true)
     expect(deletePeserta('tanding', 9999, db())).toBe(false)
   })
@@ -182,7 +193,7 @@ describe('PesertaController.saveSeniGroup', () => {
       db(),
     )
     expect(result).toEqual({ kontingenFound: true, inserted: 2 })
-    const rows = listPesilatSeni({ tournamentId: 5 }, db()).filter((row) => row.nama!.startsWith('Seni'))
+    const rows = listPesilatSeni({ tournamentId: 5 }, db()).filter((row) => ['Seni Satu', 'Seni Dua'].includes(row.nama!))
     expect(rows.map((row) => [row.nama, row.kategori_seni_id])).toEqual([
       ['Seni Satu', 4],
       ['Seni Dua', 5],

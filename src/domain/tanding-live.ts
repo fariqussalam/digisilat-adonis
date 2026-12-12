@@ -94,8 +94,6 @@ import { pertandingan as pertandinganTable, type Pertandingan } from '../db/sche
 import { nowStamp } from '../db/time'
 import { getPertandinganAktif, getPertandinganGelanggang, type PertandinganListItem } from './jadwal-tanding'
 import { tandingPayload, tandingPayloadForMatch, type TandingPayload } from './payloads/tanding'
-import { registerRealtimeServices } from '../realtime/handlers'
-import type { TandingPayload as RealtimeTandingPayload } from '../realtime/contract'
 
 /* ------------------------------------------------------------------------- */
 /* Constants and public types                                                 */
@@ -454,6 +452,7 @@ export function mulaiPertandingan(
         .where(
           and(
             eq(pertandinganTable.nomor_gelanggang, venue),
+            eq(pertandinganTable.tournament_id, match.tournament_id),
             eq(pertandinganTable.status, 'BERJALAN'),
             ne(pertandinganTable.id, id),
           ),
@@ -682,38 +681,4 @@ export function getTandingHalamanData(
   const venue = toInteger(nomorGelanggang)
   if (venue === null) return null
   return getPertandinganAktif(venue, tournamentId, database)
-}
-
-/* ------------------------------------------------------------------------- */
-/* Realtime seam registration (P4)                                            */
-/* ------------------------------------------------------------------------- */
-
-/**
- * Cast helper: the domain payload composer is the frozen legacy document; the
- * realtime contract mirrors it with slightly tighter literal types. The
- * composer, not this cast, is the parity authority.
- */
-function toRealtimePayload(payload: TandingPayload | null): RealtimeTandingPayload | null {
-  return payload as unknown as RealtimeTandingPayload | null
-}
-
-/**
- * Attach the four tanding services to the realtime seam
- * (`src/realtime/handlers.ts`). Called once at handler-module load
- * (`src/http/handlers/tanding.ts`); the registry is read at event time, so the
- * Socket.IO server may boot before or after registration.
- *
- * `timer-command` and `refresh-pertandingan` are pure relays owned by the
- * transport layer (audit 05 §2) and are intentionally not registered here.
- */
-export function registerTandingRealtime(): void {
-  registerRealtimeServices({
-    getTandingMatchData: async (pertandinganId) =>
-      toRealtimePayload(getTandingMatchData(pertandinganId)),
-    inputSkor: async (pertandinganId, nomorJuri, nilai) =>
-      toRealtimePayload(inputSkor(pertandinganId, nomorJuri, nilai)),
-    hapusSkor: async (pertandinganId, nomorJuri, ronde, sudut) =>
-      toRealtimePayload(hapusSkor(pertandinganId, nomorJuri, ronde, sudut)),
-    kontrolRonde: async (pertandinganId, ronde) => kontrolRonde(pertandinganId, ronde),
-  })
 }

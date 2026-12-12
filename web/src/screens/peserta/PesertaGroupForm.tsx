@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useLocation, useParams } from '@tanstack/react-router'
-import type { PesertaOption } from '@shared/peserta'
-import { submitGroupForm } from './submitGroupForm'
+import { useLocation, useNavigate } from '@tanstack/react-router'
+import type { PesertaGroupWriteBody, PesertaOption } from '@shared/peserta'
+import { ApiError } from '../../api'
+import { useCreatePesertaGroupMutation } from '../../features/participants/mutations'
 import { usePesertaGroupFormQuery, useTournamentRedirect } from './queries'
 
 /**
@@ -11,33 +12,26 @@ import { usePesertaGroupFormQuery, useTournamentRedirect } from './queries'
  * `create-group-seni.edge`, plus the Mustache row cloning from
  * `public/js/digisilat-admin.js`.
  *
- * Variant selection mirrors the frozen routes:
- * - `/peserta/create-group-seni` is the seni variant (`kategori` selects, empty
- *   hidden `type`, POST `/peserta/save-group-seni`),
+ * Variant selection keeps the frozen page semantics:
+ * - `/peserta/create-group-seni` is the seni variant (`kategori` selects),
  * - **every** `/peserta/create-group/:type` URL renders the tanding variant
- *   (`kelas` selects, hidden `type` from the path, POST `/peserta/save-group/:type`),
- *   even when `:type` is not `tanding` — the legacy controller always rendered
- *   `create-group-tanding.edge`.
+ *   (`kelas` selects), even when `:type` is not `tanding` — the legacy controller
+ *   always rendered `create-group-tanding.edge`.
  *
- * Rows are React state (the legacy page cloned a Mustache template); the form
- * posts one `nama` + one `kelas`/`kategori` per row, which the existing handler
- * reads as arrays (`savePesertaGroup` / `savePesertaSeniGroup`).
+ * Rows are React state (the legacy page cloned a Mustache template). Submission
+ * is one typed `POST /api/participants/groups/:type` with an ordered `members`
+ * array and explicit ids; the server inserts the whole group in one transaction
+ * and reports the failing member as `members/<index>/<field>`.
  */
 export function PesertaGroupForm() {
   const { pathname } = useLocation()
-  const params = useParams({ strict: false }) as { type?: string }
   const seniGroup = /(^|\/)create-group-seni\/?$/.test(pathname)
-  const pathType = params.type ?? ''
 
   const variant = seniGroup ? 'seni' : 'tanding'
   const query = usePesertaGroupFormQuery(variant)
   const payload = query.data?.data
 
   useTournamentRedirect(payload?.tournament)
-
-  const action = seniGroup ? '/peserta/save-group-seni' : `/peserta/save-group/${pathType}`
-  // Legacy `create-group-seni` has no `:type` param, so the hidden input is empty.
-  const hiddenType = seniGroup ? '' : pathType
 
   return (
     <div className="container-fluid p-0">
@@ -69,12 +63,11 @@ export function PesertaGroupForm() {
                     ) : null}
                   </div>
                 </div>
-              ) : payload ? (
+              ) : payload?.tournament ? (
                 <PesertaGroupFormBody
                   key={variant}
                   variant={variant}
-                  action={action}
-                  hiddenType={hiddenType}
+                  tournamentId={payload.tournament.id}
                   kontingenList={payload.kontingenList}
                   itemList={
                     payload.type === 'tanding' ? payload.kelasList : payload.kategoriList
@@ -104,24 +97,26 @@ interface MemberRow {
 
 interface PesertaGroupFormBodyProps {
   variant: 'tanding' | 'seni'
-  action: string
-  hiddenType: string
+  tournamentId: number
   kontingenList: PesertaOption[]
   itemList: PesertaOption[]
 }
 
 function PesertaGroupFormBody({
   variant,
-  action,
-  hiddenType,
+  tournamentId: initialTournamentId,
   kontingenList,
   itemList,
 }: PesertaGroupFormBodyProps) {
+  const [tournamentId] = useState(initialTournamentId)
+  const navigate = useNavigate()
+  const group = useCreatePesertaGroupMutation()
   const [kontingen, setKontingen] = useState('')
   const [rows, setRows] = useState<MemberRow[]>([{ key: 1, nama: '', item: '' }])
-  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [rowErrors, setRowErrors] = useState<Record<number, string>>({})
   const nextKey = useRef(2)
+  const submitting = group.isPending
 
   const seni = variant === 'seni'
   const itemField = seni ? 'kategori' : 'kelas'
@@ -147,29 +142,45 @@ function PesertaGroupFormBody({
     if (!event.currentTarget.reportValidity()) return
 
     setError(null)
-    setSubmitting(true)
+    setRowErrors({})
 
-    // One `nama` + one `kelas`/`kategori` per row, in row order; the body parser
-    // collects the repeated names into arrays for `savePesertaGroup`.
-    const fields: Array<[string, string]> = [
-      ['type', hiddenType],
-      ['kontingen', kontingen],
-    ]
-    for (const row of rows) {
-      fields.push(['nama', row.nama])
-      fields.push([itemField, row.item])
+    const kontingenId = toIdOrNull(kontingen)
+    if (kontingenId === null) {
+      setError('Pilih kontingen terlebih dahulu.')
+      return
     }
 
-    void submitGroupForm(action, fields).catch((cause: unknown) => {
-      setSubmitting(false)
-      setError(cause instanceof Error ? cause.message : 'Gagal menyimpan data.')
-    })
+    const body: PesertaGroupWriteBody = {
+      kontingen_id: kontingenId,
+      members: rows.map((row) => ({
+        nama: row.nama,
+        ...(seni
+          ? { kategori_seni_id: toIdOrNull(row.item) }
+          : { kelas_id: toIdOrNull(row.item) }),
+      })),
+    }
+
+    void group
+      .mutateAsync({ type: variant, body, tournamentId })
+      .then(() => navigate({ to: seni ? '/peserta/seni' : '/peserta/tanding' }))
+      .catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : 'Gagal menyimpan data.')
+        if (!(cause instanceof ApiError) || !cause.fields) return
+        // Server field keys are `members/<0-based index>/<field>`.
+        const next: Record<number, string> = {}
+        for (const [field, messages] of Object.entries(cause.fields)) {
+          const match = /^members\/(\d+)\//.exec(field)
+          if (!match) continue
+          const index = Number(match[1])
+          next[index] = messages.join(' ')
+        }
+        setRowErrors(next)
+      })
   }
 
   return (
     <>
-      <form id="peserta-group-form" method="POST" action={action} onSubmit={handleSubmit}>
-        <input type="hidden" name="type" value={hiddenType} />
+      <form id="peserta-group-form" method="POST" onSubmit={handleSubmit}>
         {error ? (
           <div className="alert alert-danger" role="alert">
             {error}
@@ -195,7 +206,7 @@ function PesertaGroupFormBody({
             </select>
           </div>
         </div>
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <div className="row" key={row.key}>
             <div className="mb-3 col-md-4">
               <label className="form-label" htmlFor={`nama-${row.key}`}>
@@ -217,7 +228,7 @@ function PesertaGroupFormBody({
                 {itemLabel}
               </label>
               <select
-                className="form-control"
+                className={rowErrors[index] ? 'form-control is-invalid' : 'form-control'}
                 id={`item-${row.key}`}
                 name={itemField}
                 value={row.item}
@@ -230,6 +241,9 @@ function PesertaGroupFormBody({
                   </option>
                 ))}
               </select>
+              {rowErrors[index] ? (
+                <div className="invalid-feedback d-block">{rowErrors[index]}</div>
+              ) : null}
             </div>
             {rows.length > 1 ? (
               <div className="mb-3 col-md-2 d-flex align-items-end">
@@ -256,4 +270,12 @@ function PesertaGroupFormBody({
       </button>
     </>
   )
+}
+
+
+/** Empty select → `null`; never `0` or `''`. */
+function toIdOrNull(value: string): number | null {
+  if (value.trim() === '') return null
+  const parsed = Number(value)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null
 }

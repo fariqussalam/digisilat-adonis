@@ -24,28 +24,20 @@ function queryParam(request: Request | undefined, name: string): string | null {
 export const jadwalRoutes: readonly ApiRoute[] = [
   {
     path: JADWAL_TANDING_SCREEN_PATH,
-    methods: {
-      GET: (deps) => loadJadwalTandingScreen(queryParam(deps.request, 'kelas'), deps.database),
-    },
+    load: (deps) => loadJadwalTandingScreen(queryParam(deps.request, 'kelas'), deps.database),
   },
   {
     path: JADWAL_SENI_SCREEN_PATH,
-    methods: {
-      GET: (deps) => loadJadwalSeniScreen(queryParam(deps.request, 'kategori'), deps.database),
-    },
+    load: (deps) => loadJadwalSeniScreen(queryParam(deps.request, 'kategori'), deps.database),
   },
   {
     // `/seni/jadwal`: the same read-only view without a pool filter.
     path: SENI_JADWAL_ALL_SCREEN_PATH,
-    methods: {
-      GET: (deps) => loadSeniJadwalScreen(null, deps.database),
-    },
+    load: (deps) => loadSeniJadwalScreen(null, deps.database),
   },
   {
     // Dynamic segment: the route owns the pool number the screen is scoped to.
     path: SENI_JADWAL_SCREEN_PATH,
-    methods: {
-      GET: (deps) => loadSeniJadwalScreen(deps.params?.nomor_pool ?? null, deps.database),
-    },
+    load: (deps) => loadSeniJadwalScreen(deps.params?.nomor_pool ?? null, deps.database),
   },
 ]

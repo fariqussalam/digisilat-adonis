@@ -22,7 +22,7 @@ import { bumpMatchVersion } from '../../db/live-repos'
 import { findKategoriSeni, findPertandinganSeni } from '../../db/repos'
 import { getTipeSeni } from '../../domain/seni-live'
 import type { LiveMatchType, LiveTimer } from '../../../shared/live-v2'
-import { liveMatchRoom, readLiveState } from './state'
+import { liveMatchRoom, readLiveState, emitLiveStateByRole } from './state'
 
 interface LiveNamespaceBinding {
   /** The `/live` namespace created by `registerLiveNamespace`. */
@@ -59,8 +59,8 @@ function resolveWireType(matchId: number, type: LiveMatchType, database: Db): Li
 }
 
 function emitLiveState(nsp: Namespace, state: Awaited<ReturnType<typeof readLiveState>>): void {
-  const room = liveMatchRoom(state.matchId)
-  nsp.to(room).emit('state', state)
+  const room = liveMatchRoom(state.matchId, state.type)
+  emitLiveStateByRole(nsp, state)
   nsp.to(room).emit('timer:state', { ...state.timer, matchId: state.matchId })
 }
 

@@ -15,20 +15,16 @@ import { loadSeniHalamanScreen, loadSeniPoolScreen } from '../screens/live-seni'
 export const liveSeniRoutes: readonly ApiRoute[] = [
   {
     path: SENI_POOL_SCREEN_PATH,
-    methods: {
-      GET: (deps) => loadSeniPoolScreen(deps.params?.nomor ?? '', deps.database),
-    },
+    load: (deps) => loadSeniPoolScreen(deps.params?.nomor ?? '', deps.database),
   },
   {
     path: SENI_HALAMAN_SCREEN_PATH,
-    methods: {
-      GET: (deps) =>
-        loadSeniHalamanScreen(
-          deps.params?.nomor ?? '',
-          deps.params?.halaman ?? '',
-          deps.database,
-          deps.request,
-        ),
-    },
+    load: (deps) =>
+      loadSeniHalamanScreen(
+        deps.params?.nomor ?? '',
+        deps.params?.halaman ?? '',
+        deps.database,
+        deps.request,
+      ),
   },
 ]

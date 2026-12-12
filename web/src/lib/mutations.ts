@@ -1,43 +1,11 @@
-import { CSRF_ENDPOINT } from '../api'
+import { getCsrfToken, resetCsrfToken } from './csrf'
+
+// Re-exported so existing legacy-form callers keep one import site while the
+// cache itself lives in `csrf.ts` (shared with the typed API client).
+export { getCsrfToken, resetCsrfToken }
 
 /** Values accepted by the legacy form routes. */
 export type LegacyValue = string | number | boolean | null | undefined
-
-let cachedToken: string | null = null
-let pending: Promise<string> | null = null
-
-/**
- * Fetch (and cache) the CSRF token. The token is paired with the signed
- * `csrf-secret` cookie, so it survives until the cookie changes; every mutation
- * helper calls this and appends `_csrf`, exactly like the Edge forms did.
- */
-export async function getCsrfToken(force = false): Promise<string> {
-  if (cachedToken && !force) return cachedToken
-  if (pending && !force) return pending
-
-  pending = (async () => {
-    const response = await fetch(CSRF_ENDPOINT, { headers: { accept: 'application/json' } })
-    if (!response.ok) {
-      throw new Error(`Gagal memuat token keamanan (HTTP ${response.status}).`)
-    }
-    const payload = (await response.json()) as { data?: { token?: string } }
-    const token = payload.data?.token
-    if (!token) throw new Error('Respons token keamanan tidak valid.')
-    cachedToken = token
-    return token
-  })()
-
-  try {
-    return await pending
-  } finally {
-    pending = null
-  }
-}
-
-/** Forget the cached token (used after a 403 so a retry fetches a fresh one). */
-export function resetCsrfToken(): void {
-  cachedToken = null
-}
 
 function appendFields(target: URLSearchParams | FormData, fields: Record<string, LegacyValue>): void {
   for (const [key, value] of Object.entries(fields)) {
@@ -159,4 +127,12 @@ export async function submitMultipartForm(
 
   // The handler redirected to a page; reload it so React renders the result.
   window.location.assign(response.url || '/tournament')
+}
+
+/** Open the current live score sheet as a PDF in a separate window. */
+export async function openScorePdf(currentUrl: string): Promise<void> {
+  const separator = currentUrl.includes('?') ? '&' : '?'
+  await submitLegacyForm('/pertandingan/export-pdf', {
+    printed_url: `${currentUrl}${separator}for_printed=1`,
+  }, { target: '_blank' })
 }

@@ -9,7 +9,13 @@ import {
 } from '@shared/jadwal'
 import { fetchScreen } from '../../api'
 import { DataTable, type TableColumn } from '../../components/DataTable'
-import { submitLegacyForm } from '../../lib/mutations'
+import {
+  useGenerateScheduleMutation,
+  useResetSeniPerformersMutation,
+  useResetSeniPoolsMutation,
+  useUpdateSeniMatchMutation,
+  useUpdateSeniSettingsMutation,
+} from '../../features/schedules/mutations'
 import {
   ActionError,
   LegacyDialog,
@@ -19,16 +25,11 @@ import {
   isNoTournamentError,
   orDash,
   queryValue,
-  useLegacyAction,
+  useScheduleAction,
 } from './controls'
 
 /** Legacy POST/GET targets (unchanged paths). */
-const UPDATE_PARTAI_SENI_URL = '/pertandingan/jadwal/update-partai-seni'
-const UPDATE_POOL_URL = '/pertandingan/jadwal/update-pool'
-const MULAI_PERTANDINGAN_SENI_URL = '/seni/jadwal/mulai-pertandingan'
-const RESET_POOL_URL = '/pertandingan/jadwal/reset-pool'
-const RESET_PENAMPIL_URL = '/pertandingan/jadwal/reset-penampil'
-const GENERATE_JADWAL_SENI_URL = '/pertandingan/generate-jadwal-seni'
+const MULAI_PERTANDINGAN_SENI_URL = '/api/live/seni/start-stop'
 const CETAK_SEMUA_URL = '/pertandingan/cetak-jadwal/all-pool'
 
 function useJadwalSeniQuery(kategori: string | null) {
@@ -76,41 +77,84 @@ function seniSearch(row: SeniMatchRow): string {
 export function JadwalSeni() {
   const [kategori] = useState(() => queryValue('kategori'))
   const query = useJadwalSeniQuery(kategori)
-  const action = useLegacyAction()
+  const tournamentId = query.data?.data.tournament.id
+  const action = useScheduleAction(tournamentId)
+  const generate = useGenerateScheduleMutation('seni', tournamentId)
+  const settings = useUpdateSeniSettingsMutation(tournamentId)
+  const matchUpdate = useUpdateSeniMatchMutation(tournamentId)
+  const resetPools = useResetSeniPoolsMutation(tournamentId)
+  const resetPerformers = useResetSeniPerformersMutation(tournamentId)
   const [aturan, setAturan] = useState<SeniMatchRow | null>(null)
+  const [scheduleError, setScheduleError] = useState<string | null>(null)
 
   const handleGenerate = () => {
     const confirmed = window.confirm(
       'Perhatian\nApabila Jadwal Telah Dibuat Maka Undian Sudah Tidak Bisa Diubah',
     )
-    if (confirmed) window.location.assign(GENERATE_JADWAL_SENI_URL)
+    if (!confirmed) return
+    setScheduleError(null)
+    void generate
+      .mutateAsync()
+      .catch((error: unknown) =>
+        setScheduleError(error instanceof Error ? error.message : 'Gagal membuat jadwal.'),
+      )
   }
 
   const handleSetupPool = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const value = new FormData(event.currentTarget).get('jumlah_pool')
-    void submitLegacyForm(UPDATE_POOL_URL, {
-      jumlah_pool: value === null ? null : String(value),
-    })
+    setScheduleError(null)
+    void settings
+      .mutateAsync({ jumlah_pool: Number(value ?? 0) })
+      .catch((error: unknown) =>
+        setScheduleError(error instanceof Error ? error.message : 'Gagal menyimpan pool.'),
+      )
   }
 
   const submitAturan = (row: SeniMatchRow, values: Record<string, string>) => {
-    void action
-      .run(UPDATE_PARTAI_SENI_URL, {
+    setScheduleError(null)
+    void matchUpdate
+      .mutateAsync({
         id: row.id,
-        nomor_pool: values.nomor_pool || null,
-        nomor_penampil: values.nomor_penampil || null,
+        body: {
+          nomor_pool:
+            values.nomor_pool === '' || values.nomor_pool === undefined
+              ? null
+              : Number(values.nomor_pool),
+          nomor_penampil: values.nomor_penampil || null,
+          version: row.version,
+        },
       })
-      .then((ok) => {
-        if (ok) setAturan(null)
-      })
+      .then(() => setAturan(null))
+      .catch((error: unknown) =>
+        setScheduleError(error instanceof Error ? error.message : 'Gagal menyimpan partai.'),
+      )
+  }
+
+  const handleResetPools = () => {
+    if (!window.confirm('Yakin ingin mereset pool ?')) return
+    setScheduleError(null)
+    void resetPools
+      .mutateAsync()
+      .catch((error: unknown) =>
+        setScheduleError(error instanceof Error ? error.message : 'Gagal mereset pool.'),
+      )
+  }
+
+  const handleResetPerformers = () => {
+    if (!window.confirm('Yakin ingin mereset nomor penampil ?')) return
+    setScheduleError(null)
+    void resetPerformers
+      .mutateAsync()
+      .catch((error: unknown) =>
+        setScheduleError(error instanceof Error ? error.message : 'Gagal mereset nomor penampil.'),
+      )
   }
 
   const startMatch = (row: SeniMatchRow, nomorPool: number) => {
     void action.run(MULAI_PERTANDINGAN_SENI_URL, {
       id: row.id,
       nomor_pool: nomorPool,
-      status: null,
     })
   }
 
@@ -160,8 +204,13 @@ export function JadwalSeni() {
         </div>
         {data.tournament.jadwal_seni_generated === 0 ? (
           <div className="col-10 text-right">
-            <button type="button" className="btn btn-primary" onClick={handleGenerate}>
-              Buat Jadwal
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleGenerate}
+              disabled={generate.isPending}
+            >
+              {generate.isPending ? 'Membuat…' : 'Buat Jadwal'}
             </button>
           </div>
         ) : null}
@@ -215,23 +264,30 @@ export function JadwalSeni() {
         </div>
       </div>
 
-      <ActionError message={action.error} />
+      <ActionError message={scheduleError ?? action.error} />
 
       <div className="row mb-1 mb-xl-3">
         <div className="col-2 d-none d-sm-block">
           <h3>Jadwal Seni</h3>
         </div>
         <div className="col-10">
-          <a
+          <button
+            type="button"
             className="mr-5 ml-1 float-end btn btn-info"
             style={{ marginLeft: '10px' }}
-            href={RESET_PENAMPIL_URL}
+            onClick={handleResetPerformers}
+            disabled={resetPerformers.isPending}
           >
-            Reset Nomor Penampil
-          </a>
-          <a className="float-end btn btn-info" href={RESET_POOL_URL}>
-            Reset Pool
-          </a>
+            {resetPerformers.isPending ? 'Mereset…' : 'Reset Nomor Penampil'}
+          </button>
+          <button
+            type="button"
+            className="float-end btn btn-info"
+            onClick={handleResetPools}
+            disabled={resetPools.isPending}
+          >
+            {resetPools.isPending ? 'Mereset…' : 'Reset Pool'}
+          </button>
         </div>
       </div>
 

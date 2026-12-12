@@ -3,7 +3,7 @@
  * (legacy `app/Controllers/Http/TournamentController.js`,
  * `app/Services/TournamentService.js`).
  *
- * Behaviour preserved 1:1:
+ * Tournament operations:
  *  - `index`: every tournament, oldest `id` first (`Tournament.all()`),
  *  - `create`: INSERT with only `nama/tempat/waktu` (no validation; the views
  *    supply the required attributes),
@@ -16,28 +16,16 @@
  *    with the legacy swallow-and-redirect error handling in the controller,
  *  - `activate`: exactly one `is_active = 1` row (partial unique index in the
  *    clean schema, one transaction here),
- *  - `seed/:id`: GET that inserts the DTO seed data and answers
- *    `{"success":true}`; the controller redirects to `/tournament` when the
- *    tournament or the DTO is missing, exactly like legacy,
- *  - `delete-data`: GET that deletes the tournament's child rows only and
- *    answers `{"success":true}` / `{"success":false}`.
- *
- * `jumlah_gelanggang` / `jumlah_pool` are *not* touched by the legacy
- * tournament actions; they are created `NULL`, survive updates untouched and are
- * removed with the row (see `src/db/schema.ts`).
+ *  - seed inserts fictional samples atomically;
+ *  - clear deletes child data and resets the schedule setup in one transaction.
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
-import { config } from '../config'
 import { db as appDb, type Db } from '../db/client'
 import {
   activateTournament as repoActivateTournament,
   createPesilat,
   createPesilatSeni,
   createTournament as repoCreateTournament,
-  findKontingenByNama,
-  findKelasByNama,
   findTournament,
   kategoriSeni,
   kelas,
@@ -144,7 +132,15 @@ export function activateTournament(id: number | string, database: Db = appDb()):
 export function deleteTournamentData(tournamentId: number | string, database: Db = appDb()): void {
   const id = toId(tournamentId)
   if (id === null) return
-  database.transaction((tx) => deleteTournamentChildren(tx, id))
+  database.transaction((tx) => {
+    deleteTournamentChildren(tx, id)
+    tx.update(tournamentTable).set({
+      jadwal_generated: 0,
+      jadwal_seni_generated: 0,
+      jumlah_gelanggang: null,
+      jumlah_pool: null,
+    }).where(eq(tournamentTable.id, id)).run()
+  })
 }
 
 /** Legacy table order (`pertandingan` … `kategori_seni`), inside the caller's tx. */
@@ -201,35 +197,28 @@ export interface SeedData {
   peserta_seni: SeedPesertaSeni[]
 }
 
-let seedDataCache: SeedData | null | undefined
-
-/**
- * Legacy `use('App/DTO/seed_data.json')` — loaded once at first use. The DTO is
- * vendored into the app (`src/domain/seed-data.json`) so the Bun app has no
- * runtime dependency on the legacy tree, which is oracle/reference only. When
- * the file is absent the endpoint behaves like legacy with a falsy `seed_data`
- * (redirect to `/tournament`).
- */
-const SEED_DATA_FILE = process.env.SEED_DATA_PATH ?? join(import.meta.dir, 'seed-data.json')
-
-export function loadSeedData(): SeedData | null {
-  if (seedDataCache !== undefined) return seedDataCache
-  try {
-    const file = SEED_DATA_FILE
-    seedDataCache = JSON.parse(readFileSync(file, 'utf8')) as SeedData
-  } catch (error) {
-    console.warn('[tournament] seed_data.json unavailable:', error)
-    seedDataCache = null
-  }
-  return seedDataCache
+// Explicitly fictional examples. The old vendored DTO contains historical names
+// of unknown provenance and must not be copied into an operator's tournament.
+const SAMPLE_DATA: SeedData = {
+  kontingen: ['Contoh Alpha', 'Contoh Beta'],
+  kelas: ['Kelas Contoh'],
+  kategori_seni: ['Tunggal Contoh', 'Ganda Contoh', 'Regu Contoh'],
+  peserta: [
+    { nama: 'Pesilat Contoh A', kelas: 'Kelas Contoh', kontingen: 'Contoh Alpha' },
+    { nama: 'Pesilat Contoh B', kelas: 'Kelas Contoh', kontingen: 'Contoh Beta' },
+  ],
+  peserta_seni: [
+    { nama: 'Tunggal Contoh A', kategori_seni: 'Tunggal Contoh', kontingen: 'Contoh Alpha' },
+    { nama: 'Ganda Contoh A', kategori_seni: 'Ganda Contoh', kontingen: 'Contoh Alpha' },
+    { nama: 'Regu Contoh B', kategori_seni: 'Regu Contoh', kontingen: 'Contoh Beta' },
+  ],
 }
 
-/**
- * Legacy `s.include(kat, 'tunggal' | …)` (case-sensitive) never matched the
- * capitalised DTO names, so the seeded `jenis` was `NULL`; the clean schema
- * makes it `NOT NULL`, so the marker is detected case-insensitively instead
- * (plan §6 deviation 9 — same class as the `getTipeSeni` fix).
- */
+export function loadSeedData(): SeedData {
+  return SAMPLE_DATA
+}
+
+/** Assign the matching discipline to each fictional Seni category. */
 function seniJenis(nama: string): 'TUNGGAL' | 'GANDA' | 'REGU' | undefined {
   const lower = nama.toLowerCase()
   if (lower.includes('tunggal')) return 'TUNGGAL'
@@ -239,96 +228,55 @@ function seniJenis(nama: string): 'TUNGGAL' | 'GANDA' | 'REGU' | undefined {
 }
 
 export interface SeedTournamentResult {
-  /** `false` when the tournament or the DTO is missing (legacy redirect). */
+  /** `false` when the tournament does not exist. */
   found: boolean
   success: boolean
 }
 
-/**
- * `TournamentController.seed`.
- *
- * Legacy inserted kontingen/kelas/kategori_seni with `createMany` (inside a
- * transaction, **without** timestamps) and then inserted peserta/peserta_seni
- * per row in fire-and-forget `_.each(async …)` callbacks. The rewrite awaits
- * every insert (documented crash bug) so the `{"success":true}` response proves
- * the data landed; the master rows keep the legacy `NULL` timestamps.
- *
- * The missing `return`/undefined-`e` bug in the legacy catch is not reproduced:
- * failures are logged and the endpoint still answers `{"success":true}` — the
- * shape the audit documents for this route (audit 01 §10.2).
- */
+export class TournamentHasDataError extends Error {
+  constructor() {
+    super('Turnamen sudah memiliki data. Gunakan turnamen kosong untuk memuat data contoh.')
+    this.name = 'TournamentHasDataError'
+  }
+}
+
+/** Insert a complete fictional sample, or roll every insert back on failure. */
 export function seedTournament(
   tournamentId: number | string,
   database: Db = appDb(),
 ): SeedTournamentResult {
   const id = toId(tournamentId)
-  const tournament = id === null ? undefined : findTournament(id, database)
+  if (id === null || !findTournament(id, database)) return { found: false, success: false }
   const seed = loadSeedData()
-  if (!tournament || id === null || !seed) return { found: false, success: false }
 
-  try {
-    database.transaction((tx) => {
-      if (seed.kontingen.length > 0) {
-        tx.insert(kontingen)
-          .values(seed.kontingen.map((nama) => ({ tournament_id: id, nama })))
-          .run()
-      }
-      if (seed.kelas.length > 0) {
-        tx.insert(kelas)
-          .values(seed.kelas.map((nama) => ({ tournament_id: id, nama })))
-          .run()
-      }
-      if (seed.kategori_seni.length > 0) {
-        tx.insert(kategoriSeni)
-          .values(
-            seed.kategori_seni.map((nama) => ({
-              tournament_id: id,
-              nama,
-              jenis: seniJenis(nama) ?? 'TUNGGAL',
-            })),
-          )
-          .run()
-      }
-    })
+  database.transaction((tx) => {
+    // Check every tournament-owned table before inserting anything, including
+    // data that does not happen to appear in the sample.
+    const ownedTables = [pertandinganSeni, pertandingan, undian, pesilatSeni, pesilat,
+      officials, kontingen, jabatan, kelas, kategoriSeni] as const
+    if (ownedTables.some((table) => tx.select({ id: table.id }).from(table)
+      .where(eq(table.tournament_id, id)).limit(1).get())) {
+      throw new TournamentHasDataError()
+    }
+    const contingents = tx.insert(kontingen).values(seed.kontingen.map((nama) => ({ tournament_id: id, nama }))).returning().all()
+    const classes = tx.insert(kelas).values(seed.kelas.map((nama) => ({ tournament_id: id, nama }))).returning().all()
+    const categories = tx.insert(kategoriSeni).values(seed.kategori_seni.map((nama) => ({
+      tournament_id: id, nama, jenis: seniJenis(nama) ?? 'TUNGGAL',
+    }))).returning().all()
 
-    // Awaited bulk inserts (legacy fire-and-forget `_.each(async …)`).
     for (const peserta of seed.peserta) {
-      const kontingenRow = findKontingenByNama(id, peserta.kontingen, database)
-      const kelasRow = findKelasByNama(id, peserta.kelas, database)
-      if (kontingenRow && kelasRow) {
-        createPesilat(
-          {
-            tournament_id: id,
-            kelas_id: kelasRow.id,
-            kontingen_id: kontingenRow.id,
-            nama: peserta.nama,
-          },
-          database,
-        )
-      }
+      const contingent = contingents.find((row) => row.nama === peserta.kontingen)
+      const category = classes.find((row) => row.nama === peserta.kelas)
+      if (!contingent || !category) throw new Error('Invalid sample participant references')
+      createPesilat({ tournament_id: id, kelas_id: category.id, kontingen_id: contingent.id, nama: peserta.nama }, tx)
     }
-
     for (const peserta of seed.peserta_seni) {
-      const kontingenRow = findKontingenByNama(id, peserta.kontingen, database)
-      const kategoriRow = findKategoriSeniByNama(id, peserta.kategori_seni, database)
-      if (kontingenRow && kategoriRow) {
-        createPesilatSeni(
-          {
-            tournament_id: id,
-            kategori_seni_id: kategoriRow.id,
-            kontingen_id: kontingenRow.id,
-            nama: peserta.nama,
-          },
-          database,
-        )
-      }
+      const contingent = contingents.find((row) => row.nama === peserta.kontingen)
+      const category = categories.find((row) => row.nama === peserta.kategori_seni)
+      if (!contingent || !category) throw new Error('Invalid sample participant references')
+      createPesilatSeni({ tournament_id: id, kategori_seni_id: category.id, kontingen_id: contingent.id, nama: peserta.nama }, tx)
     }
-  } catch (error) {
-    // Legacy ended with `console.log("Error Seed", e)` (undefined `e` ⇒ 500);
-    // the documented contract is that the route always answers success JSON.
-    console.warn('[tournament] seed error:', error)
-  }
-
+  })
   return { found: true, success: true }
 }
 
@@ -340,15 +288,4 @@ function toId(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null
   const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null
-}
-
-// `kategori_seni` has no `findBy(nama)` repo helper; the seed endpoint only
-// needs the (tournament_id, nama) lookup `KategoriSeni.query().where().first()`.
-function findKategoriSeniByNama(tournamentId: number, nama: string, database: Db) {
-  return database
-    .select()
-    .from(kategoriSeni)
-    .where(eq(kategoriSeni.tournament_id, tournamentId))
-    .all()
-    .find((row) => row.nama === nama)
 }

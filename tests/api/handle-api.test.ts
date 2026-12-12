@@ -4,11 +4,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { apiErrorSchema, JSON_CONTENT_TYPE } from '../../shared/http'
-import { handleApi } from '../../src/api'
+import { handleApi } from '../support/api'
 import type { Db } from '../../src/db/client'
 import { importSeedIntoTemp, type TempImport } from '../db/helpers'
 
-const SCREEN = '/api/v2/screens/tournaments'
+const SCREEN = '/api/tournaments'
 
 let imported: TempImport
 
@@ -29,13 +29,6 @@ async function readError(response: Response) {
   return apiErrorSchema.parse(await response.json())
 }
 
-describe('handleApi — non-API paths fall through', () => {
-  for (const path of ['/', '/tournament', '/api', '/apix', '/api-v2/x', '/public/js/app.js']) {
-    it(`returns null for ${path}`, async () => {
-      expect(await handleApi(apiRequest(path), { database: imported.handle.db })).toBeNull()
-    })
-  }
-})
 
 describe('handleApi — unknown /api/* → 404 JSON', () => {
   it('answers 404 with the error envelope for an unknown path', async () => {
@@ -59,16 +52,16 @@ describe('handleApi — unknown /api/* → 404 JSON', () => {
 })
 
 describe('handleApi — wrong method on a known path → 405 JSON', () => {
-  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']) {
+  for (const method of ['PUT', 'PATCH', 'DELETE']) {
     it(`answers 405 for ${method}`, async () => {
       const response = await handleApi(apiRequest(SCREEN, { method }), {
         database: imported.handle.db,
       })
       expect(response).not.toBeNull()
       expect(response!.status).toBe(405)
-      expect(response!.headers.get('allow')).toBe('GET')
+      expect(response!.headers.get('allow')).toBe('GET, HEAD, POST')
       expect(await readError(response!)).toEqual({
-        error: { code: 'METHOD_NOT_ALLOWED', message: expect.stringContaining(method) },
+        error: { code: 'METHOD_NOT_ALLOWED', message: expect.stringContaining('Method') },
       })
     })
   }

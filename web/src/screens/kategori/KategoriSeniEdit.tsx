@@ -1,14 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
-import { useParams } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useNavigate, useParams } from '@tanstack/react-router'
+import { useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import {
-  kategoriSeniEditResponseSchema,
-  kategoriSeniEditScreenPath,
-  type KategoriSeniEditRow,
-} from '@shared/kategori'
-import { fetchScreen } from '../../api'
-import { submitLegacyForm } from '../../lib/mutations'
+import type { KategoriResource, KategoriSeniJenis } from '@shared/kategori'
+import { ApiError } from '../../api'
+import { useCategoriesQuery, useCategoryQuery } from '../../features/categories/queries'
+import { useUpdateCategoryMutation } from '../../features/categories/mutations'
 
 /**
  * Port of `resources/views/kategori/edit_seni.edge`.
@@ -20,17 +16,20 @@ import { submitLegacyForm } from '../../lib/mutations'
 export function KategoriSeniEdit() {
   const params = useParams({ strict: false })
   const id = typeof params.id === 'string' ? params.id : ''
-  const query = useKategoriSeniEditQuery(id)
+  const query = useCategoryQuery('SENI', id)
+  const categories = useCategoriesQuery()
+  const tournamentId = useRef<number | null>(null)
+  if (tournamentId.current === null && categories.data?.data.tournament) tournamentId.current = categories.data.data.tournament.id
 
   if (!id) {
     return <EditShell>{renderMessage('Kategori seni tidak ditemukan.', true)}</EditShell>
   }
 
-  if (query.isPending) {
+  if (query.isPending || categories.isPending) {
     return <EditShell>{renderMessage('Memuat…', false)}</EditShell>
   }
 
-  if (query.isError) {
+  if (query.isError || categories.isError || tournamentId.current === null) {
     return (
       <EditShell>
         {renderError(
@@ -44,18 +43,9 @@ export function KategoriSeniEdit() {
 
   return (
     <EditShell>
-      <KategoriSeniEditForm kategori={query.data.data.kategori} />
+      <KategoriSeniEditForm kategori={query.data!.data.kategori} tournamentId={tournamentId.current} />
     </EditShell>
   )
-}
-
-function useKategoriSeniEditQuery(id: string) {
-  return useQuery({
-    queryKey: ['kategori-seni-edit', id],
-    queryFn: ({ signal }) =>
-      fetchScreen(kategoriSeniEditScreenPath(id), kategoriSeniEditResponseSchema, { signal }),
-    enabled: id !== '',
-  })
 }
 
 /** Page heading block from `kategori/edit_seni.edge`. */
@@ -114,26 +104,36 @@ function renderError(message: string, retry: () => void, retrying: boolean) {
   )
 }
 
-function KategoriSeniEditForm({ kategori }: { kategori: KategoriSeniEditRow }) {
-  const [submitting, setSubmitting] = useState(false)
+function KategoriSeniEditForm({ kategori, tournamentId }: { kategori: KategoriResource; tournamentId: number }) {
+  const navigate = useNavigate()
+  const update = useUpdateCategoryMutation()
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
+
+  const submitting = update.isPending
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting) return
 
-    const fields: Record<string, string> = {}
-    new FormData(event.currentTarget).forEach((value, key) => {
-      if (typeof value === 'string') fields[key] = value
-    })
-
-    setSubmitting(true)
+    const form = new FormData(event.currentTarget)
     setError(null)
+    setFieldErrors({})
     try {
-      await submitLegacyForm('/kategori-seni/update', fields)
+      await update.mutateAsync({
+        type: 'SENI',
+        tournamentId,
+        id: kategori.id,
+        body: {
+          type: 'SENI',
+          nama: String(form.get('nama') ?? ''),
+          jenis: String(form.get('jenis') ?? 'TUNGGAL') as KategoriSeniJenis,
+        },
+      })
+      await navigate({ to: '/kategori' })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Gagal menyimpan kategori seni.')
-      setSubmitting(false)
+      if (caught instanceof ApiError && caught.fields) setFieldErrors(caught.fields)
     }
   }
 
@@ -145,8 +145,11 @@ function KategoriSeniEditForm({ kategori }: { kategori: KategoriSeniEditRow }) {
             <div className="alert-message">{error}</div>
           </div>
         ) : null}
-        <form method="POST" action="/kategori-seni/update" onSubmit={(event) => void handleSubmit(event)}>
-          <input type="hidden" name="id" value={kategori.id} />
+        <form
+          method="POST"
+          action={`/api/categories/SENI/${kategori.id}`}
+          onSubmit={(event) => void handleSubmit(event)}
+        >
           <div className="row">
             <div className="mb-3 col-md-6">
               <label className="form-label" htmlFor="nama">
@@ -154,26 +157,37 @@ function KategoriSeniEditForm({ kategori }: { kategori: KategoriSeniEditRow }) {
               </label>
               <input
                 type="text"
-                className="form-control"
+                className={fieldErrors.nama ? 'form-control is-invalid' : 'form-control'}
                 id="nama"
                 name="nama"
                 defaultValue={kategori.nama}
                 required
               />
+              {fieldErrors.nama ? (
+                <div className="invalid-feedback d-block">{fieldErrors.nama.join(' ')}</div>
+              ) : null}
             </div>
             <div className="mb-3 col-md-6">
               <label className="form-label" htmlFor="jenis">
                 Jenis
               </label>
-              <select className="form-control" id="jenis" name="jenis" defaultValue={kategori.jenis}>
+              <select
+                className={fieldErrors.jenis ? 'form-control is-invalid' : 'form-control'}
+                id="jenis"
+                name="jenis"
+                defaultValue={kategori.jenis ?? 'TUNGGAL'}
+              >
                 <option value="TUNGGAL">TUNGGAL</option>
                 <option value="GANDA">GANDA</option>
                 <option value="REGU">REGU</option>
               </select>
+              {fieldErrors.jenis ? (
+                <div className="invalid-feedback d-block">{fieldErrors.jenis.join(' ')}</div>
+              ) : null}
             </div>
           </div>
           <button type="submit" className="btn btn-primary" disabled={submitting}>
-            Simpan
+            {submitting ? 'Menyimpan…' : 'Simpan'}
           </button>
         </form>
       </div>

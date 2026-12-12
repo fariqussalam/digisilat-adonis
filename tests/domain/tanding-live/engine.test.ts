@@ -1,3 +1,4 @@
+import { addTandingBracket } from '../../db/helpers'
 /**
  * Tanding live engine tests (P4) — scoring math, last-entry deletion, round
  * clamping, match lifecycle, winner announcements and the lost-update fix,
@@ -46,6 +47,7 @@ let handle: DatabaseHandle
 beforeEach(() => {
   imported = importSeedIntoTemp()
   handle = openDatabase(imported.dbFile)
+  addTandingBracket(handle.client)
 })
 
 afterEach(() => {
@@ -161,10 +163,10 @@ describe('inputSkor — append semantics and scoring math', () => {
   })
 
   it('touches pertandingan.updated_at like the legacy save()', () => {
-    expect(findPertandingan(13, db())!.updated_at).toBe('2021-06-16 17:31:30')
+    expect(findPertandingan(13, db())!.updated_at).toBeNull()
     inputSkor(13, 1, { sudut: 'merah', ronde: 1, nilai: 1 }, db())
     const updated = findPertandingan(13, db())!.updated_at!
-    expect(updated).not.toBe('2021-06-16 17:31:30')
+    expect(updated).not.toBeNull()
     expect(updated).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
   })
 })
@@ -433,7 +435,7 @@ describe('pengumumanPemenangBaru — live announcement + winner propagation', ()
     )
 
     const after = prosesPertandingan(findPertandingan(14, db())!, db())!
-    expect(after.biru && !('isBye' in after.biru) ? after.biru.nama : null).toBe('Sutrisno Zakia')
+    expect(after.biru && !('isBye' in after.biru) ? after.biru.nama : null).toBe('Atlet 7')
     expect(after.biru && !('isBye' in after.biru) ? after.biru.id : null).toBe(7)
 
     // The schedule list (what /pertandingan/jadwal/tanding renders) sees it too.

@@ -24,16 +24,28 @@ export const JSON_CONTENT_TYPE = 'application/json; charset=utf-8'
  */
 export const apiErrorCodeSchema = z.enum([
   'BAD_REQUEST',
+  'VALIDATION',
+  'FORBIDDEN',
   'NOT_FOUND',
   'METHOD_NOT_ALLOWED',
+  'CONFLICT',
   'INTERNAL',
 ])
 
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>
 
+/**
+ * Field-level validation messages, keyed by request field (`nama`, `id`, …).
+ * Optional everywhere: most failures are not tied to one field.
+ */
+export const apiErrorFieldsSchema = z.record(z.string(), z.array(z.string()))
+
+export type ApiErrorFields = z.infer<typeof apiErrorFieldsSchema>
+
 export const apiErrorBodySchema = z.strictObject({
   code: apiErrorCodeSchema,
   message: z.string().min(1),
+  fields: apiErrorFieldsSchema.optional(),
 })
 
 export type ApiErrorBody = z.infer<typeof apiErrorBodySchema>

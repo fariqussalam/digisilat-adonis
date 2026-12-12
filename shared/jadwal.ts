@@ -108,6 +108,8 @@ export type TandingPeserta = z.infer<typeof tandingPesertaSchema>
 /** One `PertandinganListItem` projection: the exact round/venue table row. */
 export const tandingMatchRowSchema = z.strictObject({
   id: z.number().int(),
+  /** Realtime v2 state version (optimistic schedule edits). */
+  version: z.number().int(),
   nomor_partai: z.string().nullable(),
   nomor_gelanggang: z.number().int().nullable(),
   kelas: namedRefSchema.nullable(),
@@ -162,6 +164,7 @@ export type SeniPesilatRef = z.infer<typeof seniPesilatRefSchema>
 /** One `SeniScheduleRow` projection: the exact appearance/per-pool table row. */
 export const seniMatchRowSchema = z.strictObject({
   id: z.number().int(),
+  version: z.number().int(),
   nomor_pool: z.number().int().nullable(),
   nomor_penampil: z.string().nullable(),
   status: pertandinganStatusSchema,
@@ -313,3 +316,64 @@ export type RekapMedaliScreen = z.infer<typeof rekapMedaliScreenSchema>
 export const rekapMedaliResponseSchema = apiResponseSchema(rekapMedaliScreenSchema)
 
 export type RekapMedaliResponse = z.infer<typeof rekapMedaliResponseSchema>
+
+/* ------------------------------------------------------------------------- */
+/* Typed schedule API (`/api/schedules`)                                      */
+/* ------------------------------------------------------------------------- */
+
+export const SCHEDULE_API_PATH = '/api/schedules'
+
+export const scheduleGenerateResponseSchema = apiResponseSchema(
+  z.strictObject({
+    generated: z.boolean(),
+    /** `already-generated` keeps the legacy "do nothing" outcome observable. */
+    reason: z.enum(['already-generated']).nullable(),
+    matches: z.number().int().min(0),
+  }),
+)
+
+export type ScheduleGenerateResponse = z.infer<typeof scheduleGenerateResponseSchema>
+
+export const scheduleCommandResponseSchema = apiResponseSchema(
+  z.strictObject({ success: z.literal(true) }),
+)
+
+export type ScheduleCommandResponse = z.infer<typeof scheduleCommandResponseSchema>
+
+export const tandingSettingsBodySchema = z.strictObject({
+  jumlah_gelanggang: z.number().int().min(0, 'Jumlah gelanggang tidak valid.'),
+})
+
+export type TandingSettingsBody = z.infer<typeof tandingSettingsBodySchema>
+
+export const tandingMatchBodySchema = z.strictObject({
+  nomor_gelanggang: z.number().int().positive().nullable().optional(),
+  nomor_partai: z.string().trim().max(32).nullable().optional(),
+  /** Current version from the row; a mismatch is `409 CONFLICT`. */
+  version: z.number().int().optional(),
+})
+
+export type TandingMatchBody = z.infer<typeof tandingMatchBodySchema>
+
+export const seniSettingsBodySchema = z.strictObject({
+  jumlah_pool: z.number().int().min(1, 'Jumlah pool minimal 1.'),
+})
+
+export type SeniSettingsBody = z.infer<typeof seniSettingsBodySchema>
+
+export const seniMatchBodySchema = z.strictObject({
+  nomor_pool: z.number().int().nullable().optional(),
+  nomor_penampil: z.string().trim().max(32).nullable().optional(),
+  version: z.number().int().optional(),
+})
+
+export type SeniMatchBody = z.infer<typeof seniMatchBodySchema>
+
+/* ------------------------------------------------------------------------- */
+/* Typed recap API (`/api/recaps`)                                            */
+/* ------------------------------------------------------------------------- */
+
+export const REKAP_API_PATH = '/api/recaps'
+export const REKAP_JUARA_API_PATH = `${REKAP_API_PATH}/juara`
+export const REKAP_MEDALI_API_PATH = `${REKAP_API_PATH}/medali`
+export const REKAP_MEDALI_SENI_API_PATH = `${REKAP_API_PATH}/medali-seni`

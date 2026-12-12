@@ -32,7 +32,7 @@ import {
   setMatchStatus,
   writeMatchTimer,
 } from '../../db/live-repos'
-import { findPertandingan, listPertandingan, listTournaments } from '../../db/repos'
+import { findPertandingan, listPertandingan } from '../../db/repos'
 import {
   hapusSkor,
   inputSkor,
@@ -74,6 +74,7 @@ import {
   type LiveAckError,
   type LiveClientToServerEvents,
   type LiveErrorCode,
+  type LiveMatchType,
   type LiveMatchFinishPayload,
   type LiveMatchStartPayload,
   type LiveRoundSetPayload,
@@ -91,7 +92,7 @@ import { bindLiveNamespace } from './broadcast'
 import { createLiveDedupe, liveDedupeKey, type LiveDedupe } from './dedupe'
 import { collectLivePresence, type PresenceSocket } from './presence'
 import { createLiveTokenBucket, type LiveTokenBucket } from './rate-limit'
-import { emptyLiveTimer, liveMatchRoom, liveRoleRoom, liveTimerMode, readLiveState } from './state'
+import { emptyLiveTimer, liveMatchRoom, liveRoleRoom, liveTimerMode, readLiveState, liveStateForRole, emitLiveStateByRole } from './state'
 import { verifyLiveToken } from './token'
 
 /** No inter-server (adapter) events in v2 (single process by contract). */
@@ -219,17 +220,19 @@ function timerStamp(now: number): string {
 async function emitStateAfterChange(context: EventContext, version: number): Promise<void> {
   const { matchId, type } = context.socket.data
   const state = await readLiveState(matchId, type, version, context.database(), context.now())
-  context.nsp.to(liveMatchRoom(matchId)).emit('state', state)
+  emitLiveStateByRole(context.nsp, state)
 }
 
 function emitTimerState(context: EventContext, timer: LiveTimer): void {
-  const matchId = context.socket.data.matchId
-  context.nsp.to(liveMatchRoom(matchId)).emit('timer:state', { ...timer, matchId })
+  const { matchId, type } = context.socket.data
+  context.nsp.to(liveMatchRoom(matchId, type)).emit('timer:state', { ...timer, matchId })
 }
 
-function broadcastPresence(nsp: LiveNamespace, matchId: number): void {
-  const presence = collectLivePresence(matchId, nsp.sockets.values() as Iterable<PresenceSocket>)
-  nsp.to(liveMatchRoom(matchId)).emit('presence', presence)
+function broadcastPresence(nsp: LiveNamespace, matchId: number, type: LiveMatchType): void {
+  const room = liveMatchRoom(matchId, type)
+  const sockets = [...nsp.sockets.values()].filter((socket) => socket.data.room === room)
+  const presence = collectLivePresence(matchId, sockets as Iterable<PresenceSocket>)
+  nsp.to(room).emit('presence', presence)
 }
 
 /* ------------------------------------------------------------------------- */
@@ -244,7 +247,7 @@ async function executeMutation<P extends MutationPayload>(
   payload: unknown,
   reply: (ack: LiveAck) => void,
 ): Promise<void> {
-  const { role, judgeNo, matchId } = context.socket.data
+  const { role, judgeNo, matchId, type } = context.socket.data
   try {
     // 1. The role rule is enforced from the signed token, never the payload.
     if (!LIVE_ROLE_RIGHTS[role].includes(event)) {
@@ -285,7 +288,7 @@ async function executeMutation<P extends MutationPayload>(
     //    - existing pending  -> await the placeholder, then replay its ack;
     //    - existing done     -> replay the stored ack;
     //    - otherwise         -> reserve, run once, resolve for all waiters.
-    const key = liveDedupeKey({ matchId, role, judgeNo, eventId: data.eventId })
+    const key = liveDedupeKey({ matchId, type, role, judgeNo, eventId: data.eventId })
     const existing = context.dedupe.get(key)
     if (existing !== null) {
       const prior = existing.state === 'pending' ? await existing.promise : existing.ack
@@ -481,10 +484,7 @@ function startTandingWithVenueReset(
   const peers =
     venue === null
       ? []
-      : listTournaments(database)
-          .flatMap((tournament) =>
-            listPertandingan({ tournamentId: tournament.id, nomorGelanggang: venue }, database),
-          )
+      : listPertandingan({ tournamentId: target.tournament_id, nomorGelanggang: venue }, database)
           .filter((row) => row.id !== matchId && row.status === 'BERJALAN')
 
   // `requestedStatus = null` is the legacy "Mulai" branch (venue reset).
@@ -538,7 +538,7 @@ async function matchStart(_data: LiveMatchStartPayload, context: EventContext): 
       context.database(),
       context.now(),
     )
-    context.nsp.to(liveMatchRoom(reset.matchId)).emit('state', resetState)
+    emitLiveStateByRole(context.nsp, resetState)
   }
 
   await emitStateAfterChange(context, version)
@@ -853,7 +853,7 @@ function registerSyncHandler(context: EventContext): void {
         }
         const version = readMatchVersion(matchId, type, database)
         const state = await readLiveState(matchId, type, version, database, context.now())
-        reply({ ok: true, version, state })
+        reply({ ok: true, version, state: liveStateForRole(state, socket.data.role) })
       } catch (error) {
         console.error('[realtime:v2] "sync" failed:', error)
         reply(ackError('INTERNAL', 'Internal error'))
@@ -926,15 +926,15 @@ export function registerLiveNamespace(io: Server, options: LiveV2Options = {}): 
       type: claims.type,
       role: claims.role,
       judgeNo: claims.judgeNo ?? null,
-      room: liveMatchRoom(claims.matchId),
+      room: liveMatchRoom(claims.matchId, claims.type),
     }
     next()
   })
 
   nsp.on('connection', (socket: LiveSocket) => {
-    const { matchId, role } = socket.data
-    socket.join(liveMatchRoom(matchId))
-    socket.join(liveRoleRoom(matchId, role))
+    const { matchId, role, type } = socket.data
+    socket.join(liveMatchRoom(matchId, type))
+    socket.join(liveRoleRoom(matchId, role, type))
 
     const context: EventContext = {
       nsp,
@@ -950,9 +950,9 @@ export function registerLiveNamespace(io: Server, options: LiveV2Options = {}): 
     }
 
     registerHandlers(context)
-    broadcastPresence(nsp, matchId)
+    broadcastPresence(nsp, matchId, type)
     socket.on('disconnect', () => {
-      broadcastPresence(nsp, matchId)
+      broadcastPresence(nsp, matchId, type)
     })
   })
 

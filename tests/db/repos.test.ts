@@ -1,3 +1,4 @@
+import { addTandingBracket } from './helpers'
 /**
  * Repository API tests — the contract other phases depend on.
  * Runs against its own imported temp DB.
@@ -18,10 +19,8 @@ import {
   findPertandingan,
   findPesilatWithRelations,
   findRootPertandingan,
-  getLegacyRef,
   getSetting,
   getSettingJson,
-  kontingenForPayload,
   listPertandingan,
   listTandingPenilaian,
   listTournaments,
@@ -45,6 +44,7 @@ let handle: DatabaseHandle
 beforeAll(() => {
   imported = importSeedIntoTemp()
   handle = openDatabase(imported.dbFile)
+  addTandingBracket(handle.client)
 })
 
 afterAll(() => {
@@ -98,20 +98,15 @@ describe('repos — tournaments', () => {
 describe('repos — peserta / relationships', () => {
   it('builds the legacy pesilat snapshot with full kelas + kontingen rows', () => {
     const pesilat = findPesilatWithRelations(6, handle.db)
-    expect(pesilat?.nama).toBe('Akbar Riahdita')
-    expect(pesilat?.kelas).toMatchObject({ id: 3, nama: 'A Putra 1', tournament_id: 5 })
-    expect(pesilat?.kontingen).toMatchObject({ id: 12, nama: 'DKI Jakarta', tournament_id: 5 })
+    expect(pesilat?.nama).toBe('Atlet 6')
+    expect(pesilat?.kelas).toMatchObject({ id: 3, nama: 'kelas 3', tournament_id: 5 })
+    expect(pesilat?.kontingen).toMatchObject({ id: 6, nama: 'kontingen 6', tournament_id: 5 })
   })
 
-  it('restores the legacy tournament_id embedded in captured payloads', () => {
-    expect(findKontingen(5, handle.db)?.tournament_id).toBeNull()
-    expect(getLegacyRef('kontingen', 5, 'tournament_id', handle.db)).toBe(3)
-    expect(kontingenForPayload(5, handle.db)).toMatchObject({ id: 5, nama: 'Sulawesi Selatan', tournament_id: 3 })
-  })
 
   it('resolves bracket participants recursively like findRootPertandingan', () => {
-    expect(findRootPertandingan(14, handle.db)).toMatchObject({ id: 5, nama: 'Okky Muharia' })
-    expect(findRootPertandingan(20, handle.db)).toMatchObject({ id: 13, nama: 'Abdullah Hosea' })
+    expect(findRootPertandingan(14, handle.db)).toMatchObject({ id: 5, nama: 'Atlet 5' })
+    expect(findRootPertandingan(20, handle.db)).toMatchObject({ id: 10, nama: 'Atlet 10' })
     expect(findRootPertandingan(17, handle.db)).toEqual({ isBye: true })
     expect(findRootPertandingan(21, handle.db)).toBeNull()
     const match17 = findPertandingan(17, handle.db)!
@@ -236,7 +231,7 @@ describe('repos — settings', () => {
   it('reads the legacy templates and upserts settings by type', () => {
     const bagan = getSettingJson<{ brackets: Record<string, unknown> }>('TEMPLATE_BAGAN', handle.db)
     expect(Object.keys(bagan!.brackets)).toHaveLength(18) // seeded keys "2".."19"
-    expect(getSetting('TEMPLATE_TANDING', handle.db)?.length).toBe(1146)
+    expect(getSetting('TEMPLATE_TANDING', handle.db)).toBeNull()
 
     setSetting('CUSTOM', '{"ok":true}', handle.db)
     expect(getSettingJson('CUSTOM', handle.db)).toEqual({ ok: true })

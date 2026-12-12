@@ -35,7 +35,7 @@ export type KategoriMasterRow = z.infer<typeof kategoriMasterRowSchema>
 
 /** One editable master table: `{ type, name, list }` (legacy `typeList`). */
 export const kategoriTypeGroupSchema = z.strictObject({
-  type: z.enum(['KONTINGEN', 'KELAS']),
+  type: z.enum(['KONTINGEN', 'KELAS', 'JABATAN']),
   name: z.string(),
   list: z.array(kategoriMasterRowSchema),
 })
@@ -102,3 +102,67 @@ export type KategoriSeniEditPayload = z.infer<typeof kategoriSeniEditPayloadSche
 export const kategoriSeniEditResponseSchema = apiResponseSchema(kategoriSeniEditPayloadSchema)
 
 export type KategoriSeniEditResponse = z.infer<typeof kategoriSeniEditResponseSchema>
+
+/* ------------------------------------------------------------------------- */
+/* Typed category resource API (`/api/categories`)                            */
+/* ------------------------------------------------------------------------- */
+
+/** Canonical collection path; a row is `/api/categories/:type/:id`. */
+export const KATEGORI_API_PATH = '/api/categories'
+
+/** The four master tables the legacy `type` field selected. */
+export const kategoriTypeSchema = z.enum(['KONTINGEN', 'KELAS', 'SENI', 'JABATAN'])
+
+export type KategoriType = z.infer<typeof kategoriTypeSchema>
+
+/** `GET /api/categories/:type/:id` and every write response. */
+export const kategoriResourceSchema = z.strictObject({
+  id: z.number().int(),
+  type: kategoriTypeSchema,
+  nama: z.string(),
+  /** Only meaningful for `SENI`; always `null` for the other tables. */
+  jenis: kategoriSeniJenisSchema.nullable(),
+})
+
+export type KategoriResource = z.infer<typeof kategoriResourceSchema>
+
+export const kategoriResourceResponseSchema = apiResponseSchema(
+  z.strictObject({ kategori: kategoriResourceSchema }),
+)
+
+export type KategoriResourceResponse = z.infer<typeof kategoriResourceResponseSchema>
+
+/**
+ * Create/update body. `jenis` is required for `SENI` and rejected for the
+ * other tables (the legacy UI never sent it there).
+ */
+export const kategoriWriteBodySchema = z
+  .strictObject({
+    type: kategoriTypeSchema,
+    nama: z.string().trim().min(1, 'Nama wajib diisi.').max(255, 'Nama terlalu panjang.'),
+    jenis: kategoriSeniJenisSchema.optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.type === 'SENI' && value.jenis === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['jenis'],
+        message: 'Jenis kategori seni wajib diisi.',
+      })
+    }
+    if (value.type !== 'SENI' && value.jenis !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['jenis'],
+        message: 'Jenis hanya berlaku untuk kategori seni.',
+      })
+    }
+  })
+
+export type KategoriWriteBody = z.input<typeof kategoriWriteBodySchema>
+
+export const kategoriCommandResponseSchema = apiResponseSchema(
+  z.strictObject({ success: z.literal(true) }),
+)
+
+export type KategoriCommandResponse = z.infer<typeof kategoriCommandResponseSchema>

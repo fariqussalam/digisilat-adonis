@@ -1,18 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ApiError } from '../../api'
-import { postLegacyJson, type LegacyValue } from '../../lib/mutations'
+import { scheduleCommandResponseSchema } from '@shared/jadwal'
+import { apiWrite } from '../../lib/api-client'
 
-/**
- * Shared pieces of the jadwal/rekap screens: the legacy one-shot POST helper,
- * the in-content loading/error/notice states and the vex-dialog replacement.
- *
- * Nothing here talks to the server directly except `useLegacyAction`, which
- * posts the same urlencoded fields the legacy jQuery `$.ajax` calls sent
- * (`id`, `nomor_gelanggang`, `status`, …) through the shared CSRF helper and
- * reloads the page on success — the legacy `.done(window.location.reload())`
- * behaviour, so the next render refetches the screen payload.
- */
+/** Shared controls for the schedule screens. */
 
 /** First value of a query-string parameter, or `null`. */
 export function queryValue(name: string): string | null {
@@ -78,30 +70,24 @@ export function ActionError({ message }: { message: string | null }) {
   )
 }
 
-export interface LegacyAction {
+export interface ScheduleAction {
   busy: boolean
   error: string | null
   /** Resolves `true` when the POST succeeded (the page then reloads). */
-  run: (url: string, fields: Record<string, LegacyValue>) => Promise<boolean>
+  run: (url: string, fields: Record<string, string | number | null | undefined>) => Promise<boolean>
   clearError: () => void
 }
 
-/**
- * POST one legacy action and reload on success. The server answers a 302 to
- * the jadwal page; `postLegacyJson` follows it, so the only observable outcome
- * here is "reload with fresh data" or an error message.
- */
-export function useLegacyAction(): LegacyAction {
+/** Start or stop a match and reload its schedule after success. */
+export function useScheduleAction(tournamentId: number | undefined): ScheduleAction {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const run = async (url: string, fields: Record<string, LegacyValue>) => {
+  const run = async (url: string, fields: Record<string, string | number | null | undefined>) => {
     setBusy(true)
     setError(null)
     try {
-      await postLegacyJson(url, fields)
-      // The handler answered a 302 back to the jadwal page; reload it like the
-      // legacy `.done(window.location.reload())` did.
+      await apiWrite(url, { method: 'POST', body: fields, tournamentId, schema: scheduleCommandResponseSchema })
       window.location.reload()
       return true
     } catch (failure) {

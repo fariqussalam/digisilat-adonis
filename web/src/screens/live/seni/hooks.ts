@@ -57,7 +57,9 @@ import {
 import type { LiveRole } from '@shared/live-v2'
 import { fetchScreen } from '../../../api'
 import { useLiveMatch, type LiveClientError, type LiveTimerView } from '../../../lib/live/v2'
-import { postLegacyJson, submitLegacyForm } from '../../../lib/mutations'
+import { openScorePdf } from '../../../lib/mutations'
+import { apiWrite } from '../../../lib/api-client'
+import { z } from 'zod'
 
 /* ------------------------------------------------------------------------- */
 /* Socket event maps (kept in sync with src/realtime/contract.ts by hand)     */
@@ -607,10 +609,11 @@ export function useJuriSlot(pertandinganId: number | null): {
 /** `SeniController.mulaiPertandingan` — start (`status` absent) or stop. */
 export async function mulaiPertandinganSeni(fields: {
   id: number
+  tournamentId: number
   nomor_pool: string
   status?: string
 }): Promise<void> {
-  await postLegacyJson('/seni/jadwal/mulai-pertandingan', fields)
+  await apiWrite('/api/live/seni/start-stop', { method: 'POST', tournamentId: fields.tournamentId, schema: z.object({ data: z.object({ success: z.literal(true) }) }), body: { id: fields.id, nomor_pool: fields.nomor_pool, status: fields.status } })
 }
 
 /**
@@ -628,9 +631,7 @@ export function publishSeniScore(emit: SeniEmit, pertandinganId: number | null):
  * with `?for_printed=1` to `/pertandingan/export-pdf`.
  */
 export async function exportSeniPdf(currentUrl: string): Promise<void> {
-  await submitLegacyForm('/pertandingan/export-pdf', {
-    printed_url: `${currentUrl}?for_printed=1`,
-  })
+  await openScorePdf(currentUrl)
 }
 
 /** Truthy legacy `for_printed` query flag. */

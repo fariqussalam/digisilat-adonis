@@ -1,37 +1,47 @@
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { submitLegacyForm } from '../../lib/mutations'
+import type { CreateTournamentBody } from '@shared/tournament'
+import { ApiError } from '../../api'
+import { useCreateTournamentMutation } from '../../features/tournaments/mutations'
+import { TournamentFields } from '../../features/tournaments/TournamentFields'
 
 /**
  * Port of `resources/views/tournament/create.edge`.
  *
  * The card/form markup and Bootstrap classes are the Edge ones verbatim. The
- * only behaviour change is the submit path: instead of the browser POSTing the
- * form directly, the shared `submitLegacyForm` helper fetches the CSRF token,
- * POSTs the same urlencoded fields to `POST /tournament/save` and lets the
- * handler's 302 reload `/tournament` (exactly what the Edge form did).
+ * submit path now calls `POST /api/tournaments` through a Query mutation: the
+ * server validates, returns the created row and the screen navigates back to the
+ * list, which refetches because the mutation invalidated the list query. Input
+ * values stay in the DOM when validation fails, so nothing typed is lost.
  */
 export function TournamentCreate() {
-  const [submitting, setSubmitting] = useState(false)
+  const navigate = useNavigate()
+  const create = useCreateTournamentMutation()
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
+
+  const submitting = create.isPending
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting) return
 
-    // Snapshot the named inputs before the async token round-trip.
-    const fields: Record<string, string> = {}
-    new FormData(event.currentTarget).forEach((value, key) => {
-      if (typeof value === 'string') fields[key] = value
-    })
+    const form = new FormData(event.currentTarget)
+    const body: CreateTournamentBody = {
+      nama: String(form.get('nama') ?? ''),
+      tempat: String(form.get('tempat') ?? ''),
+      waktu: String(form.get('waktu') ?? ''),
+    }
 
-    setSubmitting(true)
     setError(null)
+    setFieldErrors({})
     try {
-      await submitLegacyForm('/tournament/save', fields)
+      await create.mutateAsync(body)
+      await navigate({ to: '/tournament' })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Gagal menyimpan turnamen.')
-      setSubmitting(false)
+      if (caught instanceof ApiError && caught.fields) setFieldErrors(caught.fields)
     }
   }
 
@@ -51,55 +61,13 @@ export function TournamentCreate() {
                   <div className="alert-message">{error}</div>
                 </div>
               ) : null}
-              <form method="POST" action="/tournament/save" onSubmit={(event) => void handleSubmit(event)}>
-                <div className="row">
-                  <div className="mb-3 col-md-6">
-                    <label className="form-label" htmlFor="nama">
-                      Nama
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      id="nama"
-                      name="nama"
-                      defaultValue=""
-                      placeholder="Nama Turnamen"
-                      required
-                    />
-                  </div>
-                  <div className="mb-3 col-md-6">
-                    <label className="form-label" htmlFor="tempat">
-                      Tempat
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      id="tempat"
-                      name="tempat"
-                      defaultValue=""
-                      placeholder="Tempat Pelaksanaan Turnamen"
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="row">
-                  <div className="mb-3 col-md-6">
-                    <label className="form-label" htmlFor="waktu">
-                      Waktu
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      id="waktu"
-                      name="waktu"
-                      defaultValue=""
-                      placeholder="Waktu Pelaksanaan Turnamen"
-                      required
-                    />
-                  </div>
-                </div>
+              <form method="POST" action="/api/tournaments" onSubmit={(event) => void handleSubmit(event)}>
+                <TournamentFields
+                  defaults={{ nama: '', tempat: '', waktu: '' }}
+                  fieldErrors={fieldErrors}
+                />
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  Simpan
+                  {submitting ? 'Menyimpan…' : 'Simpan'}
                 </button>
               </form>
             </div>

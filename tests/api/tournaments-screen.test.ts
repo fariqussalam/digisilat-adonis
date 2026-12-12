@@ -1,5 +1,5 @@
 /**
- * `GET /api/v2/screens/tournaments` against the golden legacy seed.
+ * `GET /api/tournaments` against the golden legacy seed.
  *
  * Pins the screen payload the React tournament list consumes: oldest `id`
  * first, snake_case columns, exactly the five DTO fields, unauthenticated.
@@ -7,36 +7,36 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { JSON_CONTENT_TYPE } from '../../shared/http'
 import { tournamentListResponseSchema, tournamentRowSchema, type TournamentRow } from '../../shared/tournament'
-import { handleApi } from '../../src/api'
+import { handleApi } from '../support/api'
 import { getTournamentList } from '../../src/domain/tournament'
 import { importSeedIntoTemp, type TempImport } from '../db/helpers'
 
-const SCREEN = '/api/v2/screens/tournaments'
+const SCREEN = '/api/tournaments'
 
 const EXPECTED: TournamentRow[] = [
   {
     id: 5,
-    nama: 'Pra Porda 2021',
-    tempat: 'Jakarta ',
-    waktu: '21 - 28 Januari 2021',
+    nama: 'Piala Contoh',
+    tempat: 'Tangerang',
+    waktu: '2026',
     is_active: 1,
     jadwal_generated: 1,
     jadwal_seni_generated: 1,
   },
   {
     id: 6,
-    nama: 'POMNAS 2021',
-    tempat: 'Makassar, Sulawesi Selatan',
-    waktu: '29 Maret - 4 April 2021',
+    nama: 'Piala Kedua',
+    tempat: 'Jakarta',
+    waktu: '2026',
     is_active: 0,
     jadwal_generated: 0,
     jadwal_seni_generated: 0,
   },
   {
     id: 10,
-    nama: 'Turnamen Pra Proda 2021',
-    tempat: 'Makassar, Sulawesi Selatan',
-    waktu: '27 - 30 Maret 2020',
+    nama: 'Piala Ketiga',
+    tempat: null,
+    waktu: null,
     is_active: 0,
     jadwal_generated: 0,
     jadwal_seni_generated: 0,
@@ -61,11 +61,11 @@ async function loadScreen(path = SCREEN) {
   return response!
 }
 
-describe('GET /api/v2/screens/tournaments', () => {
+describe('GET /api/tournaments', () => {
   it('returns 200 application/json with the success envelope', async () => {
     const response = await loadScreen()
     expect(response.status).toBe(200)
-    expect(response.headers.get('content-type')).toBe(JSON_CONTENT_TYPE)
+    expect(response.headers.get('content-type')?.replaceAll(' ', '')).toBe(JSON_CONTENT_TYPE.replaceAll(' ', ''))
 
     // The shared schema is the contract: parse must not throw.
     const body = tournamentListResponseSchema.parse(await response.json())

@@ -8,13 +8,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import type { PertandinganId } from '@shared/live'
-import { postLegacyJson, submitLegacyForm } from '../mutations'
+import { openScorePdf } from '../mutations'
+import { apiWrite } from '../api-client'
 
 /** Legacy form routes (kept server-side; see docs/LIVE_PORT_SPEC.md §1.2). */
-export const MULAI_PERTANDINGAN_URL = '/pertandingan/jadwal/mulai-pertandingan'
+export const MULAI_PERTANDINGAN_URL = '/api/live/tanding/start-stop'
 export const EXPORT_PDF_URL = '/pertandingan/export-pdf'
 export const PENGUMUMAN_PEMENANG_BARU_URL = '/tanding/pengumuman-pemenang-baru'
-export const GET_NILAI_URL = '/pertandingan/get-nilai'
+export const GET_NILAI_URL = '/api/live/tanding/nilai'
 
 /* ------------------------------------------------------------------------- */
 /* PDF export (dewan)                                                         */
@@ -27,12 +28,7 @@ export const GET_NILAI_URL = '/pertandingan/get-nilai'
  * and answers an inline PDF (`application/octet-stream`, no Content-Disposition).
  */
 export function usePdfExport(currentUrl: string) {
-  return useCallback(async () => {
-    const separator = currentUrl.includes('?') ? '&' : '?'
-    await submitLegacyForm(EXPORT_PDF_URL, {
-      printed_url: `${currentUrl}${separator}for_printed=1`,
-    })
-  }, [currentUrl])
+  return useCallback(() => openScorePdf(currentUrl), [currentUrl])
 }
 
 /* ------------------------------------------------------------------------- */
@@ -41,6 +37,7 @@ export function usePdfExport(currentUrl: string) {
 
 export interface StartStopMatchInput {
   id: number | string
+  tournamentId: number
   nomorGelanggang: string | number
   /** `"BELUM_DIMULAI"` only for Hentikan; absent ⇒ start. */
   status?: string
@@ -69,10 +66,10 @@ export function useMatchStartStop(options: UseMatchStartStopOptions = {}) {
   optionsRef.current = options
 
   return useCallback(async (input: StartStopMatchInput) => {
-    await postLegacyJson(MULAI_PERTANDINGAN_URL, {
-      id: input.id,
-      nomor_gelanggang: input.nomorGelanggang,
-      status: input.status,
+    await apiWrite(MULAI_PERTANDINGAN_URL, {
+      method: 'POST', tournamentId: input.tournamentId,
+      schema: z.object({ data: z.object({ success: z.literal(true) }) }),
+      body: { id: input.id, nomor_gelanggang: input.nomorGelanggang, status: input.status },
     })
     optionsRef.current.onRefresh?.(input.aktifId ?? null)
     optionsRef.current.onDone?.()
@@ -85,6 +82,7 @@ export function useMatchStartStop(options: UseMatchStartStopOptions = {}) {
 
 export interface PengumumanPemenangFields {
   pertandingan_id: number | string
+  tournamentId: number
   /** `"Merah"` / `"Biru"` exactly like the legacy `<select>`. */
   sudut: string
   alasan_kemenangan: string
@@ -103,20 +101,15 @@ export interface PengumumanPemenangFields {
  * not change the match status, so the dewan page keeps resolving (Q17).
  */
 export async function submitPengumumanPemenang(fields: PengumumanPemenangFields) {
-  const body: Record<string, string | number> = {
-    pertandingan_id: fields.pertandingan_id,
-    sudut: fields.sudut,
-    alasan_kemenangan: fields.alasan_kemenangan,
-    url: fields.url,
-  }
-  // Menang Angka stores the real points; every other reason stores a 1/0 flag
-  // server-side from the same fields, so they are only sent when present.
-  if (fields.poin_merah !== undefined) body['poin_merah'] = fields.poin_merah
-  if (fields.poin_biru !== undefined) body['poin_biru'] = fields.poin_biru
-  for (const [juri, pemenang] of Object.entries(fields.pemenang_juri ?? {})) {
-    body[`pemenang_juri_${juri}`] = pemenang
-  }
-  await submitLegacyForm(PENGUMUMAN_PEMENANG_BARU_URL, body)
+  await apiWrite('/api/live/tanding/announce', {
+    method: 'POST', tournamentId: fields.tournamentId,
+    schema: z.object({ data: z.object({ success: z.literal(true) }) }),
+    body: {
+      pertandingan_id: fields.pertandingan_id, sudut: fields.sudut,
+      alasan_kemenangan: fields.alasan_kemenangan, poin_merah: fields.poin_merah,
+      poin_biru: fields.poin_biru, pemenang_juri: fields.pemenang_juri,
+    },
+  })
 }
 
 /** Response of `GET /pertandingan/get-nilai` (Menang Angka tie-break helper). */
@@ -137,13 +130,13 @@ const juriSeriResponseSchema = z.strictObject({ juri_seri: z.array(juriSeriSchem
  */
 export async function fetchNilaiSeri(pertandinganId: number | string): Promise<JuriSeri[]> {
   const response = await fetch(
-    `${GET_NILAI_URL}?pertandingan_id=${encodeURIComponent(String(pertandinganId))}`,
+    `${GET_NILAI_URL}/${encodeURIComponent(String(pertandinganId))}`,
     { headers: { accept: 'application/json' } },
   )
   if (!response.ok) {
     throw new Error(`Gagal memuat nilai juri seri (HTTP ${response.status}).`)
   }
-  const parsed = juriSeriResponseSchema.safeParse(await response.json())
+  const parsed = juriSeriResponseSchema.safeParse(((await response.json()) as { data?: unknown }).data)
   if (!parsed.success) {
     throw new Error('Respons nilai juri seri tidak sesuai kontrak.')
   }
@@ -187,11 +180,20 @@ export function useJuriSlot(
     }
   })
 
-  // The loader (and therefore `?nomor_juri`) resolves after mount.
+  // The match ID arrives with the loader, after the first render. Read that
+  // match's saved slot when its key changes so refresh restores the judge.
   useEffect(() => {
-    if (!isJuriSlot(queryNomorJuri)) return
-    setNomorJuri((current) => current ?? queryNomorJuri)
-  }, [queryNomorJuri])
+    if (isJuriSlot(queryNomorJuri)) {
+      setNomorJuri(queryNomorJuri)
+      return
+    }
+    try {
+      const saved = window.sessionStorage.getItem(storageKey)
+      setNomorJuri(isJuriSlot(saved) ? saved : null)
+    } catch {
+      setNomorJuri(null)
+    }
+  }, [storageKey, queryNomorJuri])
 
   const select = useCallback(
     (slot: string) => {

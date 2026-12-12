@@ -285,6 +285,7 @@ resets an existing DB (`db:seed --force`).
 | `bun run dev` | `bun --watch src/server.ts` | Development server with reload. |
 | `bun run start` | `bun src/server.ts` | Production start path. |
 | `bun run test` | `bun test` | Unit/integration suite (631 tests: API, routes, realtime v1+v2, DB, scoring, exports). |
+| `bun run test:e2e` | `bunx --bun playwright test` | Browser suite in `e2e/` (Flashwright, a faster Playwright fork). Needs `bun run web:build` first and Chromium once: `bunx --bun playwright install chromium`. Each test gets its own server and disposable database. Failure traces land in `test-results/`. |
 | `bun run typecheck` | `tsc --noEmit` | Strict TypeScript check (app + verify scripts + tests). |
 | `bun run web:install` | `cd web && bun install` | Install the React workspace dependencies. |
 | `bun run web:build` | `cd web && bun run build` | Typecheck + Vite build into `web/dist` (required before pages are served). |

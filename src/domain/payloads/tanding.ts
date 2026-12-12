@@ -140,7 +140,7 @@ export function tandingPayloadForMatch(match: Pertandingan, database: Db = appDb
   const snapshot = (peserta: typeof participants.merah) => {
     if (!peserta) return null
     if ('isBye' in peserta) return { isBye: true } as const
-    return pesilatSnapshot(peserta, database)
+    return pesilatSnapshot(peserta)
   }
   const payload: TandingPayload = {
     id: match.id,

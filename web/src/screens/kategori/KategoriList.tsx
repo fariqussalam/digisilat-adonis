@@ -1,18 +1,20 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import {
-  KATEGORI_SCREEN_PATH,
-  kategoriListResponseSchema,
-  type KategoriList as KategoriScreenData,
-  type KategoriMasterRow,
-  type KategoriSeniRow,
-  type KategoriTypeGroup,
+import type {
+  KategoriList as KategoriScreenData,
+  KategoriMasterRow,
+  KategoriSeniRow,
+  KategoriType,
+  KategoriTypeGroup,
 } from '@shared/kategori'
-import { fetchScreen } from '../../api'
 import { DataTable, type TableColumn } from '../../components/DataTable'
-import { postLegacyJson } from '../../lib/mutations'
+import { useCategoriesQuery } from '../../features/categories/queries'
+import {
+  useCreateCategoryMutation,
+  useDeleteCategoryMutation,
+  useUpdateCategoryMutation,
+} from '../../features/categories/mutations'
 
 /**
  * Port of `resources/views/kategori/index.edge`.
@@ -27,15 +29,6 @@ import { postLegacyJson } from '../../lib/mutations'
  * screen query, which is the React equivalent of the legacy
  * `window.location.reload()` after each Ajax call.
  */
-const KATEGORI_QUERY_KEY = ['kategori'] as const
-
-function useKategoriQuery() {
-  return useQuery({
-    queryKey: KATEGORI_QUERY_KEY,
-    queryFn: ({ signal }) => fetchScreen(KATEGORI_SCREEN_PATH, kategoriListResponseSchema, { signal }),
-  })
-}
-
 interface KategoriDialogState {
   mode: 'create' | 'edit'
   /** Master table the dialog belongs to (`data-type` in the legacy markup). */
@@ -45,17 +38,22 @@ interface KategoriDialogState {
   /** Row id for `POST /kategori/update`; absent for create. */
   id?: number
   initialNama: string
+  tournamentId: number
 }
 
 export function KategoriList() {
-  const query = useKategoriQuery()
-  const queryClient = useQueryClient()
+  const query = useCategoriesQuery()
   const navigate = useNavigate()
+  const createCategory = useCreateCategoryMutation()
+  const updateCategory = useUpdateCategoryMutation()
+  const deleteCategory = useDeleteCategoryMutation()
 
   const [dialog, setDialog] = useState<KategoriDialogState | null>(null)
-  const [busy, setBusy] = useState(false)
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const busy = createCategory.isPending || updateCategory.isPending
+  const listError = error ?? (deleteCategory.error instanceof Error ? deleteCategory.error.message : null)
 
   // Legacy `requireTournament`: the Edge handler 302s to `/tournament` when no
   // tournament is active. The JSON loader cannot redirect, so the screen does.
@@ -68,12 +66,15 @@ export function KategoriList() {
 
   function openCreate(group: KategoriTypeGroup) {
     setDialogError(null)
-    setDialog({ mode: 'create', type: group.type, name: group.name, initialNama: '' })
+    if (!activeTournament) return
+    setDialog({ mode: 'create', type: group.type, name: group.name, initialNama: '', tournamentId: activeTournament.id })
   }
 
   function openEdit(group: KategoriTypeGroup, row: KategoriMasterRow) {
     setDialogError(null)
+    if (!activeTournament) return
     setDialog({
+      tournamentId: activeTournament.id,
       mode: 'edit',
       type: group.type,
       name: group.name,
@@ -84,30 +85,30 @@ export function KategoriList() {
 
   async function saveKategori(nama: string) {
     if (!dialog) return
-    setBusy(true)
     setDialogError(null)
     try {
-      await postLegacyJson(dialog.mode === 'edit' ? '/kategori/update' : '/kategori/save', {
-        id: dialog.id,
-        nama,
-        type: dialog.type,
-      })
+      if (dialog.mode === 'edit' && dialog.id !== undefined) {
+        await updateCategory.mutateAsync({
+          type: dialog.type,
+          tournamentId: dialog.tournamentId,
+          id: dialog.id,
+          body: { type: dialog.type, nama },
+        })
+      } else {
+        await createCategory.mutateAsync({ body: { type: dialog.type, nama }, tournamentId: dialog.tournamentId })
+      }
       setDialog(null)
-      await queryClient.invalidateQueries({ queryKey: KATEGORI_QUERY_KEY })
     } catch (caught) {
       setDialogError(caught instanceof Error ? caught.message : 'Gagal menyimpan data.')
-    } finally {
-      setBusy(false)
     }
   }
 
-  async function deleteKategori(type: KategoriTypeGroup['type'], row: KategoriMasterRow) {
+  async function deleteKategori(type: KategoriType, row: KategoriMasterRow | KategoriSeniRow) {
     // Same copy as the legacy `vex.dialog.confirm`.
-    if (!window.confirm('Yakin ingin menghapus data ?')) return
+    if (!activeTournament || !window.confirm('Yakin ingin menghapus data ?')) return
     setError(null)
     try {
-      await postLegacyJson('/kategori/delete', { id: row.id, type })
-      await queryClient.invalidateQueries({ queryKey: KATEGORI_QUERY_KEY })
+      await deleteCategory.mutateAsync({ type, id: row.id, tournamentId: activeTournament.id })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Gagal menghapus data.')
     }
@@ -133,11 +134,11 @@ export function KategoriList() {
         </div>
       </div>
 
-      {error ? (
+      {listError ? (
         <div className="row">
           <div className="col-12">
             <div className="alert alert-danger" role="alert">
-              <div className="alert-message">{error}</div>
+              <div className="alert-message">{listError}</div>
             </div>
           </div>
         </div>
@@ -197,6 +198,7 @@ export function KategoriList() {
           onCreate={openCreate}
           onEdit={openEdit}
           onDelete={(type, row) => void deleteKategori(type, row)}
+          onDeleteSeni={(row) => void deleteKategori('SENI', row)}
         />
       )}
 
@@ -218,10 +220,11 @@ interface KategoriTablesProps {
   onCreate: (group: KategoriTypeGroup) => void
   onEdit: (group: KategoriTypeGroup, row: KategoriMasterRow) => void
   onDelete: (type: KategoriTypeGroup['type'], row: KategoriMasterRow) => void
+  onDeleteSeni: (row: KategoriSeniRow) => void
 }
 
 /** The three legacy cards: Kontingen, Kelas, Kategori Seni. */
-function KategoriTables({ data, onCreate, onEdit, onDelete }: KategoriTablesProps) {
+function KategoriTables({ data, onCreate, onEdit, onDelete, onDeleteSeni }: KategoriTablesProps) {
   return (
     <>
       <div className="row">
@@ -246,7 +249,7 @@ function KategoriTables({ data, onCreate, onEdit, onDelete }: KategoriTablesProp
             </div>
             <div className="card-body">
               <DataTable
-                columns={seniColumns}
+                columns={seniColumns(onDeleteSeni)}
                 data={[...data.kategoriSeniList]}
                 keyField="id"
                 searchPlaceholder="Cari kategori seni…"
@@ -352,8 +355,9 @@ function MasterTable({ group, onCreate, onEdit, onDelete }: MasterTableProps) {
   )
 }
 
-/** Kategori seni columns: legacy edit/delete anchors, no Ajax. */
-const seniColumns: TableColumn<KategoriSeniRow>[] = [
+/** Kategori seni columns: typed edit/delete actions (no state-changing GET). */
+function seniColumns(onDelete: (row: KategoriSeniRow) => void): TableColumn<KategoriSeniRow>[] {
+  return [
   {
     id: 'no',
     name: 'No',
@@ -385,24 +389,27 @@ const seniColumns: TableColumn<KategoriSeniRow>[] = [
     sortable: false,
     cell: (row) => (
       <>
-        <a
-          href={`/kategori-seni/edit/${row.id}`}
+        <Link
+          to="/kategori-seni/edit/$id"
+          params={{ id: String(row.id) }}
           className="btn btn-sm btn-info"
           aria-label={`Edit ${row.nama}`}
         >
           <i className="fas fa-edit" />
-        </a>{' '}
-        <a
-          href={`/kategori-seni/delete/${row.id}`}
+        </Link>{' '}
+        <button
+          type="button"
           className="btn btn-sm btn-danger"
           aria-label={`Hapus ${row.nama}`}
+          onClick={() => onDelete(row)}
         >
           <i className="fas fa-trash" />
-        </a>
+        </button>
       </>
     ),
   },
-]
+  ]
+}
 
 interface KategoriDialogProps {
   state: KategoriDialogState

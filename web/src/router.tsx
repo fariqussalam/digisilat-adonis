@@ -170,11 +170,27 @@ const pesertaCreateGroupSeniRoute = createRoute({
 const undianTandingRoute = createRoute({
   getParentRoute: () => adminLayout,
   path: '/undian/tanding',
+  // TanStack Router only exposes declared search params; without this the
+  // `?kelas=` filter is dropped from `useSearch()` and the table never loads.
+  validateSearch: (search: Record<string, unknown>) => ({
+    // The router's default parser JSON-decodes `?kelas=3` to the number 3;
+    // normalise either form to the string the legacy URLs use.
+    kelas:
+      search.kelas === undefined || search.kelas === null || search.kelas === ''
+        ? undefined
+        : String(search.kelas),
+  }),
   component: UndianTanding,
 })
 const undianSeniRoute = createRoute({
   getParentRoute: () => adminLayout,
   path: '/undian/seni',
+  validateSearch: (search: Record<string, unknown>) => ({
+    kategori:
+      search.kategori === undefined || search.kategori === null || search.kategori === ''
+        ? undefined
+        : String(search.kategori),
+  }),
   component: UndianSeni,
 })
 const undianBaganRoute = createRoute({
@@ -285,7 +301,30 @@ const routeTree = rootRoute.addChildren([
 ])
 
 /** Code-based route tree (no file-based generation). */
-export const router = createRouter({ routeTree })
+/**
+ * Plan URLs are plain query strings (`?kelas=3`, `?kategori=4`, `?pool=2`), and
+ * the legacy pages read them with loose string/number equality. TanStack
+ * Router's default JSON-based serializer would turn them into `?kelas="3"`, so
+ * use standard URLSearchParams on both directions to keep the frozen URLs.
+ */
+function parseSearch(search: string): Record<string, string> {
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search)
+  const result: Record<string, string> = {}
+  for (const [key, value] of params) result[key] = value
+  return result
+}
+
+function stringifySearch(search: Record<string, unknown>): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(search)) {
+    if (value === undefined || value === null || value === '') continue
+    params.set(key, String(value))
+  }
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
+export const router = createRouter({ routeTree, parseSearch, stringifySearch })
 
 declare module '@tanstack/react-router' {
   interface Register {

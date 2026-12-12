@@ -220,3 +220,59 @@ export const bracketTemplateSchema = z.strictObject({
 })
 
 export type BracketTemplate = z.infer<typeof bracketTemplateSchema>
+
+/* ------------------------------------------------------------------------- */
+/* Typed draw API (`/api/draws`)                                              */
+/* ------------------------------------------------------------------------- */
+
+export const UNDIAN_API_PATH = '/api/draws'
+
+/** Build `/api/draws/:id/<command>` URLs for lock/export. */
+export function undianApiCommand(id: string | number, command: 'lock' | 'export'): string {
+  return `${UNDIAN_API_PATH}/${encodeURIComponent(String(id))}/${command}`
+}
+
+export const undianTypeSchema = z.enum(['tanding', 'seni'])
+
+export type UndianType = z.infer<typeof undianTypeSchema>
+
+/** `POST /api/draws` — randomise one class/category of the active tournament. */
+export const drawBodySchema = z.strictObject({
+  type: undianTypeSchema,
+  kategori_id: z.number().int().positive(),
+})
+
+export type DrawBody = z.infer<typeof drawBodySchema>
+
+/** One undian row, enough for the screen to navigate after locking. */
+export const undianResourceSchema = z.strictObject({
+  id: z.number().int(),
+  type: undianTypeSchema,
+  kelas_id: z.number().int().nullable(),
+  kategori_seni_id: z.number().int().nullable(),
+  is_locked: z.number().int().min(0).max(1),
+})
+
+export type UndianResource = z.infer<typeof undianResourceSchema>
+
+export const drawResponseSchema = apiResponseSchema(
+  z.strictObject({ success: z.literal(true), undian: undianResourceSchema }),
+)
+
+export type DrawResponse = z.infer<typeof drawResponseSchema>
+
+export const undianLockResponseSchema = apiResponseSchema(
+  z.strictObject({ success: z.literal(true), undian: undianResourceSchema }),
+)
+
+export type UndianLockResponse = z.infer<typeof undianLockResponseSchema>
+
+/**
+ * `POST /api/draws/:id/export` — `filename` is `null` when the class has no
+ * bracket sheet (legacy answered an empty 200 and the UI simply did nothing).
+ */
+export const undianExportResponseSchema = apiResponseSchema(
+  z.strictObject({ filename: z.string().nullable() }),
+)
+
+export type UndianExportResponse = z.infer<typeof undianExportResponseSchema>

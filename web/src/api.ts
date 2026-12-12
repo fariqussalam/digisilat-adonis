@@ -1,8 +1,5 @@
 import type { z } from 'zod'
 
-/** Screen endpoint that backs the tournament-list screen. */
-export const TOURNAMENTS_ENDPOINT = '/api/v2/screens/tournaments'
-
 /**
  * CSRF bootstrap endpoint. Returns the raw token (`{ data: { token } }`) and,
  * on a first visit, sets the signed `csrf-secret` cookie the token belongs to.
@@ -14,7 +11,10 @@ export interface ApiErrorBody {
   error?: {
     code?: string
     message?: string
+    /** Zod issues from the read-path response validation. */
     details?: unknown
+    /** Field-level server validation messages (`nama`, `id`, …). */
+    fields?: Record<string, string[]>
   }
 }
 
@@ -22,17 +22,25 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string | undefined
   readonly details: unknown
+  readonly fields: Record<string, string[]> | undefined
 
-  constructor(message: string, status: number, code?: string, details?: unknown) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    details?: unknown,
+    fields?: Record<string, string[]>,
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.details = details
+    this.fields = fields
   }
 }
 
-async function readError(response: Response): Promise<ApiError> {
+export async function readApiError(response: Response): Promise<ApiError> {
   let body: ApiErrorBody = {}
   try {
     body = (await response.json()) as ApiErrorBody
@@ -53,7 +61,13 @@ async function readError(response: Response): Promise<ApiError> {
   }
 
   const message = body.error?.message ?? `Permintaan gagal (HTTP ${response.status}).`
-  return new ApiError(message, response.status, body.error?.code, body.error?.details)
+  return new ApiError(
+    message,
+    response.status,
+    body.error?.code,
+    body.error?.details,
+    body.error?.fields,
+  )
 }
 
 /**
@@ -75,7 +89,7 @@ export async function fetchScreen<T>(
   })
 
   if (!response.ok) {
-    throw await readError(response)
+    throw await readApiError(response)
   }
 
   const payload: unknown = await response.json()

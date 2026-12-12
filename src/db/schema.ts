@@ -22,8 +22,6 @@
  *    into `tanding_penilaian` / `seni_penilaian`. The legacy JSON is rebuilt on
  *    read by `src/domain/payloads/{tanding,seni}.ts`; the old JSON column is kept
  *    as an inert forensic cache (never served).
- *  - `legacy_ref` stores references that pointed at hard-deleted legacy rows and
- *    that the frozen JSON payloads still embed (seed `kontingen#5` still reports
  *    `tournament_id: 3`, a tournament deleted from the seed years ago). It keeps
  *    the FK graph valid while the payload composer can reproduce the legacy
  *    value verbatim.
@@ -143,12 +141,6 @@ export const kontingen = sqliteTable(
     created_at: text('created_at'),
     updated_at: text('updated_at'),
     nama: text('nama').notNull(),
-    /**
-     * Nullable on purpose: the seeded DB holds `kontingen#5/#6` whose
-     * `tournament_id` (3) was hard-deleted. `#6` is dropped by the importer,
-     * `#5` is important enough (it is embedded in captured payloads) that it is
-     * neutralised to NULL and its legacy id recorded in `legacy_ref`.
-     */
     tournament_id: integer('tournament_id').references(() => tournament.id, {
       onDelete: 'cascade',
       onUpdate: 'cascade',
@@ -757,21 +749,6 @@ export const matchTimer = sqliteTable(
 /* Legacy reference salvage                                                   */
 /* ------------------------------------------------------------------------- */
 
-/**
- * Values that the frozen JSON payloads still embed for rows whose parent was
- * hard-deleted in the legacy DB. Today only `kontingen#5.tournament_id = 3`
- * (tournament 3 was deleted; the payload fixture still prints `3`).
- */
-export const legacyRef = sqliteTable(
-  'legacy_ref',
-  {
-    entity: text('entity').notNull(),
-    row_id: integer('row_id').notNull(),
-    field: text('field').notNull(),
-    value: integer('value').notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.entity, t.row_id, t.field] })],
-)
 
 /* ------------------------------------------------------------------------- */
 /* Inferred row types                                                         */
@@ -796,7 +773,6 @@ export type PertandinganSeni = typeof pertandinganSeni.$inferSelect
 export type TandingPenilaian = typeof tandingPenilaian.$inferSelect
 export type SeniPenilaian = typeof seniPenilaian.$inferSelect
 export type MatchTimerRow = typeof matchTimer.$inferSelect
-export type LegacyRef = typeof legacyRef.$inferSelect
 
 /** Full schema object for `drizzle(client, { schema })`. */
 export const schema = {
@@ -819,7 +795,6 @@ export const schema = {
   tandingPenilaian,
   seniPenilaian,
   matchTimer,
-  legacyRef,
 }
 
 export type Schema = typeof schema

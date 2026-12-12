@@ -440,7 +440,7 @@ export function updatePartaiSeni(input: UpdatePartaiSeniInput, database: Db = ap
   }
 
   if (Object.keys(patch).length === 0) return false
-  updatePertandinganSeni(id, patch, database)
+  updatePertandinganSeni(id, { ...patch, version: match.version + 1 }, database)
   return true
 }
 
@@ -498,7 +498,7 @@ export function mulaiPertandinganSeni(
   database: Db = appDb(),
 ): boolean {
   const match = findPertandinganSeni(input.id, database)
-  if (!match) return false
+  if (!match || match.tournament_id !== tournamentId) return false
 
   const rawStatus = scalar(input.status)
   const requestedStatus = typeof rawStatus === 'string' && rawStatus.trim() !== '' ? rawStatus : null
@@ -517,7 +517,7 @@ export function mulaiPertandinganSeni(
       const rows = listPertandinganSeni({ tournamentId }, txDb)
       for (const row of rows) {
         const samePool = poolNumber === null ? row.nomor_pool === null : row.nomor_pool === poolNumber
-        if (samePool && row.status !== 'BELUM_DIMULAI') {
+        if (samePool && row.status === 'BERJALAN') {
           updatePertandinganSeni(row.id, { status: 'BELUM_DIMULAI' }, txDb)
         }
       }

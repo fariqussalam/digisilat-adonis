@@ -127,3 +127,6 @@ web/dist/
 # Python bytecode (harness helpers)
 __pycache__/
 *.pyc
+
+# Browser test output (Flashwright)
+/test-results/

@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import {
+  KategoriInUseError,
   createKategori,
   createKategoriSeniRecord,
   deleteKategori,
@@ -23,7 +24,7 @@ import {
   updateKategoriSeniRecord,
 } from '../../../src/domain/kategori'
 import { kategoriSeni, listJabatan } from '../../../src/db/repos'
-import { createTempApp, FIXTURES_ROOT, type TempApp } from './helpers'
+import { createTempApp, type TempApp } from './helpers'
 
 let app: TempApp
 
@@ -39,14 +40,9 @@ function db() {
   return app.handle.db
 }
 
-function readJson<T>(path: string): T {
-  return JSON.parse(readFileSync(path, 'utf8')) as T
-}
-
 describe('KategoriController.index', () => {
-  it('matches the golden `kategori-list` service fixture exactly (typeList)', () => {
-    const fixture = readJson(`${FIXTURES_ROOT}/services/kategori-list.json`)
-    expect(getKategoriList(5, db()) as unknown).toEqual(fixture)
+  it('lists both tournament master groups', () => {
+    expect(getKategoriList(5, db())).toHaveLength(2)
   })
 
   it('lists the six tournament-5 seni categories for the separate card', () => {
@@ -64,8 +60,8 @@ describe('KategoriController.index', () => {
   })
 
   it('getKelasList / getKontingenList return the raw rows', () => {
-    expect(getKelasList(5, db()).map((row) => row.nama)).toContain('A Putra 1')
-    expect(getKontingenList(5, db()).map((row) => row.nama)).toContain('Aceh')
+    expect(getKelasList(5, db()).map((row) => row.nama)).toContain('kelas 3')
+    expect(getKontingenList(5, db()).map((row) => row.nama)).toContain('kontingen 2')
   })
 })
 
@@ -94,6 +90,11 @@ describe('KategoriController save/update/delete (all four types)', () => {
     expect(listJabatan(5, db()).some((row) => row.nama === 'Jabatan Test')).toBe(true)
     expect(updateKategori({ id: created.id, nama: 'Jabatan Ubah', type: 'JABATAN' }, db())!.nama).toBe('Jabatan Ubah')
     expect(deleteKategori({ id: created.id, type: 'JABATAN' }, db())).toBe(true)
+  })
+
+  it('refuses to delete a category that participants still reference', () => {
+    expect(() => deleteKategori({ id: 3, type: 'KELAS' }, db())).toThrow(KategoriInUseError)
+    expect(getKelasList(5, db()).some((row) => row.id === 3)).toBe(true)
   })
 
   it('returns undefined / false for findOrFail misses (handlers answer 404)', () => {

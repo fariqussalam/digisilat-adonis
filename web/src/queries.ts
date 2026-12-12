@@ -1,29 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { csrfResponseSchema } from '@shared/csrf'
-import { tournamentListResponseSchema } from '@shared/tournament'
-import { CSRF_ENDPOINT, TOURNAMENTS_ENDPOINT, fetchScreen } from './api'
+import { CSRF_ENDPOINT, fetchScreen } from './api'
 
 /**
- * Query keys shared by the layout and the screens, so the active-tournament
- * lookup in `AdminLayout` and the list table reuse one cached request.
+ * Shared query hooks. The tournament list moved to
+ * `features/tournaments/queries.ts` when the list switched to `/api/tournaments`;
+ * it is re-exported here so the layout keeps one import.
  */
-export const tournamentsQueryKey = ['tournaments'] as const
+export { tournamentKeys, useTournamentQuery, useTournamentsQuery } from './features/tournaments/queries'
+
 export const csrfQueryKey = ['csrf'] as const
 
-/** Tournament list (also the source of the active tournament for the layout). */
-export function useTournamentsQuery() {
-  return useQuery({
-    queryKey: tournamentsQueryKey,
-    queryFn: ({ signal }) =>
-      fetchScreen(TOURNAMENTS_ENDPOINT, tournamentListResponseSchema, { signal }),
-  })
-}
-
 /**
- * CSRF token used by the activate/delete forms. Fetched once per page load
- * (`staleTime: Infinity`): the token is valid for the life of the cookie, and
- * the forms are plain POSTs that reload the page afterwards. The server sets
- * the signed `csrf-secret` cookie in the same response.
+ * CSRF token for any screen that still renders a legacy form. Kept for the
+ * not-yet-migrated areas; the tournaments screens now let the mutation client
+ * fetch the token lazily.
  */
 export function useCsrfQuery() {
   return useQuery({

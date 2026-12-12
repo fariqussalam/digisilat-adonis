@@ -231,3 +231,109 @@ export type PesertaGroupForm = z.infer<typeof pesertaGroupFormSchema>
 export const pesertaGroupFormResponseSchema = apiResponseSchema(pesertaGroupFormSchema)
 
 export type PesertaGroupFormResponse = z.infer<typeof pesertaGroupFormResponseSchema>
+
+/* ------------------------------------------------------------------------- */
+/* Typed participants API (`/api/participants`)                               */
+/* ------------------------------------------------------------------------- */
+
+/** Canonical collection path; `:type` is `tanding | seni | official`. */
+export const PESERTA_API_PATH = '/api/participants'
+
+/** `GET/POST /api/participants/:type`. */
+export function pesertaApiCollection(type: PesertaType): string {
+  return `${PESERTA_API_PATH}/${type}`
+}
+
+/** `GET/PATCH/DELETE /api/participants/:type/:id`. */
+export function pesertaApiItem(type: PesertaType, id: string | number): string {
+  return `${pesertaApiCollection(type)}/${encodeURIComponent(String(id))}`
+}
+
+/** Create-form options (`pesilat: null`). */
+export function pesertaApiOptions(type: PesertaType): string {
+  return `${pesertaApiCollection(type)}/options`
+}
+
+/** Bulk-create endpoint (body carries the members). */
+export function pesertaApiGroups(type: 'tanding' | 'seni'): string {
+  return `${PESERTA_API_PATH}/groups/${type}`
+}
+
+/** Bulk-form options (kontingen + kelas/kategori selects). */
+export function pesertaApiGroupOptions(type: 'tanding' | 'seni'): string {
+  return `${PESERTA_API_PATH}/groups/${type}/options`
+}
+
+/** One written participant, projected for the client. */
+export const pesertaResourceSchema = z.strictObject({
+  id: z.number().int(),
+  type: pesertaTypeSchema,
+  nama: z.string().nullable(),
+  kontingen_id: z.number().int().nullable(),
+  kelas_id: z.number().int().nullable(),
+  kategori_seni_id: z.number().int().nullable(),
+  jabatan_id: z.number().int().nullable(),
+})
+
+export type PesertaResource = z.infer<typeof pesertaResourceSchema>
+
+export const pesertaResourceResponseSchema = apiResponseSchema(
+  z.strictObject({ peserta: pesertaResourceSchema }),
+)
+
+export type PesertaResourceResponse = z.infer<typeof pesertaResourceResponseSchema>
+
+/**
+ * Create/update body. Which relation is required depends on the `:type` path
+ * segment, so that check lives in the service (it can return the field error).
+ * A missing/blank select is `null`, never `''` or `0`.
+ */
+export const pesertaWriteBodySchema = z.strictObject({
+  nama: z.string().trim().min(1, 'Nama wajib diisi.').max(255, 'Nama terlalu panjang.'),
+  kontingen_id: z.number().int().positive().nullable().optional(),
+  kelas_id: z.number().int().positive().nullable().optional(),
+  kategori_seni_id: z.number().int().positive().nullable().optional(),
+  jabatan_id: z.number().int().positive().nullable().optional(),
+})
+
+export type PesertaWriteBody = z.infer<typeof pesertaWriteBodySchema>
+
+/** `POST /api/participants/groups/:type` — one kontingen, ordered members. */
+export const pesertaGroupWriteBodySchema = z.strictObject({
+  kontingen_id: z.number().int().positive(),
+  members: z
+    .array(
+      z.strictObject({
+        nama: z.string().trim().min(1, 'Nama wajib diisi.').max(255),
+        kelas_id: z.number().int().positive().nullable().optional(),
+        kategori_seni_id: z.number().int().positive().nullable().optional(),
+      }),
+    )
+    .min(1, 'Minimal satu peserta.'),
+})
+
+export type PesertaGroupWriteBody = z.infer<typeof pesertaGroupWriteBodySchema>
+
+export const pesertaGroupResultSchema = z.strictObject({
+  inserted: z.number().int().min(0),
+  participants: z.array(
+    z.strictObject({ id: z.number().int(), nama: z.string().nullable() }),
+  ),
+})
+
+export type PesertaGroupResult = z.infer<typeof pesertaGroupResultSchema>
+
+export const pesertaGroupResultResponseSchema = apiResponseSchema(pesertaGroupResultSchema)
+
+export type PesertaGroupResultResponse = z.infer<typeof pesertaGroupResultResponseSchema>
+
+export const pesertaCommandResponseSchema = apiResponseSchema(
+  z.strictObject({ success: z.literal(true) }),
+)
+
+export type PesertaCommandResponse = z.infer<typeof pesertaCommandResponseSchema>
+
+/** Any of the three list payloads, for a `:type`-parameterised route. */
+export const pesertaAnyListResponseSchema = apiResponseSchema(
+  z.union([pesertaTandingListSchema, pesertaSeniListSchema, pesertaOfficialListSchema]),
+)

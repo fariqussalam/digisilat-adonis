@@ -1,14 +1,10 @@
 import { Fragment } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
+import type { RekapMedaliKelas, RekapMedaliRow } from '@shared/jadwal'
 import {
-  REKAP_MEDALI_SCREEN_PATH,
-  REKAP_MEDALI_SENI_SCREEN_PATH,
-  rekapMedaliResponseSchema,
-  type RekapMedaliKelas,
-  type RekapMedaliRow,
-} from '@shared/jadwal'
-import { fetchScreen } from '../../api'
+  useRekapMedaliQuery,
+  useRekapMedaliSeniQuery,
+} from '../../features/recaps/queries'
 import {
   NoTournamentNotice,
   ScreenError,
@@ -35,11 +31,7 @@ export function RekapMedali() {
 }
 
 function RekapMedaliTanding() {
-  const query = useQuery({
-    queryKey: ['rekap-medali'],
-    queryFn: ({ signal }) =>
-      fetchScreen(REKAP_MEDALI_SCREEN_PATH, rekapMedaliResponseSchema, { signal }),
-  })
+  const query = useRekapMedaliQuery()
 
   const data = query.data?.data
 
@@ -163,13 +155,7 @@ function RekapMedaliTable({ kelasList, kontingenList, rekapList }: RekapMedaliTa
 }
 
 function RekapMedaliSeni() {
-  const query = useQuery({
-    queryKey: ['rekap-medali-seni'],
-    // The endpoint answers the documented 501; the error message is the copy.
-    queryFn: ({ signal }) =>
-      fetchScreen(REKAP_MEDALI_SENI_SCREEN_PATH, rekapMedaliResponseSchema, { signal }),
-    retry: false,
-  })
+  const query = useRekapMedaliSeniQuery()
 
   return (
     <div className="container-fluid p-0">

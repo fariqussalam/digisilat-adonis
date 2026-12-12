@@ -60,46 +60,44 @@ function tokenError(code: 'INVALID_PAYLOAD' | 'UNKNOWN_MATCH', message: string, 
 export const liveRoutes: readonly ApiRoute[] = [
   {
     path: LIVE_TOKEN_PATH,
-    methods: {
-      GET: (deps) => {
-        const parsed = liveTokenQuerySchema.safeParse(queryRecord(deps.request))
-        if (!parsed.success) {
-          const issue = parsed.error.issues[0]
-          const path = issue && issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''
-          return tokenError(
-            'INVALID_PAYLOAD',
-            `${path}${issue?.message ?? 'invalid token request'}`,
-            400,
-          )
-        }
+    load: (deps) => {
+      const parsed = liveTokenQuerySchema.safeParse(queryRecord(deps.request))
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0]
+        const path = issue && issue.path.length > 0 ? `${issue.path.join('.')}: ` : ''
+        return tokenError(
+          'INVALID_PAYLOAD',
+          `${path}${issue?.message ?? 'invalid token request'}`,
+          400,
+        )
+      }
 
-        const { type, matchId, role, judgeNo } = parsed.data
-        // The match must exist in the physical table the request names; a token
-        // for a non-existent match would only fail later at `sync`.
-        if (readMatchStatus(matchId, type, deps.database) === null) {
-          return tokenError('UNKNOWN_MATCH', `No ${type} match with id ${matchId}.`, 404)
-        }
+      const { type, matchId, role, judgeNo } = parsed.data
+      // The match must exist in the physical table the request names; a token
+      // for a non-existent match would only fail later at `sync`.
+      if (readMatchStatus(matchId, type, deps.database) === null) {
+        return tokenError('UNKNOWN_MATCH', `No ${type} match with id ${matchId}.`, 404)
+      }
 
-        const minted = mintLiveToken({
+      const minted = mintLiveToken({
+        matchId,
+        type,
+        role,
+        ...(role === 'juri' ? { judgeNo } : {}),
+      })
+
+      // Matches `liveTokenResponseSchema` (shared/live-v2.ts); the API seam
+      // wraps it in the standard `{ data }` success envelope.
+      return {
+        token: minted.token,
+        expiresAt: minted.expiresAt,
+        claims: {
           matchId,
           type,
           role,
           ...(role === 'juri' ? { judgeNo } : {}),
-        })
-
-        // Matches `liveTokenResponseSchema` (shared/live-v2.ts); the API seam
-        // wraps it in the standard `{ data }` success envelope.
-        return {
-          token: minted.token,
-          expiresAt: minted.expiresAt,
-          claims: {
-            matchId,
-            type,
-            role,
-            ...(role === 'juri' ? { judgeNo } : {}),
-          },
-        }
-      },
+        },
+      }
     },
   },
 ]

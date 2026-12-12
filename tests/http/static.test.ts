@@ -57,11 +57,11 @@ describe('static assets', () => {
   })
 
   it('serves /uploads/<file> from the legacy uploads root (incl. names with spaces)', async () => {
-    const png = await fetch(`${server.baseUrl}/uploads/logo_1_Pra_Porda_2021.png`)
+    const png = await fetch(`${server.baseUrl}/uploads/example.png`)
     expect(png.status).toBe(200)
     expect(png.headers.get('content-type')).toMatch(/^image\/png/)
 
-    const spacedName = '87twggCUYarZHxdZhCpmpJ-times square custom wallpapers cityscapes times square.jpg'
+    const spacedName = 'example photo.jpg'
     const spaced = await fetch(`${server.baseUrl}/uploads/${encodeURIComponent(spacedName)}`)
     expect(spaced.status).toBe(200)
     expect(spaced.headers.get('content-type')).toMatch(/^image\/jpeg/)

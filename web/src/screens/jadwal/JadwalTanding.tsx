@@ -10,7 +10,12 @@ import {
 } from '@shared/jadwal'
 import { fetchScreen } from '../../api'
 import { DataTable, type TableColumn } from '../../components/DataTable'
-import { submitLegacyForm } from '../../lib/mutations'
+import {
+  useGenerateScheduleMutation,
+  useResetTandingScheduleMutation,
+  useUpdateTandingMatchMutation,
+  useUpdateTandingSettingsMutation,
+} from '../../features/schedules/mutations'
 import {
   ActionError,
   LegacyDialog,
@@ -20,15 +25,11 @@ import {
   isNoTournamentError,
   orDash,
   queryValue,
-  useLegacyAction,
+  useScheduleAction,
 } from './controls'
 
-/** Legacy POST targets (unchanged paths). */
-const UPDATE_PARTAI_URL = '/pertandingan/jadwal/update-partai'
-const UPDATE_GELANGGANG_URL = '/pertandingan/jadwal/update-gelanggang'
-const MULAI_PERTANDINGAN_URL = '/pertandingan/jadwal/mulai-pertandingan'
-const RESET_GELANGGANG_URL = '/pertandingan/jadwal/reset-gelanggang'
-const GENERATE_JADWAL_URL = '/pertandingan/generate-jadwal'
+/** Legacy start/stop target (Phase 6 realtime/live action, unchanged). */
+const MULAI_PERTANDINGAN_URL = '/api/live/tanding/start-stop'
 const CETAK_SEMUA_URL = '/pertandingan/cetak-jadwal-tanding/all'
 const CETAK_GELANGGANG_URL = '/pertandingan/cetak-jadwal-gelanggang'
 
@@ -99,34 +100,67 @@ function rowSearch(row: TandingMatchRow): string {
 export function JadwalTanding() {
   const [kelas] = useState(() => queryValue('kelas'))
   const query = useJadwalTandingQuery(kelas)
-  const action = useLegacyAction()
+  const tournamentId = query.data?.data.tournament.id
+  const action = useScheduleAction(tournamentId)
+  const generate = useGenerateScheduleMutation('tanding', tournamentId)
+  const settings = useUpdateTandingSettingsMutation(tournamentId)
+  const matchUpdate = useUpdateTandingMatchMutation(tournamentId)
+  const reset = useResetTandingScheduleMutation(tournamentId)
   const [aturan, setAturan] = useState<TandingMatchRow | null>(null)
+  const [scheduleError, setScheduleError] = useState<string | null>(null)
 
   const handleGenerate = () => {
     const confirmed = window.confirm(
       'Perhatian\nApabila Jadwal Telah Dibuat Maka Undian Sudah Tidak Bisa Diubah',
     )
-    if (confirmed) window.location.assign(GENERATE_JADWAL_URL)
+    if (!confirmed) return
+    setScheduleError(null)
+    void generate
+      .mutateAsync()
+      .catch((error: unknown) =>
+        setScheduleError(error instanceof Error ? error.message : 'Gagal membuat jadwal.'),
+      )
   }
 
   const handleSetupGelanggang = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const value = new FormData(event.currentTarget).get('jumlah_gelanggang')
-    void submitLegacyForm(UPDATE_GELANGGANG_URL, {
-      jumlah_gelanggang: value === null ? null : String(value),
-    })
+    setScheduleError(null)
+    void settings
+      .mutateAsync({ jumlah_gelanggang: Number(value ?? 0) })
+      .catch((error: unknown) =>
+        setScheduleError(error instanceof Error ? error.message : 'Gagal menyimpan gelanggang.'),
+      )
+  }
+
+  const handleReset = () => {
+    if (!window.confirm('Yakin ingin mereset jadwal gelanggang ?')) return
+    setScheduleError(null)
+    void reset
+      .mutateAsync()
+      .catch((error: unknown) =>
+        setScheduleError(error instanceof Error ? error.message : 'Gagal mereset jadwal.'),
+      )
   }
 
   const submitAturan = (row: TandingMatchRow, values: Record<string, string>) => {
-    void action
-      .run(UPDATE_PARTAI_URL, {
+    setScheduleError(null)
+    void matchUpdate
+      .mutateAsync({
         id: row.id,
-        nomor_gelanggang: values.nomor_gelanggang || null,
-        nomor_partai: values.nomor_partai || null,
+        body: {
+          nomor_gelanggang:
+            values.nomor_gelanggang === '' || values.nomor_gelanggang === undefined
+              ? null
+              : Number(values.nomor_gelanggang),
+          nomor_partai: values.nomor_partai || null,
+          version: row.version,
+        },
       })
-      .then((ok) => {
-        if (ok) setAturan(null)
-      })
+      .then(() => setAturan(null))
+      .catch((error: unknown) =>
+        setScheduleError(error instanceof Error ? error.message : 'Gagal menyimpan partai.'),
+      )
   }
 
   const startMatch = (row: TandingMatchRow, nomorGelanggang: number) => {
@@ -134,7 +168,6 @@ export function JadwalTanding() {
     void action.run(MULAI_PERTANDINGAN_URL, {
       id: row.id,
       nomor_gelanggang: nomorGelanggang,
-      status: null,
     })
   }
 
@@ -184,8 +217,13 @@ export function JadwalTanding() {
         </div>
         {data.tournament.jadwal_generated === 0 ? (
           <div className="col-10 text-right">
-            <button type="button" className="btn btn-primary" onClick={handleGenerate}>
-              Buat Jadwal
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleGenerate}
+              disabled={generate.isPending}
+            >
+              {generate.isPending ? 'Membuat…' : 'Buat Jadwal'}
             </button>
           </div>
         ) : null}
@@ -220,7 +258,7 @@ export function JadwalTanding() {
         </div>
       </div>
 
-      <ActionError message={action.error} />
+      <ActionError message={scheduleError ?? action.error} />
 
       <div className="row">
         <div className="col-12">
@@ -249,9 +287,14 @@ export function JadwalTanding() {
           <h3>Jadwal Tanding</h3>
         </div>
         <div className="col-10">
-          <a className="float-end btn btn-info" href={RESET_GELANGGANG_URL}>
-            Reset Gelanggang
-          </a>
+          <button
+            type="button"
+            className="float-end btn btn-info"
+            onClick={handleReset}
+            disabled={reset.isPending}
+          >
+            {reset.isPending ? 'Mereset…' : 'Reset Gelanggang'}
+          </button>
         </div>
       </div>
 

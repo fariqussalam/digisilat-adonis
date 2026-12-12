@@ -1,3 +1,4 @@
+import { ensureBracketTemplates } from './brackets'
 /**
  * `bun run db:migrate` — apply the Drizzle migrations in `drizzle/`.
  *
@@ -16,6 +17,7 @@ export const MIGRATIONS_FOLDER = join(config.paths.root, 'drizzle')
 /** Apply every pending migration to an already-open Drizzle handle. */
 export function runMigrations(database: Db, migrationsFolder: string = MIGRATIONS_FOLDER): void {
   migrate(database, { migrationsFolder })
+  ensureBracketTemplates(database)
 }
 
 /** CLI entry: migrate the configured `config.paths.dbFile`. */

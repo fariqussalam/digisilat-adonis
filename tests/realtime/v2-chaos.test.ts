@@ -1,3 +1,4 @@
+import { addRealtimeMatches } from './fixture'
 /**
  * Realtime v2 — adversarial chaos + load verification.
  *
@@ -216,6 +217,7 @@ let rt: BootedRealtime
 
 beforeAll(() => {
   imported = importSeedIntoTemp()
+  addRealtimeMatches(imported.handle)
   rt = bootRealtime({ database: imported.handle.db })
 })
 

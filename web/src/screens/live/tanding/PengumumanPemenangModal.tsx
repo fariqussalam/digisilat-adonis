@@ -29,6 +29,7 @@ const PLACEHOLDER_ALASAN = 'Pilih Alasan Kemenangan'
 
 export interface PengumumanPemenangModalProps {
   pertandinganId: PertandinganId
+  tournamentId: number
   /** Same-origin path the POST redirects back to. */
   currentUrl: string
   open: boolean
@@ -37,6 +38,7 @@ export interface PengumumanPemenangModalProps {
 
 export function PengumumanPemenangModal({
   pertandinganId,
+  tournamentId,
   currentUrl,
   open,
   onClose,
@@ -91,13 +93,14 @@ export function PengumumanPemenangModal({
     setError(null)
     void submitPengumumanPemenang({
       pertandingan_id: pertandinganId,
+      tournamentId,
       sudut,
       alasan_kemenangan: alasan,
       poin_merah: menangAngka ? poinMerah : undefined,
       poin_biru: menangAngka ? poinBiru : undefined,
       pemenang_juri: pemenangJuri,
       url: currentUrl,
-    }).catch((cause: unknown) => {
+    }).then(() => { setSubmitting(false); onClose() }).catch((cause: unknown) => {
       setSubmitting(false)
       setError(cause instanceof Error ? cause.message : 'Gagal menyimpan pengumuman.')
     })

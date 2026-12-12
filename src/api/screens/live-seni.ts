@@ -144,7 +144,11 @@ export function loadSeniHalamanScreen(
   }
 
   const tipe: TipeSeni = page.tipe
-  const initialPayload = composeLivePayload(page.pertandingan.id, database)
+  const completePayload = composeLivePayload(page.pertandingan.id, database)
+  // The public display must not receive unpublished judge cards in its loader.
+  const initialPayload = role === 'display' && completePayload && !completePayload.skor_akhir
+    ? { ...completePayload, dewanJuri: undefined }
+    : completePayload
 
   return seniHalamanScreenSchema.parse({
     role,

@@ -83,6 +83,7 @@ function projectPeserta(peserta: PertandinganListItem['merah']): TandingPeserta 
 function projectTandingRow(row: PertandinganListItem) {
   return {
     id: row.id,
+    version: row.version,
     nomor_partai: row.nomor_partai,
     nomor_gelanggang: row.nomor_gelanggang,
     kelas: row.kelas ? { id: row.kelas.id, nama: row.kelas.nama } : null,
@@ -99,6 +100,7 @@ function projectTandingRow(row: PertandinganListItem) {
 function projectSeniRow(row: SeniScheduleRow) {
   return {
     id: row.id,
+    version: row.version,
     nomor_pool: row.nomor_pool,
     nomor_penampil: row.nomor_penampil,
     status: row.status,

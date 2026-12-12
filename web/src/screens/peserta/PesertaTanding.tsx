@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { PesertaTandingRow } from '@shared/peserta'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import { PesertaListError, PesertaListPending, PesertaListShell } from './PesertaListShell'
@@ -13,8 +14,8 @@ import { usePesertaTandingQuery, useTournamentRedirect } from './queries'
  */
 export function PesertaTanding() {
   const query = usePesertaTandingQuery()
-  const remove = usePesertaDelete('tanding')
   const payload = query.data?.data
+  const remove = usePesertaDelete('tanding', payload?.tournament?.id)
 
   useTournamentRedirect(payload?.tournament)
 
@@ -24,12 +25,12 @@ export function PesertaTanding() {
       cardHeader={
         <>
           <div className="float-end">
-            <a href="/peserta/create/tanding" className="btn btn-primary">
+            <Link to="/peserta/create/$type" params={{ type: 'tanding' }} className="btn btn-primary">
               Tambah Pesilat
-            </a>
-            <a href="/peserta/create-group/tanding" className="btn btn-primary">
+            </Link>
+            <Link to="/peserta/create-group/$type" params={{ type: 'tanding' }} className="btn btn-primary">
               Tambah Pesilat Massal
-            </a>
+            </Link>
           </div>
           <h5 className="card-title">Daftar Pesilat Tanding</h5>
         </>
@@ -96,13 +97,14 @@ function PesertaTandingTable({ rows, onDelete }: PesertaTandingTableProps) {
       sortable: false,
       cell: (row) => (
         <div className="d-flex gap-1">
-          <a
-            href={`/peserta/edit/tanding/${row.id}`}
+          <Link
+            to="/peserta/edit/$type/$id"
+            params={{ type: 'tanding', id: String(row.id) }}
             className="btn btn-sm btn-info"
             aria-label={`Edit ${row.nama}`}
           >
             <i className="fas fa-edit" />
-          </a>
+          </Link>
           <button
             type="button"
             className="btn btn-sm btn-danger"

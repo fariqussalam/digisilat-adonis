@@ -101,6 +101,8 @@ export type PerMatchPeserta = PesilatSnapshot | { isBye: true } | null
 /** `prosesPertandingan` result — the legacy list-row shape. */
 export interface PertandinganListItem {
   id: number
+  /** Realtime v2 state version; used for optimistic schedule edits. */
+  version: number
   created_at: string | null
   updated_at: string | null
   tanggal_pertandingan: string | null
@@ -216,6 +218,7 @@ function composeListItem(pertandingan: Pertandingan, graph: TandingGraph): Perta
 
   return {
     id: pertandingan.id,
+    version: pertandingan.version,
     created_at: pertandingan.created_at,
     updated_at: pertandingan.updated_at,
     tanggal_pertandingan: pertandingan.tanggal_pertandingan,
@@ -504,7 +507,12 @@ export function updatePartai(
   return (
     updatePertandingan(
       pertandingan.id,
-      { nomor_gelanggang: nomorGelanggang, nomor_partai: nomorPartai },
+      {
+        nomor_gelanggang: nomorGelanggang,
+        nomor_partai: nomorPartai,
+        // Optimistic-concurrency token: every schedule edit advances it.
+        version: pertandingan.version + 1,
+      },
       database,
     ) ?? null
   )

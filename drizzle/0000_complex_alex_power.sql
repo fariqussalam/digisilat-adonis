@@ -95,14 +95,6 @@ CREATE TABLE `kualifikasi` (
 ) STRICT;
 --> statement-breakpoint
 CREATE UNIQUE INDEX `ux_kualifikasi_pertandingan` ON `kualifikasi` (`pertandingan_id`);--> statement-breakpoint
-CREATE TABLE `legacy_ref` (
-	`entity` text NOT NULL,
-	`row_id` integer NOT NULL,
-	`field` text NOT NULL,
-	`value` integer NOT NULL,
-	PRIMARY KEY(`entity`, `row_id`, `field`)
-) STRICT;
---> statement-breakpoint
 CREATE TABLE `officials` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`created_at` text,

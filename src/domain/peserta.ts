@@ -19,6 +19,7 @@
  *     binding `''` to an INTEGER FK.
  */
 import { loadKategoriSeniMap, loadKontingenMap } from '../db/batch'
+import { eq } from 'drizzle-orm'
 import { db as appDb, type Db } from '../db/client'
 import {
   createOfficial,
@@ -41,7 +42,17 @@ import {
   type OfficialWithRelations,
   type PesilatWithRelations,
 } from '../db/repos'
-import type { Jabatan, KategoriSeni, Kelas, Kontingen, Official, Pesilat, PesilatSeni } from '../db/schema'
+import {
+  anggotaSeni,
+  pesertaUndian,
+  type Jabatan,
+  type KategoriSeni,
+  type Kelas,
+  type Kontingen,
+  type Official,
+  type Pesilat,
+  type PesilatSeni,
+} from '../db/schema'
 
 /**
  * Legacy `PesilatService.getPesilatSeniList` attaches the relation under the
@@ -232,6 +243,73 @@ export function updatePeserta(
   )
 }
 
+/**
+ * A participant already placed in a draw cannot be deleted.
+ *
+ * Why: `peserta_undian` rows cascade on delete, and bracket matches reference
+ * those rows by id (`pertandingan.peserta_undian_id`). Deleting a drawn athlete
+ * silently removes their draw slot and leaves the generated bracket incomplete.
+ * Legacy ran with `foreign_keys=0`, so it left dangling rows instead. The domain
+ * refuses the delete; the HTTP layer maps this to `409 CONFLICT`.
+ */
+export class PesertaInUseError extends Error {
+  readonly type: PesertaType
+  readonly id: number
+  readonly dependent: string
+
+  constructor(type: PesertaType, id: number, dependent: string) {
+    super(`Peserta masih terdaftar pada data ${dependent} dan tidak dapat dihapus.`)
+    this.name = 'PesertaInUseError'
+    this.type = type
+    this.id = id
+    this.dependent = dependent
+  }
+}
+
+/** Throw `PesertaInUseError` when the participant is already in a draw. */
+export function assertPesertaNotInUse(
+  type: PesertaType,
+  id: number,
+  database: Db = appDb(),
+): void {
+  if (type === 'tanding') {
+    if (hasDrawSlot(pesertaUndian.pesilat_id, id, database)) {
+      throw new PesertaInUseError(type, id, 'undian tanding')
+    }
+    return
+  }
+  if (type === 'seni') {
+    if (hasDrawSlot(pesertaUndian.pesilat_seni_id, id, database)) {
+      throw new PesertaInUseError(type, id, 'undian seni')
+    }
+    if (
+      database
+        .select({ id: anggotaSeni.id })
+        .from(anggotaSeni)
+        .where(eq(anggotaSeni.pesilat_seni_id, id))
+        .limit(1)
+        .get() !== undefined
+    ) {
+      throw new PesertaInUseError(type, id, 'anggota seni')
+    }
+  }
+}
+
+function hasDrawSlot(
+  column: typeof pesertaUndian.pesilat_id | typeof pesertaUndian.pesilat_seni_id,
+  id: number,
+  database: Db,
+): boolean {
+  return (
+    database
+      .select({ id: pesertaUndian.id })
+      .from(pesertaUndian)
+      .where(eq(column, id))
+      .limit(1)
+      .get() !== undefined
+  )
+}
+
 /** `PesertaController.delete` — legacy `find` + delete (missing id → 500). */
 export function deletePeserta(
   type: string | null | undefined,
@@ -240,8 +318,16 @@ export function deletePeserta(
 ): boolean {
   const numeric = toId(id)
   if (numeric === null) return false
-  if (type === 'tanding') return findPesilat(numeric, database) ? deletePesilat(numeric, database) : false
-  if (type === 'seni') return findPesilatSeni(numeric, database) ? deletePesilatSeni(numeric, database) : false
+  if (type === 'tanding') {
+    if (!findPesilat(numeric, database)) return false
+    assertPesertaNotInUse('tanding', numeric, database)
+    return deletePesilat(numeric, database)
+  }
+  if (type === 'seni') {
+    if (!findPesilatSeni(numeric, database)) return false
+    assertPesertaNotInUse('seni', numeric, database)
+    return deletePesilatSeni(numeric, database)
+  }
   return findOfficial(numeric, database) ? deleteOfficial(numeric, database) : false
 }
 

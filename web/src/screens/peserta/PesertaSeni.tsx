@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { PesertaSeniRow } from '@shared/peserta'
 import { DataTable, type TableColumn } from '../../components/DataTable'
 import { PesertaListError, PesertaListPending, PesertaListShell } from './PesertaListShell'
@@ -12,8 +13,8 @@ import { usePesertaSeniQuery, useTournamentRedirect } from './queries'
  */
 export function PesertaSeni() {
   const query = usePesertaSeniQuery()
-  const remove = usePesertaDelete('seni')
   const payload = query.data?.data
+  const remove = usePesertaDelete('seni', payload?.tournament?.id)
 
   useTournamentRedirect(payload?.tournament)
 
@@ -23,12 +24,12 @@ export function PesertaSeni() {
       cardHeader={
         <>
           <div className="float-end">
-            <a href="/peserta/create/seni" className="btn btn-primary">
+            <Link to="/peserta/create/$type" params={{ type: 'seni' }} className="btn btn-primary">
               Tambah Pesilat
-            </a>
-            <a href="/peserta/create-group-seni" className="btn btn-primary">
+            </Link>
+            <Link to="/peserta/create-group-seni" className="btn btn-primary">
               Tambah Pesilat Massal
-            </a>
+            </Link>
           </div>
           <h5 className="card-title">Daftar Pesilat Seni</h5>
         </>
@@ -102,13 +103,14 @@ function PesertaSeniTable({ rows, onDelete }: PesertaSeniTableProps) {
       sortable: false,
       cell: (row) => (
         <div className="d-flex gap-1">
-          <a
-            href={`/peserta/edit/seni/${row.id}`}
+          <Link
+            to="/peserta/edit/$type/$id"
+            params={{ type: 'seni', id: String(row.id) }}
             className="btn btn-sm btn-info"
             aria-label={`Edit ${row.nama ?? ''}`}
           >
             <i className="fas fa-edit" />
-          </a>
+          </Link>
           <button
             type="button"
             className="btn btn-sm btn-danger"

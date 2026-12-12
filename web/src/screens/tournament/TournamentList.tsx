@@ -1,18 +1,29 @@
+import { Link } from '@tanstack/react-router'
 import type { TournamentRow } from '@shared/tournament'
 import { DataTable, type TableColumn } from '../../components/DataTable'
-import { useCsrfQuery, useTournamentsQuery } from '../../queries'
+import { useTournamentsQuery } from '../../features/tournaments/queries'
+import {
+  useActivateTournamentMutation,
+  useDeleteTournamentMutation,
+  useTournamentDataMutation,
+} from '../../features/tournaments/mutations'
 
 /**
  * Tournament list, ported from `resources/views/tournament/index.edge`.
  *
- * The legacy card/header markup is unchanged. The DataTables widget is replaced
- * by the shared `DataTable` (search, sort, pagination). Activate/delete stay
- * native POSTs with `id` + `_csrf`, so the server-side transaction is untouched.
+ * The card/header markup and Indonesian copy are unchanged. Activation and
+ * deletion now call the typed API through Query mutations and invalidate the
+ * tournament query tree, so the table updates without a document reload. The
+ * same confirmation text and the "active row cannot be deleted" rule stay.
  */
 export function TournamentList() {
   const tournaments = useTournamentsQuery()
-  const csrf = useCsrfQuery()
-  const csrfToken = csrf.data?.data.token
+  const activate = useActivateTournamentMutation()
+  const remove = useDeleteTournamentMutation()
+
+  const data = useTournamentDataMutation()
+  const actionError = activate.error ?? remove.error ?? data.error
+  const busy = activate.isPending || remove.isPending || data.isPending
 
   return (
     <div className="container-fluid p-0">
@@ -25,30 +36,22 @@ export function TournamentList() {
         <div className="col-12">
           <div className="card">
             <div className="card-header">
-              <a href="/tournament/create" className="float-end btn btn-primary">
+              <Link to="/tournament/create" className="float-end btn btn-primary">
                 <i className="fas fa-plus" /> Tambah Turnamen
-              </a>
+              </Link>
               <h5 className="card-title">Daftar Turnamen</h5>
             </div>
             <div className="card-body">
-              {csrf.isError ? (
+              {actionError ? (
                 <div className="alert alert-danger" role="alert">
                   <div className="alert-message">
-                    Gagal memuat token keamanan.{' '}
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-link p-0 align-baseline"
-                      onClick={() => void csrf.refetch()}
-                      disabled={csrf.isFetching}
-                    >
-                      {csrf.isFetching ? 'Memuat…' : 'Coba lagi'}
-                    </button>
-                    {csrf.error instanceof Error ? (
-                      <div className="small mt-1">{csrf.error.message}</div>
-                    ) : null}
+                    {actionError instanceof Error ? actionError.message : 'Tindakan gagal.'}
                   </div>
                 </div>
               ) : null}
+              {data.isSuccess && (
+                <p role="status">{data.variables.action === 'seed' ? 'Data contoh ditambahkan.' : 'Data turnamen dikosongkan.'}</p>
+              )}
               <TournamentListBody
                 tournaments={tournaments.data?.data.tournaments}
                 isPending={tournaments.isPending}
@@ -56,7 +59,25 @@ export function TournamentList() {
                 isFetching={tournaments.isFetching}
                 errorMessage={tournaments.error instanceof Error ? tournaments.error.message : undefined}
                 onRetry={() => void tournaments.refetch()}
-                csrfToken={csrfToken}
+                activatingId={activate.isPending ? activate.variables : undefined}
+                deletingId={remove.isPending ? remove.variables : undefined}
+                busy={busy}
+                onData={(row, action) => {
+                  const prompt = action === 'seed'
+                    ? `Tambahkan data contoh ke ${row.nama}?`
+                    : `Hapus semua peserta, kategori, jadwal dan hasil ${row.nama}? Turnamen tetap tersimpan.`
+                  if (window.confirm(prompt)) data.mutate({ id: row.id, action })
+                }}
+                onActivate={(id) => {
+                  data.reset()
+                  if (!window.confirm('Yakin ingin mengaktifkan turnamen ?')) return
+                  activate.mutate(id)
+                }}
+                onDelete={(id) => {
+                  data.reset()
+                  if (!window.confirm('Yakin ingin menghapus turnamen ?')) return
+                  remove.mutate(id)
+                }}
               />
             </div>
           </div>
@@ -73,8 +94,12 @@ interface TournamentListBodyProps {
   isFetching: boolean
   errorMessage: string | undefined
   onRetry: () => void
-  /** `undefined` until `GET /api/v2/csrf` answers; forms stay disabled then. */
-  csrfToken: string | undefined
+  activatingId: string | number | undefined
+  deletingId: string | number | undefined
+  busy: boolean
+  onData: (row: TournamentRow, action: 'seed' | 'clear-data') => void
+  onActivate: (id: number) => void
+  onDelete: (id: number) => void
 }
 
 function TournamentListBody({
@@ -84,7 +109,12 @@ function TournamentListBody({
   isFetching,
   errorMessage,
   onRetry,
-  csrfToken,
+  activatingId,
+  deletingId,
+  busy,
+  onData,
+  onActivate,
+  onDelete,
 }: TournamentListBodyProps) {
   if (isPending) {
     return <p className="mb-0">Memuat…</p>
@@ -134,29 +164,31 @@ function TournamentListBody({
         tournament.is_active === 1 ? (
           <span className="badge bg-success">Aktif</span>
         ) : (
-          <form
-            method="post"
-            action="/tournament/activate"
-            className="d-inline"
-            onSubmit={(event) => {
-              // Same confirmation copy as the legacy `vex.dialog.confirm`.
-              if (!window.confirm('Yakin ingin mengaktifkan turnamen ?')) {
-                event.preventDefault()
-              }
-            }}
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            disabled={busy}
+            aria-busy={activatingId === tournament.id}
+            title={activatingId === tournament.id ? 'Mengaktifkan…' : undefined}
+            onClick={() => onActivate(tournament.id)}
           >
-            <input type="hidden" name="id" value={tournament.id} />
-            <input type="hidden" name="_csrf" value={csrfToken ?? ''} />
-            <button
-              type="submit"
-              className="btn btn-sm btn-primary"
-              disabled={!csrfToken}
-              title={csrfToken ? undefined : 'Menunggu token keamanan…'}
-            >
-              Aktifkan
-            </button>
-          </form>
+            {activatingId === tournament.id ? 'Mengaktifkan…' : 'Aktifkan'}
+          </button>
         ),
+    },
+    {
+      id: 'data',
+      name: 'Data',
+      width: '215px',
+      sortable: false,
+      cell: (row) => (
+        <div className="d-flex gap-1">
+          <button type="button" className="btn btn-sm btn-outline-primary" disabled={busy}
+            onClick={() => onData(row, 'seed')}>Isi contoh</button>
+          <button type="button" className="btn btn-sm btn-outline-danger" disabled={busy}
+            onClick={() => onData(row, 'clear-data')}>Kosongkan</button>
+        </div>
+      ),
     },
     {
       id: 'aksi',
@@ -166,36 +198,26 @@ function TournamentListBody({
       sortable: false,
       cell: (tournament) => (
         <div className="d-flex gap-1">
-          <a
-            href={`/tournament/edit/${tournament.id}`}
+          <Link
+            to="/tournament/edit/$id"
+            params={{ id: String(tournament.id) }}
             className="btn btn-sm btn-info"
             aria-label={`Edit ${tournament.nama}`}
           >
             <i className="fas fa-edit" />
-          </a>
+          </Link>
           {tournament.is_active === 1 ? null : (
-            <form
-              method="post"
-              action="/tournament/delete"
-              className="d-inline"
-              onSubmit={(event) => {
-                if (!window.confirm('Yakin ingin menghapus turnamen ?')) {
-                  event.preventDefault()
-                }
-              }}
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              disabled={busy}
+              aria-busy={deletingId === tournament.id}
+              aria-label={`Hapus ${tournament.nama}`}
+              title={deletingId === tournament.id ? 'Menghapus…' : undefined}
+              onClick={() => onDelete(tournament.id)}
             >
-              <input type="hidden" name="id" value={tournament.id} />
-              <input type="hidden" name="_csrf" value={csrfToken ?? ''} />
-              <button
-                type="submit"
-                className="btn btn-sm btn-danger"
-                disabled={!csrfToken}
-                title={csrfToken ? undefined : 'Menunggu token keamanan…'}
-                aria-label={`Hapus ${tournament.nama}`}
-              >
-                <i className="fas fa-trash" />
-              </button>
-            </form>
+              <i className="fas fa-trash" />
+            </button>
           )}
         </div>
       ),

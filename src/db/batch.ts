@@ -17,10 +17,6 @@
  * - `loadKelasMap`, `loadKontingenMap`, `loadKategoriSeniMap`, `loadPesilatSeniMap`
  *   → `Map<id, row | null>` (null = the row does not exist, cached so a missing
  *   id is never re-queried),
- * - `loadPesilatRelations` → `{rows: Map<id, PesilatWithRelations | null>,
- *   legacyTournament}` — pesilat + its `kelas` + its `kontingen` in 1 + ≤3
- *   queries, plus the complete `kontingen → legacy tournament_id` override map,
- * - `TandingGraph` — the bracket graph (matches, `kualifikasi`/`eliminasi` child
  *   rows, participant relations) loaded by closure, with the recursive
  *   `findRootPertandingan` walk performed in memory.
  *
@@ -39,7 +35,6 @@ import {
   kelas,
   kontingen,
   kualifikasi,
-  legacyRef,
   pertandingan,
   pesilat,
   pesilatSeni,
@@ -133,43 +128,14 @@ export function loadPesilatSeniMap(
   return rows
 }
 
-/** `legacy_ref` values the payload composers must preserve (`entity`/`field`). */
-export function loadLegacyRefMap(
-  entity: string,
-  field: string,
-  rowIds: Iterable<number>,
-  database: Db = appDb(),
-): Map<number, number> {
-  const overrides = new Map<number, number>()
-  for (const chunk of chunkIds(rowIds)) {
-    const rows = database
-      .select({ rowId: legacyRef.row_id, value: legacyRef.value })
-      .from(legacyRef)
-      .where(
-        and(eq(legacyRef.entity, entity), eq(legacyRef.field, field), inArray(legacyRef.row_id, chunk)),
-      )
-      .all()
-    for (const row of rows) overrides.set(row.rowId, row.value)
-  }
-  return overrides
-}
-
 /* ------------------------------------------------------------------------- */
 /* Pesilat + relations (the legacy `getPesilatTanding` snapshot)              */
 /* ------------------------------------------------------------------------- */
 
-/**
- * Batch equivalent of `findPesilatWithRelations` for many ids:
- * `pesilat` (1) + its `kelas` (≤1) + its `kontingen` (≤1) + `legacy_ref` (≤1).
- *
- * `legacyTournament` is the complete `kontingen → legacy tournament_id` override
- * map for the loaded rows (the payload contract needs it, see
- * `src/db/snapshots.ts`); callers that only need the rows can ignore it.
- */
 export function loadPesilatRelations(
   ids: Iterable<number>,
   database: Db = appDb(),
-): { rows: Map<number, PesilatRelationRow | null>; legacyTournament: Map<number, number> } {
+): { rows: Map<number, PesilatRelationRow | null> } {
   const rows = new Map<number, PesilatRelationRow | null>()
   const requested = [...new Set(ids)]
   const pesilatRows = new Map<number, Pesilat>()
@@ -187,7 +153,6 @@ export function loadPesilatRelations(
     .map((row) => row.kontingen_id)
     .filter((id): id is number => id !== null)
   const kontingenMap = loadKontingenMap(kontingenIds, database)
-  const legacyTournament = loadLegacyRefMap('kontingen', 'tournament_id', kontingenIds, database)
 
   for (const row of pesilatRows.values()) {
     rows.set(row.id, {
@@ -198,7 +163,7 @@ export function loadPesilatRelations(
   }
   // Cache the misses so callers can ask about unknown ids without re-querying.
   for (const id of requested) if (!rows.has(id)) rows.set(id, null)
-  return { rows, legacyTournament }
+  return { rows }
 }
 
 /**
@@ -262,7 +227,6 @@ export class TandingGraph {
   private readonly eliminasiRows = new Map<number, Eliminasi | null>()
   private readonly kelasRows = new Map<number, Kelas | null>()
   private readonly relationRows = new Map<number, PesilatRelationRow | null>()
-  private readonly legacyOverrides = new Map<number, number>()
   private readonly rootCache = new Map<number, PesertaRoot>()
   private readonly rootWalkActive = new Set<number>()
 
@@ -398,13 +362,12 @@ export class TandingGraph {
   ensureRelations(ids: Iterable<number>): void {
     const pending = [...new Set(ids)].filter((id) => !this.relationRows.has(id))
     if (pending.length === 0) return
-    const { rows, legacyTournament } = loadPesilatRelations(pending, this.database)
+    const { rows } = loadPesilatRelations(pending, this.database)
     for (const [id, row] of rows) {
       this.relationRows.set(id, row)
       if (!row) continue
       if (row.kelas) this.kelasRows.set(row.kelas.id, row.kelas)
     }
-    for (const [id, value] of legacyTournament) this.legacyOverrides.set(id, value)
   }
 
   private childPairKey(a: number | null, b: number | null): string {
@@ -544,12 +507,7 @@ export class TandingGraph {
     return result
   }
 
-  /**
-   * `pesilatSnapshot` for a graph relation row. The override map is complete for
-   * every kontingen row this graph loaded (absent key = no `legacy_ref` row), so
-   * this is query-free once participants are preloaded.
-   */
   snapshot(row: PesilatRelationRow): PesilatSnapshot {
-    return pesilatSnapshot(row, this.database, this.legacyOverrides)
+    return pesilatSnapshot(row)
   }
 }

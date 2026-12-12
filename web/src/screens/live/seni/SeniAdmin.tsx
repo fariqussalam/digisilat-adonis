@@ -46,6 +46,7 @@ export function SeniAdmin() {
     try {
       await mulaiPertandinganSeni({
         id: row.id,
+        tournamentId: data.tournament!.id,
         nomor_pool: nomorPool,
         ...(stop ? { status: 'BELUM_DIMULAI' } : {}),
       })

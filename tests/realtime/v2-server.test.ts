@@ -1,3 +1,4 @@
+import { addRealtimeMatches } from './fixture'
 /**
  * Realtime v2 protocol server tests — a real `Bun.serve` + Socket.IO server
  * (same wiring as `src/server.ts`) and a real seeded SQLite DB, driven by real
@@ -273,6 +274,7 @@ let rt: BootedRealtime
 
 beforeAll(() => {
   imported = importSeedIntoTemp()
+  addRealtimeMatches(imported.handle)
   rt = bootRealtime({ database: imported.handle.db })
 })
 
@@ -1006,7 +1008,34 @@ describe('v2 timer', () => {
 /* ------------------------------------------------------------------------- */
 
 describe('v2 seni commands', () => {
+  it('keeps unpublished cards off the display and separates overlapping Tanding IDs', async () => {
+    const db = imported.handle.db
+    setMatchStatus(4, 'tunggal', 'BELUM_DIMULAI', db)
+    const dewan = await connectLive(rt.url, liveToken(4, 'tunggal', 'dewan'))
+    const display = await connectLive(rt.url, liveToken(4, 'tunggal', 'display'))
+    const tanding = await connectLive(rt.url, liveToken(4, 'tanding', 'display'))
+    let unrelatedFrames = 0
+    tanding.on('state', () => { unrelatedFrames++ })
+    try {
+      assertOk(await emitAck(dewan, 'seni:command', { matchId: 4, eventId: 'privacy-start', kind: 'start' }))
+      const displaySync = await emitAck(display, 'sync', { matchId: 4 })
+      const dewanSync = await emitAck(dewan, 'sync', { matchId: 4 })
+      assertOk(displaySync); assertOk(dewanSync)
+      expect((displaySync.state!.payload as any).dewanJuri).toBeUndefined()
+      expect((dewanSync.state!.payload as any).dewanJuri).toBeDefined()
+      expect(unrelatedFrames).toBe(0)
+      const nextFrame = onceEvent<LiveState>(display, 'state')
+      assertOk(await emitAck(dewan, 'seni:command', { matchId: 4, eventId: 'privacy-publish', kind: 'publish' }))
+      expect(((await nextFrame).payload as any).dewanJuri).toBeDefined()
+      const after = await emitAck(display, 'sync', { matchId: 4 })
+      assertOk(after)
+      expect((after.state!.payload as any).skor_akhir.totalNilai).toBe(300)
+      expect(unrelatedFrames).toBe(0)
+    } finally { dewan.close(); display.close(); tanding.close() }
+  })
+
   it('starts, scores kemantapan and publishes a tunggal match', async () => {
+    setMatchStatus(SENI_TUNGGAL, 'tunggal', 'BELUM_DIMULAI', imported.handle.db)
     const dewan = await connectLive(rt.url, liveToken(SENI_TUNGGAL, 'tunggal', 'dewan'))
     const juri = await connectLive(rt.url, liveToken(SENI_TUNGGAL, 'tunggal', 'juri', 1))
     try {
@@ -1117,7 +1146,7 @@ describe('v2 out-of-band HTTP broadcasts', () => {
   it('broadcasts a seni start/stop mutation to /live screens (HTTP handler path)', async () => {
     const db = imported.handle.db
     const match = findPertandinganSeni(BROADCAST_SENI, db)!
-    const display = await connectLive(rt.url, liveToken(BROADCAST_SENI, 'tunggal', 'display'))
+    const display = await connectLive(rt.url, liveToken(BROADCAST_SENI, 'regu', 'display'))
     try {
       // Exactly what SeniController.mulaiPertandingan runs for "stop"
       // (status=BELUM_DIMULAI); the hook is the handler's best-effort follow-up.
@@ -1138,7 +1167,7 @@ describe('v2 out-of-band HTTP broadcasts', () => {
       expect(state.matchId).toBe(BROADCAST_SENI)
       expect(state.version).toBe(before + 1)
       // 'seni' (the operator page) resolves to the real discipline for the frame.
-      expect(state.type).toBe('tunggal')
+      expect(state.type).toBe('regu')
       expect(readMatchStatus(BROADCAST_SENI, 'tunggal', db)).toBe('BELUM_DIMULAI')
 
       expect((await timerEvent).matchId).toBe(BROADCAST_SENI)
@@ -1149,6 +1178,7 @@ describe('v2 out-of-band HTTP broadcasts', () => {
 
   it('broadcasts a tanding winner announcement and keeps BERJALAN (V4)', async () => {
     const db = imported.handle.db
+    setMatchStatus(ANNOUNCE_MATCH, 'tanding', 'BERJALAN', db)
     const display = await connectLive(rt.url, liveToken(ANNOUNCE_MATCH, 'tanding', 'display'))
     try {
       // Exactly what TandingController.pengumumanPemenangBaru runs.

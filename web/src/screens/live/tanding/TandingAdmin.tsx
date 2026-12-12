@@ -61,6 +61,7 @@ export function TandingAdmin() {
     try {
       await startStop({
         id: row.id,
+        tournamentId: data!.tournament.id,
         nomorGelanggang: nomor,
         // Hentikan posts BELUM_DIMULAI; Mulai posts no status at all.
         status: row.status.name === 'BERJALAN' ? 'BELUM_DIMULAI' : undefined,
@@ -288,6 +289,7 @@ export function TandingAdmin() {
       {aktif ? (
         <PengumumanPemenangModal
           pertandinganId={aktif.id}
+          tournamentId={data.tournament.id}
           currentUrl={data.currentUrl}
           open={announcementOpen}
           onClose={() => setAnnouncementOpen(false)}

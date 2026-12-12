@@ -31,8 +31,9 @@
   "include": [
     "src/**/*.ts",
     "shared/**/*.ts",
-    "scripts/verify/**/*.ts",
-    "tests/**/*.ts"
+    "tests/**/*.ts",
+    "e2e/**/*.ts",
+    "playwright.config.ts"
   ],
   "exclude": [
     "legacy",

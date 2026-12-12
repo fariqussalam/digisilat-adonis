@@ -18,13 +18,13 @@ import type {
 } from '../../../shared/live-v2'
 
 /** Room every `/live` socket of a match joins. */
-export function liveMatchRoom(matchId: number): string {
-  return `v2:match:${matchId}`
+export function liveMatchRoom(matchId: number, type: LiveMatchType): string {
+  return `v2:${type === 'tanding' ? 'tanding' : 'seni'}:match:${matchId}`
 }
 
 /** Role-scoped room (targeted commands / presence); `dewan` is the usual one. */
-export function liveRoleRoom(matchId: number, role: LiveRole): string {
-  return `v2:match:${matchId}:role:${role}`
+export function liveRoleRoom(matchId: number, role: LiveRole, type: LiveMatchType): string {
+  return `${liveMatchRoom(matchId, type)}:role:${role}`
 }
 
 /**
@@ -98,4 +98,20 @@ export async function readCurrentLiveState(
   now: number = Date.now(),
 ): Promise<LiveState> {
   return readLiveState(matchId, type, readMatchVersion(matchId, type, database), database, now)
+}
+
+/** A public Seni display must receive no judge cards until publication. */
+export function liveStateForRole(state: LiveState, role: LiveRole): LiveState {
+  if (role !== 'display' || state.type === 'tanding' || !state.payload || typeof state.payload !== 'object') return state
+  const payload = state.payload as Record<string, unknown>
+  if (payload.skor_akhir) return state
+  const { dewanJuri: _privateCards, ...publicPayload } = payload
+  return { ...state, payload: publicPayload }
+}
+
+/** Emit separate role-specific frames, keeping unpublished cards off display sockets. */
+export function emitLiveStateByRole(nsp: import('socket.io').Namespace, state: LiveState): void {
+  for (const role of ['admin', 'dewan', 'juri', 'timer', 'display'] as const) {
+    nsp.to(liveRoleRoom(state.matchId, role, state.type)).emit('state', liveStateForRole(state, role))
+  }
 }

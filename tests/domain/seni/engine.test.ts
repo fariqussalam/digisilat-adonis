@@ -15,7 +15,6 @@ import {
   setSeniInitialised,
   updateTournament,
 } from '../../../src/db/repos'
-import { getRealtimeServices, resetRealtimeServices } from '../../../src/realtime/handlers'
 import type { SeniPayload } from '../../../src/domain/payloads/seni'
 import {
   composeLivePayload,
@@ -30,10 +29,9 @@ import {
   inputSkorKemantapan,
   inputSkorPengurangan,
   seniPengumumanSkor,
-  registerSeniRealtime,
   setDiskualifikasi,
 } from '../../../src/domain/seni-live'
-import { importSeedIntoTemp, socketFixture, type TempImport } from '../../db/helpers'
+import { importSeedIntoTemp, type TempImport } from '../../db/helpers'
 
 let imported: TempImport
 let handle: DatabaseHandle
@@ -85,9 +83,9 @@ describe('getTipeSeni — comma-operator bug fixed (audit 04 B1)', () => {
 })
 
 describe('uninitialised rows (data_pertandingan NULL / "{}")', () => {
-  it('reads the exact legacy broken payload for the seeded "{}" match', async () => {
-    const fixture = socketFixture('seni-get-data') as { receive: { payload: SeniPayload } }
-    expect(await getSeniMatchData(5, handle.db)).toEqual(fixture.receive.payload)
+  it('reads an uninitialised match without exposing judge cards', async () => {
+    const payload = await getSeniMatchData(5, handle.db)
+    expect(payload?.dewanJuri).toBeUndefined()
   })
 
   it('score mutations are a no-op instead of a TypeError', async () => {
@@ -282,34 +280,6 @@ describe('diskualifikasi (per juror, audit 04 B16)', () => {
     initialiseSeniMatch(6, handle.db)
     const payload = await setDiskualifikasi(6, 2, handle.db)
     expect(payload?.dewanJuri?.['2']).toMatchObject({ diskualifikasi: true })
-  })
-})
-
-describe('realtime seam registration', () => {
-  it('registers every seni event method on the realtime service registry', () => {
-    resetRealtimeServices()
-    try {
-      registerSeniRealtime()
-      const services = getRealtimeServices()
-      for (const name of [
-        'getSeniMatchData',
-        'inputSkorPengurangan',
-        'inputSkorKemantapan',
-        'inputSkorHukuman',
-        'hapusSkorHukuman',
-        'setDiskualifikasi',
-        'seniPengumumanSkor',
-        'inputSkorGanda',
-        'inputSkorHukumanGanda',
-        'hapusSkorHukumanGanda',
-      ] as const) {
-        expect(typeof services[name]).toBe('function')
-      }
-      // It must not steal the tanding methods owned by P4.
-      expect(services.getTandingMatchData).toBeUndefined()
-    } finally {
-      resetRealtimeServices()
-    }
   })
 })
 

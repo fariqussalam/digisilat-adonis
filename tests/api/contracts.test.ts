@@ -89,8 +89,11 @@ describe('src/api/errors — mapping', () => {
   it('maps every stable code to its HTTP status', () => {
     expect(API_ERROR_STATUS).toEqual({
       BAD_REQUEST: 400,
+      VALIDATION: 422,
+      FORBIDDEN: 403,
       NOT_FOUND: 404,
       METHOD_NOT_ALLOWED: 405,
+      CONFLICT: 409,
       INTERNAL: 500,
     })
     for (const code of Object.keys(API_ERROR_STATUS) as (keyof typeof API_ERROR_STATUS)[]) {

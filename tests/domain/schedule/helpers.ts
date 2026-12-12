@@ -10,7 +10,7 @@
  * The shipped `settings.TEMPLATE_BAGAN` value is copied from the golden seed so
  * the bracket matrix exercises the exact hand-authored templates (2..19).
  */
-import { Database } from 'bun:sqlite'
+import { bracketTemplates } from '../../../src/db/brackets'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,9 +27,9 @@ import {
   replacePesertaUndian,
   setSetting,
 } from '../../../src/db/repos'
-import type { BracketUndian } from '../../../src/domain/bracket'
+import { generateJadwalForTournament, type BracketUndian } from '../../../src/domain/bracket'
 import { createSeededRng, shuffleArray, type Rng } from '../../../src/domain/undian'
-import { importSeedIntoTemp, seedDbPath, type TempImport } from '../../db/helpers'
+import { importSeedIntoTemp, type TempImport } from '../../db/helpers'
 
 export interface ScheduleDb {
   handle: DatabaseHandle
@@ -48,18 +48,7 @@ export function tempDir(prefix = 'digisilat-schedule-'): string {
 
 /** Read the golden `TEMPLATE_BAGAN` setting as the raw JSON text. */
 export function goldenTemplateBaganSetting(): string {
-  const source = new Database(seedDbPath(), { readonly: true })
-  try {
-    const row = source
-      .query<{ setting_value: string }, []>(
-        "SELECT setting_value FROM settings WHERE setting_type = 'TEMPLATE_BAGAN'",
-      )
-      .get()
-    if (!row) throw new Error('golden seed has no TEMPLATE_BAGAN setting')
-    return row.setting_value
-  } finally {
-    source.close()
-  }
+  return bracketTemplates
 }
 
 /** Fresh migrated in-memory DB with a tournament + kontingen and the template setting. */
@@ -164,4 +153,15 @@ export function writeTempFile(dir: string, name: string, data: Uint8Array | stri
   if (typeof data === 'string') writeFileSync(path, data)
   else writeFileSync(path, data)
   return path
+}
+
+/** Six athletes in draw order; positions 1 and 6 receive BYEs. */
+export function createSyntheticBracket() {
+  const db = createScheduleDb()
+  const { kelasId, pesilatIds } = addKelasWithPesilat(db, 6, 'Kelas Contoh')
+  const undian = findOrCreateUndianTanding(db.tournamentId, kelasId, db.handle.db)
+  replacePesertaUndian(undian.id, pesilatIds.map((id, index) => ({ pesilat_id: id, nomor_undian: index + 1 })), db.handle.db)
+  const created = generateJadwalForTournament([bracketUndianFor(db, kelasId, undian.id)], { id: db.tournamentId }, db.handle.db)
+  const byRound = (round: number) => created.filter((row) => row.ronde === round)
+  return { db, kelasId, pesilatIds, undianId: undian.id, quarter: byRound(1), semi: byRound(2), final: byRound(3)[0]! }
 }

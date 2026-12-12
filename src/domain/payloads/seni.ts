@@ -6,8 +6,7 @@
  * blob. Legacy read path = `SeniService.getPertandinganData` (audit 04 §6):
  *
  *   - `pesilat` is the **full `pesilat_seni` row** plus `kategori_seni` and
- *     `kontingen` (the `kontingen.tournament_id` legacy value is restored via
- *     `legacy_ref` for the seeded rows that referenced deleted tournament 3);
+ *     kontingen from the active tournament.
  *   - `kategori` is the full `kategori_seni` row (note: field name is
  *     `kategori`, not `kategori_seni`);
  *   - `nomor_pool` / `nomor_penampil` / `tanggal_pertandingan` are re-attached
@@ -30,7 +29,6 @@ import {
   findKategoriSeni,
   findPertandinganSeni,
   findPesilatSeniWithRelations,
-  kontingenForPayload,
   listSeniPenilaian,
 } from '../../db/repos'
 import type { KategoriSeni, PertandinganSeni, SeniPenilaian } from '../../db/schema'
@@ -168,11 +166,7 @@ export function pesilatSeniSnapshot(
   const row = findPesilatSeniWithRelations(id, database)
   if (!row) return null
   const kontingen = row.kontingen
-  let kontingenTournamentId: number | null = kontingen?.tournament_id ?? null
-  if (kontingen) {
-    const restored = kontingenForPayload(kontingen.id, database)
-    if (restored) kontingenTournamentId = restored.tournament_id as number | null
-  }
+  const kontingenTournamentId: number | null = kontingen?.tournament_id ?? null
   return {
     id: row.id,
     created_at: row.created_at,

@@ -496,6 +496,7 @@ function DewanSheet({
       </div>
       <PengumumanPemenangModal
         pertandinganId={data.pertandingan.id}
+        tournamentId={data.tournament.id}
         currentUrl={currentUrl}
         open={announcementOpen}
         onClose={() => setAnnouncementOpen(false)}

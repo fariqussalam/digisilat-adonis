@@ -27,20 +27,14 @@ function queryParam(request: Request | undefined, name: string): string | null {
 export const undianRoutes: readonly ApiRoute[] = [
   {
     path: UNDIAN_TANDING_SCREEN_PATH,
-    methods: {
-      GET: (deps) => loadUndianTandingScreen(queryParam(deps.request, 'kelas'), deps.database),
-    },
+    load: (deps) => loadUndianTandingScreen(queryParam(deps.request, 'kelas'), deps.database),
   },
   {
     path: UNDIAN_SENI_SCREEN_PATH,
-    methods: {
-      GET: (deps) => loadUndianSeniScreen(queryParam(deps.request, 'kategori'), deps.database),
-    },
+    load: (deps) => loadUndianSeniScreen(queryParam(deps.request, 'kategori'), deps.database),
   },
   {
     path: UNDIAN_BAGAN_SCREEN_PATH,
-    methods: {
-      GET: (deps) => loadUndianBaganScreen(deps.database),
-    },
+    load: (deps) => loadUndianBaganScreen(deps.database),
   },
 ]

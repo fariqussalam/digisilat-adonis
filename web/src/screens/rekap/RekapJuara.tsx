@@ -1,12 +1,6 @@
 import { Fragment } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import {
-  REKAP_JUARA_SCREEN_PATH,
-  rekapJuaraResponseSchema,
-  type JuaraAthlete,
-  type RekapJuaraRow,
-} from '@shared/jadwal'
-import { fetchScreen } from '../../api'
+import type { JuaraAthlete, RekapJuaraRow } from '@shared/jadwal'
+import { useRekapJuaraQuery } from '../../features/recaps/queries'
 import {
   NoTournamentNotice,
   ScreenError,
@@ -24,10 +18,7 @@ import {
  * order (the legacy `_.sortBy` never sorted).
  */
 export function RekapJuara() {
-  const query = useQuery({
-    queryKey: ['rekap-juara'],
-    queryFn: ({ signal }) => fetchScreen(REKAP_JUARA_SCREEN_PATH, rekapJuaraResponseSchema, { signal }),
-  })
+  const query = useRekapJuaraQuery()
 
   return (
     <div className="container-fluid p-0">

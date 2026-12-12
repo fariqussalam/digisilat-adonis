@@ -93,8 +93,10 @@ export function loadTandingGelanggangScreen(
       label: entry.label,
       slug: entry.name.toLowerCase(),
     })),
-    pertandinganList: page.pertandinganList,
-    pertandinganAktif: page.pertandinganAktif,
+    pertandinganList: page.pertandinganList.map(({ version: _version, ...row }) => row),
+    pertandinganAktif: page.pertandinganAktif
+      ? (({ version: _version, ...row }) => row)(page.pertandinganAktif)
+      : null,
     currentUrl: currentUrl(page.nomor_gelanggang),
   })
 }
@@ -130,7 +132,7 @@ export function loadTandingHalamanScreen(
     role,
     nomor_gelanggang: nomorGelanggang,
     tournament: header,
-    pertandingan,
+    pertandingan: (({ version: _version, ...row }) => row)(pertandingan),
     request_params: requestParams,
     forPrinted,
     initialPayload: getTandingMatchData(pertandingan.id, database),

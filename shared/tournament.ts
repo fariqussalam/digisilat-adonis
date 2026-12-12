@@ -41,6 +41,88 @@ export const tournamentListResponseSchema = apiResponseSchema(tournamentListSche
 export type TournamentListResponse = z.infer<typeof tournamentListResponseSchema>
 
 /* ------------------------------------------------------------------------- */
+/* Typed resource API (`/api/tournaments`)                                    */
+/* ------------------------------------------------------------------------- */
+
+/** Canonical collection path. Individual rows append `/<id>`. */
+export const TOURNAMENTS_API_PATH = '/api/tournaments'
+
+/** Build the URL of one tournament resource. */
+export function tournamentApiPath(id: string | number): string {
+  return `${TOURNAMENTS_API_PATH}/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * Everything the edit form and the detail view need, including the logo URLs
+ * and the scheduling flags (unlike the list DTO, which deliberately projects
+ * only what the list renders).
+ */
+export const tournamentDetailSchema = z.strictObject({
+  id: z.number().int(),
+  nama: z.string(),
+  tempat: z.string().nullable(),
+  waktu: z.string().nullable(),
+  logo_1: z.string().nullable(),
+  logo_2: z.string().nullable(),
+  is_active: z.number().int().min(0).max(1),
+  jadwal_generated: z.number().int().min(0).max(1),
+  jadwal_seni_generated: z.number().int().min(0).max(1),
+  jumlah_gelanggang: z.number().int().nullable(),
+  jumlah_pool: z.number().int().nullable(),
+})
+
+export type TournamentDetail = z.infer<typeof tournamentDetailSchema>
+
+/**
+ * Text fields written by create/update. `tempat`/`waktu` are optional so an
+ * operator can leave them blank; the server stores `NULL` for a blank string,
+ * matching the legacy ConvertEmptyStringsToNull middleware.
+ */
+export const tournamentWriteSchema = z.strictObject({
+  nama: z.string().trim().min(1, 'Nama turnamen wajib diisi.').max(255, 'Nama turnamen terlalu panjang.'),
+  tempat: z
+    .string()
+    .trim()
+    .max(255, 'Tempat terlalu panjang.')
+    .nullish()
+    .transform((value) => (value === undefined || value === null || value === '' ? null : value)),
+  waktu: z
+    .string()
+    .trim()
+    .max(255, 'Waktu terlalu panjang.')
+    .nullish()
+    .transform((value) => (value === undefined || value === null || value === '' ? null : value)),
+})
+
+export type TournamentWriteInput = z.input<typeof tournamentWriteSchema>
+export type TournamentWrite = z.output<typeof tournamentWriteSchema>
+
+/** `POST /api/tournaments` — same fields as create/update. */
+export const createTournamentBodySchema = tournamentWriteSchema
+export type CreateTournamentBody = z.input<typeof createTournamentBodySchema>
+
+/** `PATCH /api/tournaments/:id` — every text field optional, empty → NULL. */
+export const updateTournamentBodySchema = z.strictObject({
+  nama: z.string().trim().min(1, 'Nama turnamen wajib diisi.').max(255).optional(),
+  tempat: z.string().trim().max(255).nullable().optional(),
+  waktu: z.string().trim().max(255).nullable().optional(),
+})
+
+export type UpdateTournamentBody = z.infer<typeof updateTournamentBodySchema>
+
+export const tournamentDetailResponseSchema = apiResponseSchema(
+  z.strictObject({ tournament: tournamentDetailSchema }),
+)
+
+export type TournamentDetailResponse = z.infer<typeof tournamentDetailResponseSchema>
+
+export const tournamentCommandResponseSchema = apiResponseSchema(
+  z.strictObject({ success: z.literal(true) }),
+)
+
+export type TournamentCommandResponse = z.infer<typeof tournamentCommandResponseSchema>
+
+/* ------------------------------------------------------------------------- */
 /* Edit screen                                                                */
 /* ------------------------------------------------------------------------- */
 

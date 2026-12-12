@@ -5,13 +5,6 @@
 import { describe, expect, it } from 'bun:test'
 import { resolve } from 'node:path'
 import {
-  convertEmptyStringsToNull,
-  formValuesFrom,
-  parseRequestBody,
-  selectFile,
-  toUploadedFile,
-} from '../../src/http/body'
-import {
   createCsrfSecret,
   readCsrfState,
   signCsrfSecret,
@@ -19,68 +12,9 @@ import {
   verifyCsrfToken,
 } from '../../src/http/csrf'
 import { parseCookies, serializeCookie } from '../../src/http/cookies'
-import { isSameOriginGuardedRoute, isSameOriginRequest, SAME_ORIGIN_GET_ROUTES } from '../../src/http/guards'
+import { isSameOriginRequest } from '../../src/http/guards'
 import { contentTypeFor, resolveStaticFile, safeRelativePath } from '../../src/static/index'
 import { config } from '../../src/config'
-
-describe('body parser limits', () => {
-  it('rejects bodies over the legacy 20 MB limit with a 413', async () => {
-    const request = new Request('http://localhost/upload', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/x-www-form-urlencoded',
-        'content-length': String(21 * 1024 * 1024),
-      },
-      body: 'a=1',
-    })
-    await expect(parseRequestBody(request, 'application/x-www-form-urlencoded')).rejects.toMatchObject({
-      status: 413,
-    })
-  })
-
-  it('rejects malformed JSON with a 400', async () => {
-    const request = new Request('http://localhost/api', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: '{not json',
-    })
-    await expect(parseRequestBody(request, 'application/json')).rejects.toMatchObject({ status: 400 })
-  })
-})
-
-describe('form body normalisation', () => {
-  it('collapses repeated and foo[] keys into arrays (qs/Adonis parity)', () => {
-    const { values } = formValuesFrom(
-      new URLSearchParams('nama[]=a&nama[]=b&kelas[]=1&plain=x&plain=y'),
-    )
-    expect(values).toEqual({ nama: ['a', 'b'], kelas: ['1'], plain: ['x', 'y'] })
-  })
-
-  it('turns top-level empty strings into null but leaves arrays untouched', () => {
-    const { values } = formValuesFrom(new URLSearchParams('a=&b=x&arr[]=1&arr[]='))
-    const normalised = convertEmptyStringsToNull(values)
-    expect(normalised.a).toBeNull()
-    expect(normalised.b).toBe('x')
-    expect(normalised.arr).toEqual(['1', ''])
-  })
-
-  it('validates uploads with the legacy 10 MB / image-only rules', async () => {
-    const png = new File([new Uint8Array(8)], 'logo.png', { type: 'image/png' })
-    const text = new File(['hello'], 'notes.txt', { type: 'text/plain' })
-    const files = {
-      logo_1: [toUploadedFile('logo_1', png)],
-      doc: [toUploadedFile('doc', text)],
-    }
-
-    expect(selectFile(files, 'logo_1', { types: ['image'], size: config.limits.fileMaxBytes })?.clientName).toBe('logo.png')
-    expect(selectFile(files, 'doc', { types: ['image'] })).toBeNull()
-    expect(selectFile(files, 'missing', { types: ['image'] })).toBeNull()
-
-    const huge = new File([new Uint8Array(32)], 'big.png', { type: 'image/png' })
-    const hugeFiles = { logo_1: [toUploadedFile('logo_1', huge)] }
-    expect(selectFile(hugeFiles, 'logo_1', { types: ['image'], size: 16 })).toBeNull()
-  })
-})
 
 describe('CSRF signed cookie + double submit', () => {
   it('round-trips a signed secret and rejects tampering', () => {
@@ -132,13 +66,6 @@ describe('same-origin guard', () => {
   const guarded = (path: string, headers: Record<string, string> = {}) =>
     isSameOriginRequest(new Request(`http://localhost:3333${path}`, { headers }))
 
-  it('lists exactly the nine GET-side-effect routes from audit 01 §13.5', () => {
-    expect(SAME_ORIGIN_GET_ROUTES.length).toBe(9)
-    expect(isSameOriginGuardedRoute('/undian/lock')).toBe(true)
-    expect(isSameOriginGuardedRoute('/kategori-seni/delete/:id')).toBe(true)
-    expect(isSameOriginGuardedRoute('/kategori')).toBe(false)
-  })
-
   it('allows same-origin / address-bar navigation and non-browser clients', () => {
     expect(guarded('/undian/lock')).toBe(true)
     expect(guarded('/undian/lock', { 'sec-fetch-site': 'same-origin' })).toBe(true)
@@ -158,8 +85,8 @@ describe('same-origin guard', () => {
 describe('static resolution', () => {
   it('maps public URLs and uploads to files', () => {
     expect(resolveStaticFile('/css/app.css')?.filePath).toBe(resolve(config.paths.public, 'css/app.css'))
-    expect(resolveStaticFile('/uploads/logo_1_Pra_Porda_2021.png')?.filePath).toBe(
-      resolve(config.paths.uploads, 'logo_1_Pra_Porda_2021.png'),
+    expect(resolveStaticFile('/uploads/example.png')?.filePath).toBe(
+      resolve(config.paths.uploads, 'example.png'),
     )
     expect(resolveStaticFile('/template-bagan.json')).not.toBeNull()
     expect(resolveStaticFile('/fonts/Inter-Bold.woff2')).not.toBeNull()

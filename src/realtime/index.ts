@@ -31,15 +31,6 @@
 import { Server as Engine } from '@socket.io/bun-engine'
 import { Server } from 'socket.io'
 import type { Db } from '../db/client'
-import type {
-  ClientToServerEvents,
-  InterServerEvents,
-  RealtimeServer,
-  RealtimeSocket,
-  ServerToClientEvents,
-  SocketData,
-} from './contract'
-import { registerSocketHandlers } from './handlers'
 import { registerLiveNamespace, type LiveV2Options } from './v2/index'
 
 export interface CreateRealtimeOptions {
@@ -89,12 +80,6 @@ export interface Realtime {
   shutdown(): void
 }
 
-/** Normalise a legacy handshake query value (`string | string[] | undefined`). */
-function queryValue(value: string | string[] | undefined): string {
-  if (Array.isArray(value)) return value[0] ?? 'undefined'
-  return value ?? 'undefined'
-}
-
 /**
  * Create the Socket.IO server + Bun engine, bind them, register the connection
  * handler and return the `Bun.serve` handler pair.
@@ -102,12 +87,7 @@ function queryValue(value: string | string[] | undefined): string {
  * Safe to call once per Bun server; tests call it per ephemeral port.
  */
 export function createRealtime(opts: CreateRealtimeOptions = {}): Realtime {
-  const io = new Server<
-    ClientToServerEvents,
-    ServerToClientEvents,
-    InterServerEvents,
-    SocketData
-  >()
+  const io = new Server()
 
   const engine = new Engine({ path: opts.path ?? '/socket.io/' })
   io.bind(engine)
@@ -117,25 +97,6 @@ export function createRealtime(opts: CreateRealtimeOptions = {}): Realtime {
   const liveV2 = registerLiveNamespace(io, {
     ...opts.live,
     database: opts.live?.database ?? opts.database,
-  })
-
-  io.on('connection', (socket: RealtimeSocket) => {
-    const query = socket.handshake.query
-    const type = queryValue(query.type)
-    const pertandinganId = queryValue(query.pertandinganId)
-
-    // Legacy room template, verbatim (`legacy/start/socket.js:12`).
-    const room = `${type}-${pertandinganId}`
-    socket.data.room = room
-    socket.data.type = type
-    socket.data.pertandinganId = pertandinganId
-    socket.join(room)
-
-    // The empty disconnect handler exists for parity; socket.io drops room
-    // membership automatically (`legacy/start/socket.js:14`).
-    socket.on('disconnect', () => {})
-
-    registerSocketHandlers(io, socket)
   })
 
   const handler = engine.handler()
@@ -155,28 +116,6 @@ export function createRealtime(opts: CreateRealtimeOptions = {}): Realtime {
     },
   }
 }
-
-// Re-export the frozen contract and the P4/P5 service seam from the realtime
-// entry point so consumers only need `src/realtime/index.ts`.
-export type * from './contract'
-export {
-  CLIENT_TO_SERVER_EVENTS,
-  DEAD_CLIENT_TO_SERVER_EVENTS,
-  isRoomType,
-  parseRoomName,
-  ROOM_TYPES,
-  roomName,
-  SERVER_TO_CLIENT_EVENTS,
-} from './contract'
-export type * from './handlers'
-export {
-  broadcastRefresh,
-  clampRonde,
-  getRealtimeServices,
-  registerRealtimeServices,
-  registerSocketHandlers,
-  resetRealtimeServices,
-} from './handlers'
 
 // Realtime v2 protocol surface (token minting/verification and namespace
 // registration). `createRealtime()` already wires the namespace; these exports

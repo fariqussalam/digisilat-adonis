@@ -44,6 +44,7 @@ let handle: DatabaseHandle
 beforeEach(() => {
   imported = importSeedIntoTemp()
   handle = openDatabase(imported.dbFile)
+  handle.client.exec(`UPDATE pertandingan_seni SET nomor_penampil='1'; UPDATE pertandingan_seni SET nomor_pool=2 WHERE id=4; UPDATE pertandingan_seni SET status='BERJALAN' WHERE id=5;`)
 })
 
 afterEach(() => {
@@ -73,9 +74,9 @@ describe('jadwal/seni locals (frozen fixture /pertandingan/jadwal/seni)', () => 
     expect(all.pertandinganList.map((row) => row.id)).toEqual([4, 5, 6])
     const empty = buildJadwalSeniLocals(5, '', handle.db)
     expect(empty.pertandinganList.map((row) => row.id)).toEqual([4, 5, 6])
-    const tunggalPutri = buildJadwalSeniLocals(5, '7', handle.db)
+    const tunggalPutri = buildJadwalSeniLocals(5, '6', handle.db)
     expect(tunggalPutri.pertandinganList.map((row) => row.id)).toEqual([5])
-    expect(tunggalPutri.kategori).toBe('7')
+    expect(tunggalPutri.kategori).toBe('6')
   })
 
   it('leaves poolMap empty when jumlah_pool is 0 / NULL', () => {
@@ -97,7 +98,7 @@ describe('/seni/pool/:nomor_pool data', () => {
   })
 
   it('resolves the page family from the DB category (not the URL)', () => {
-    expect(getSeniPageData('1', 5, handle.db)).toMatchObject({ tipe: 'tunggal' })
+    expect(getSeniPageData('1', 5, handle.db)).toMatchObject({ tipe: 'regu' })
     expect(getSeniPageData('1', 5, handle.db)?.pertandingan.id).toBe(5)
     // Pool 2 has a BELUM_DIMULAI match only: legacy rendered 500, rewrite 404s.
     expect(getSeniPageData('2', 5, handle.db)).toBeNull()
@@ -166,7 +167,7 @@ describe('generate-jadwal-seni (legacy pool algorithm, transactional + idempoten
     expect(findTournament(5, handle.db)?.jadwal_seni_generated).toBe(1)
 
     const rows = getSeniScheduleRows(5, {}, handle.db)
-    expect(rows.map((row) => row.kategori_id).sort()).toEqual([4, 5, 7])
+    expect(rows.map((row) => row.kategori_id).sort()).toEqual([4, 5, 6])
     expect(rows.every((row) => row.status.name === 'BELUM_DIMULAI')).toBe(true)
     expect(rows.every((row) => row.nomor_pool === null)).toBe(true)
     expect(rows.every((row) => row.nomor_penampil === '1')).toBe(true)
@@ -255,7 +256,7 @@ describe('prints (cetak-jadwal pool/all-pool, lihat-jadwal)', () => {
   it('maps seeded rows with the legacy DTO field names and groups pools', () => {
     const print = buildSeniPrintList(5, { includePool: true, nomorPool: 'not_null' }, handle.db)
     expect(print.map((row) => row.id)).toEqual([4, 6, 5]) // kategori 4, 5, 7
-    expect(print[0]).toMatchObject({ kategori: 'Tunggal Putra', kontingen: 'Sulawesi Selatan', pesilat: 'Hafizh Anjani' })
+    expect(print[0]).toMatchObject({ kategori: 'TUNGGAL 4', kontingen: 'kontingen 4', pesilat: 'Seni 4' })
 
     const pools = groupSeniPoolRows(print)
     expect(pools.map((pool) => pool.nomor_pool)).toEqual(['1', '2'])

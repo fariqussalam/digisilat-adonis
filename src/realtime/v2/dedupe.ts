@@ -23,11 +23,13 @@ import {
   LIVE_DEDUPE_TTL_MS,
   type LiveAck,
   type LiveRole,
+  type LiveMatchType,
 } from '../../../shared/live-v2'
 
 /** One idempotency-key component set. `judgeNo` is `null` for non-juror roles. */
 export interface LiveDedupeIdentity {
   matchId: number
+  type: LiveMatchType
   role: LiveRole
   judgeNo: number | null
   eventId: string
@@ -35,7 +37,7 @@ export interface LiveDedupeIdentity {
 
 /** Stable key string; `-` marks "no judge number". */
 export function liveDedupeKey(identity: LiveDedupeIdentity): string {
-  return `${identity.matchId}:${identity.role}:${identity.judgeNo ?? '-'}:${identity.eventId}`
+  return `${identity.type === 'tanding' ? 'tanding' : 'seni'}:${identity.matchId}:${identity.role}:${identity.judgeNo ?? '-'}:${identity.eventId}`
 }
 
 /** Lookup result: an in-flight placeholder or the resolved ack. */

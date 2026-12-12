@@ -6,18 +6,24 @@
  * Nomor Undian`) and the Indonesian copy are the legacy ones. DataTables is the
  * shared `DataTable` (50 rows per page, like `.datatables-undian`); the draw
  * action still POSTs `{kategori, type:"tanding"}` to `/undian/undi` with CSRF
- * via `postLegacyJson`, then refetches instead of reloading the page.
+ * via the typed draw mutation, then invalidates the screen query instead of
+ * reloading the page. Locking is an explicit POST (the legacy GET side effect is
+ * not reachable from this screen anymore).
  *
  * The legacy quirk "no draw row -> no Undi/Kunci/Export buttons" is preserved:
  * the first draw needs a pre-existing `undian` row.
  */
 import { useMemo, useState } from 'react'
-import { useSearch } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import type { UndianTandingPesilat } from '@shared/undian'
 import { Bracket } from '../../components/bracket/Bracket'
 import { parseBracketTemplate } from '../../components/bracket/bracketData'
 import { DataTable, type TableColumn } from '../../components/DataTable'
-import { postLegacyJson } from '../../lib/mutations'
+import {
+  useDrawMutation,
+  useExportDrawMutation,
+  useLockDrawMutation,
+} from '../../features/draws/mutations'
 import { UndianDrawDialog } from './UndianDrawDialog'
 import { UndianScreenState } from './UndianScreenState'
 import { useUndianTandingQuery } from './queries'
@@ -36,13 +42,18 @@ function goToKelas(kelas: string): void {
 
 export function UndianTanding() {
   const kelasParam = useKelasParam()
+  const navigate = useNavigate()
   const screen = useUndianTandingQuery(kelasParam)
   const page = screen.data?.data
+  const drawMutation = useDrawMutation(page?.tournament.id)
+  const lockMutation = useLockDrawMutation(page?.tournament.id)
+  const exportMutation = useExportDrawMutation(page?.tournament.id)
 
   const [drawOpen, setDrawOpen] = useState(false)
-  const [drawBusy, setDrawBusy] = useState(false)
-  const [exporting, setExporting] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+
+  const drawBusy = drawMutation.isPending || lockMutation.isPending
+  const exporting = exportMutation.isPending
 
   const undian = page?.undian ?? null
   const locked = undian?.is_locked === 1
@@ -77,34 +88,45 @@ export function UndianTanding() {
 
   async function handleDraw(): Promise<void> {
     if (!page?.kelas) return
-    setDrawBusy(true)
     setActionError(null)
     try {
-      await postLegacyJson('/undian/undi', { kategori: page.kelas, type: 'tanding' })
-      await screen.refetch()
+      await drawMutation.mutateAsync({
+        type: 'tanding',
+        kategori_id: Number(page.kelas),
+      })
       setDrawOpen(false)
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Gagal mengundi peserta.')
-    } finally {
-      setDrawBusy(false)
+    }
+  }
+
+  async function handleLock(): Promise<void> {
+    if (!undian) return
+    setActionError(null)
+    try {
+      const response = await lockMutation.mutateAsync(undian.id)
+      const lockedUndian = response.data.undian
+      await navigate({
+        to: '/undian/tanding',
+        search: { kelas: String(lockedUndian.kelas_id ?? page?.kelas ?? '') },
+      })
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Gagal mengunci undian.')
     }
   }
 
   async function handleExport(): Promise<void> {
     if (!undian) return
-    setExporting(true)
     setActionError(null)
     try {
-      const answer = await postLegacyJson('/undian/export', { id: undian.id })
-      // Missing bracket sheet answers an empty 200: legacy silently did nothing.
-      const filename = (answer as { filename?: unknown } | null)?.filename
-      if (typeof filename === 'string' && filename !== '') {
+      const response = await exportMutation.mutateAsync(undian.id)
+      // Missing bracket sheet returns `filename: null`; the legacy UI did nothing.
+      const filename = response.data.filename
+      if (filename) {
         window.location.assign(`/file/download?filename=${encodeURIComponent(filename)}`)
       }
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'Gagal mengekspor undian.')
-    } finally {
-      setExporting(false)
     }
   }
 
@@ -234,14 +256,16 @@ export function UndianTanding() {
                       {exporting ? 'Exporting...' : 'Export To Excel'}
                     </button>
                   ) : null}
-                  {undian && !locked ? (
+                  {!locked ? (
                     <>
-                      <a
-                        href={`/undian/lock?tipe=tanding&id=${undian.id}`}
+                      {undian ? <button
+                        type="button"
                         className="btn btn-danger"
+                        onClick={() => void handleLock()}
+                        disabled={lockMutation.isPending}
                       >
-                        Kunci Undian
-                      </a>
+                        {lockMutation.isPending ? 'Mengunci…' : 'Kunci Undian'}
+                      </button> : null}
                       <button
                         type="button"
                         className="btn btn-primary js-undian-undi"
