@@ -28,17 +28,17 @@ import { tandingPayload, tandingPayloadForMatch, type TandingPayload } from './t
 /* Constants and public types                                                 */
 /* ------------------------------------------------------------------------- */
 
-export const TANDING_JUDGE_MIN = 1
-export const TANDING_JUDGE_MAX = config.scoring.judges
-export const TANDING_RONDE_MIN = 1
-export const TANDING_RONDE_MAX = config.scoring.tandingRounds
+const TANDING_JUDGE_MIN = 1
+const TANDING_JUDGE_MAX = config.scoring.judges
+const TANDING_RONDE_MIN = 1
+const TANDING_RONDE_MAX = config.scoring.tandingRounds
 
 /** Values accepted for `pertandingan.status` (schema CHECK). */
 const STATUSES = ['BELUM_DIMULAI', 'BERJALAN', 'SELESAI'] as const
-export type TandingStatus = (typeof STATUSES)[number]
+type TandingStatus = (typeof STATUSES)[number]
 
 /** `TandingHalaman` enum (`legacy/app/Enums/TandingHalaman.js`), insertion order preserved. */
-export const TANDING_HALAMAN_LIST = [
+const TANDING_HALAMAN_LIST = [
   { name: 'DEWAN', label: 'Dewan Pertandingan' },
   { name: 'DISPLAY', label: 'Display Pertandingan' },
   { name: 'JURI', label: 'Juri Pertandingan' },
@@ -56,7 +56,7 @@ export const TANDING_HALAMAN_NAMES: ReadonlySet<string> = new Set<TandingHalaman
 ])
 
 /** One raw score entry as the juri client sends it (`DigiSilat.Nilai`). */
-export interface NilaiInput {
+interface NilaiInput {
   sudut?: unknown
   ronde?: unknown
   indikator?: unknown
@@ -65,7 +65,7 @@ export interface NilaiInput {
 }
 
 /** A validated score entry ready for the repo layer. */
-export interface NormalisedNilai {
+interface NormalisedNilai {
   sudut: 'merah' | 'biru'
   ronde: number
   indikator: '+' | '-' | null
@@ -100,7 +100,7 @@ function toIntOrNull(value: unknown): number | null {
 }
 
 /** Legacy `TandingService.kontrolRonde`: bound to 1..3 (integers only, schema CHECK). */
-export function clampRonde(ronde: number): number {
+function clampRonde(ronde: number): number {
   const whole = Math.trunc(ronde)
   if (whole > TANDING_RONDE_MAX) return TANDING_RONDE_MAX
   if (whole < TANDING_RONDE_MIN) return TANDING_RONDE_MIN
@@ -108,14 +108,14 @@ export function clampRonde(ronde: number): number {
 }
 
 /** Lower-case corner of the arena, or `null` when invalid. */
-export function parseSudut(value: unknown): 'merah' | 'biru' | null {
+function parseSudut(value: unknown): 'merah' | 'biru' | null {
   if (typeof value !== 'string') return null
   const text = value.trim().toLowerCase()
   return text === 'merah' || text === 'biru' ? text : null
 }
 
 /** Validate + normalise the `nilai` object of `input-skor` (audit 05 §7.4). */
-export function normaliseNilai(value: NilaiInput): NormalisedNilai | null {
+function normaliseNilai(value: NilaiInput): NormalisedNilai | null {
   if (value === null || typeof value !== 'object') return null
   const sudut = parseSudut(value.sudut)
   if (sudut === null) return null
@@ -171,7 +171,7 @@ export function isBlankPertandinganData(raw: string | null | undefined): boolean
 /* Winner-reason canonicalisation (mirrors src/db/import.ts)                  */
 /* ------------------------------------------------------------------------- */
 
-export type TandingReasonCanonical = NonNullable<Pertandingan['alasan_kemenangan']>
+type TandingReasonCanonical = NonNullable<Pertandingan['alasan_kemenangan']>
 
 const REASON_BY_NORMALISED: Readonly<Record<string, TandingReasonCanonical>> = {
   'menang angka': 'MENANG_ANGKA',
@@ -198,7 +198,7 @@ const CANONICAL_REASONS: ReadonlySet<string> = new Set<TandingReasonCanonical>([
   'LAINNYA',
 ])
 
-export interface NormalisedReason {
+interface NormalisedReason {
   canonical: TandingReasonCanonical | null
   /** The raw label legacy stored (`"Menang Teknk"`), shown by the views. */
   label: string | null
@@ -337,7 +337,7 @@ export function kontrolRonde(
 /* Match lifecycle (`mulai-pertandingan`)                                     */
 /* ------------------------------------------------------------------------- */
 
-export interface MulaiPertandinganResult {
+interface MulaiPertandinganResult {
   pertandingan: Pertandingan
   status: TandingStatus
   /** True when the legacy lazy `data_pertandingan` initialiser ran. */
@@ -418,11 +418,11 @@ export function mulaiPertandingan(
 /* Winner announcements                                                       */
 /* ------------------------------------------------------------------------- */
 
-export type AnnouncementResult<T> =
+type AnnouncementResult<T> =
   | ({ ok: true } & T)
   | { ok: false; status: 400 | 404; error: string }
 
-export interface PengumumanPemenangInput {
+interface PengumumanPemenangInput {
   pertandingan_id: unknown
   sudut: unknown
   /** Injectable clock for deterministic tests. */
@@ -434,13 +434,13 @@ export interface PengumumanPemenangInput {
   values?: Record<string, unknown>
 }
 
-export interface HasilSeriEntry {
+interface HasilSeriEntry {
   nomor_juri: string
   pemenang: string
 }
 
 /** Collect the posted `pemenang_juri_<n>` radios into the legacy `hasil_seri`. */
-export function collectHasilSeri(values: Record<string, unknown> | undefined): HasilSeriEntry[] {
+function collectHasilSeri(values: Record<string, unknown> | undefined): HasilSeriEntry[] {
   if (!values) return []
   const entries: HasilSeriEntry[] = []
   for (const [key, raw] of Object.entries(values)) {
@@ -523,7 +523,7 @@ export function pengumumanPemenangBaru(
 /* Live page data (gelanggang operator page + the four screens)               */
 /* ------------------------------------------------------------------------- */
 
-export interface TandingGelanggangPage {
+interface TandingGelanggangPage {
   nomor_gelanggang: string
   halaman: typeof TANDING_HALAMAN_LIST
   pertandinganList: PertandinganListItem[]
@@ -534,7 +534,7 @@ export interface TandingGelanggangPage {
  * `TandingController.gelanggang` (`:48-63`) locals:
  * `{nomor_gelanggang, halaman: Halaman.list, pertandinganList, pertandinganAktif}`.
  */
-export function getTandingGelanggangPage(
+function getTandingGelanggangPage(
   nomorGelanggang: string | number,
   tournamentId: number,
   database: Db = appDb(),
@@ -555,7 +555,7 @@ export function getTandingGelanggangPage(
  * HTTP layer answers 404 instead of legacy's template null-dereference 500
  * (plan §6 #7).
  */
-export function getTandingHalamanData(
+function getTandingHalamanData(
   nomorGelanggang: string | number,
   tournamentId: number,
   database: Db = appDb(),

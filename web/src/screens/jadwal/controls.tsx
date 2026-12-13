@@ -56,7 +56,7 @@ export function ActionError({ message }: { message: string | null }) {
   )
 }
 
-export interface ScheduleAction {
+interface ScheduleAction {
   busy: boolean
   error: string | null
   /** Resolves `true` when the POST succeeded (the page then reloads). */

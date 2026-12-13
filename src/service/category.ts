@@ -16,7 +16,7 @@
  * from its name, across **all** tournaments (no tournament filter, audit 01
  * §10.4), and answers `{"success":true,"count":N}`.
  */
-import { asc, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { db as appDb, type Db } from '../db/client'
 import {
   createJabatan,
@@ -41,10 +41,6 @@ import {
   type KategoriGroup,
 } from '../db/repos'
 import {
-  jabatan,
-  kategoriSeni,
-  kelas,
-  kontingen,
   officials,
   pertandingan,
   pertandinganSeni,
@@ -68,7 +64,7 @@ import { ApiError } from '../http/errors'
 export type KategoriType = 'KONTINGEN' | 'KELAS' | 'SENI' | 'JABATAN'
 
 /** A master row from any of the four category tables. */
-export type KategoriRow = Kontingen | Kelas | KategoriSeni | Jabatan
+type KategoriRow = Kontingen | Kelas | KategoriSeni | Jabatan
 
 export interface KategoriTypeGroup {
   type: KategoriType
@@ -88,7 +84,7 @@ export function getKategoriList(
 }
 
 /** `KategoriService.getKategoriSeniList` — raw rows (not JSON) in id order. */
-export function getKategoriSeniList(tournamentId: number, database: Db = appDb()): KategoriSeni[] {
+function getKategoriSeniList(tournamentId: number, database: Db = appDb()): KategoriSeni[] {
   return listKategoriSeni(tournamentId, database)
 }
 
@@ -138,7 +134,7 @@ export function getKontingenList(tournamentId: number, database: Db = appDb()): 
  * scores). That is destructive and not a rule anyone chose. The domain refuses
  * the delete instead; the HTTP layer maps this error to `409 CONFLICT`.
  */
-export class KategoriInUseError extends Error {
+class KategoriInUseError extends Error {
   readonly type: KategoriType
   readonly id: number
   readonly dependent: string
@@ -153,7 +149,7 @@ export class KategoriInUseError extends Error {
 }
 
 /** Throw `KategoriInUseError` when a master row still has references. */
-export function assertKategoriNotInUse(
+function assertKategoriNotInUse(
   type: KategoriType,
   id: number,
   database: Db = appDb(),
@@ -223,7 +219,7 @@ function has(
  * impossible-through-the-UI SENI branch falls back to `TUNGGAL` (the seni
  * create/edit pages carry an explicit `jenis` select).
  */
-export function createKategori(
+function createKategori(
   input: { nama?: string | null; type?: string | null },
   tournamentId: number,
   database: Db = appDb(),
@@ -247,7 +243,7 @@ export function createKategori(
  * `KategoriService.updateKategori({id, nama, type})` — `findOrFail` + merge.
  * `undefined` means "not found" (the handler answers the legacy 404).
  */
-export function updateKategori(
+function updateKategori(
   input: { id?: string | number | null; nama?: string | null; type?: string | null },
   database: Db = appDb(),
 ): KategoriRow | undefined {
@@ -299,7 +295,7 @@ export function deleteKategori(
 /* ------------------------------------------------------------------------- */
 
 /** `KategoriController.saveSeni`: new KategoriSeni with the active tournament. */
-export function createKategoriSeniRecord(
+function createKategoriSeniRecord(
   input: { nama?: string | null; jenis?: string | null },
   tournamentId: number,
   database: Db = appDb(),
@@ -314,18 +310,12 @@ export function createKategoriSeniRecord(
   )
 }
 
-/** `KategoriSeni.find(params.id)` — also the `findOrFail` path for `editSeni`. */
-export function findKategoriSeniById(id: number | string, database: Db = appDb()): KategoriSeni | undefined {
-  const numeric = toId(id)
-  return numeric === null ? undefined : findKategoriSeni(numeric, database)
-}
-
 /**
  * `KategoriController.updateSeni`: `KategoriSeni.find` (NOT findOrFail) then
  * mutate. A missing row dereferences `null` in legacy → 500; we throw so the
  * status stays the same instead of silently answering 404.
  */
-export function updateKategoriSeniRecord(
+function updateKategoriSeniRecord(
   input: { id?: string | number | null; nama?: string | null; jenis?: string | null },
   database: Db = appDb(),
 ): KategoriSeni {
@@ -340,42 +330,6 @@ export function updateKategoriSeniRecord(
     },
     database,
   )!
-}
-
-/** `KategoriController.deleteSeni` (GET): `find` + delete, 500 on a bad id. */
-export function deleteKategoriSeniRecord(id: number | string, database: Db = appDb()): KategoriSeni {
-  const numeric = toId(id)
-  const existing = numeric === null ? undefined : findKategoriSeni(numeric, database)
-  if (!existing) throw new Error(`kategori_seni not found: ${String(id)}`)
-  assertKategoriNotInUse('SENI', numeric!, database)
-  deleteKategoriSeni(numeric!, database)
-  return existing
-}
-
-/** `s.include(nama, 'Tunggal' | 'Ganda' | 'Regu')` — case-sensitive. */
-export function jenisFromName(nama: string | null | undefined): 'TUNGGAL' | 'GANDA' | 'REGU' | undefined {
-  if (nama === null || nama === undefined) return undefined
-  if (nama.includes('Tunggal')) return 'TUNGGAL'
-  if (nama.includes('Ganda')) return 'GANDA'
-  if (nama.includes('Regu')) return 'REGU'
-  return undefined
-}
-
-/**
- * `KategoriController.manualUpdateKategori` — rewrites `jenis` for every
- * `kategori_seni` row (all tournaments), counting the rows it touched.
- * Returns the count for the `{"success":true,"count":N}` JSON body.
- */
-export function manualUpdateKategoriSeni(database: Db = appDb()): number {
-  const rows = database.select().from(kategoriSeni).orderBy(asc(kategoriSeni.id)).all()
-  let count = 0
-  for (const row of rows) {
-    const jenis = jenisFromName(row.nama)
-    if (!jenis) continue
-    updateKategoriSeni(row.id, { jenis }, database)
-    count++
-  }
-  return count
 }
 
 /* ------------------------------------------------------------------------- */

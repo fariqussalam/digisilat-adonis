@@ -13,7 +13,7 @@ import { liveTokenPath, type LiveMatchType, type LiveRole, type LiveTokenRespons
 import { api } from '../eden'
 
 /** Refresh the cached token when fewer than this many seconds remain. */
-export const LIVE_TOKEN_REFRESH_MARGIN_SECONDS = 5 * 60
+const LIVE_TOKEN_REFRESH_MARGIN_SECONDS = 5 * 60
 
 /** Cache key parts for one live screen capability. */
 export interface LiveTokenKey {
@@ -26,16 +26,16 @@ export interface LiveTokenKey {
   judgeNo?: number
 }
 
-export interface LiveTokenProviderOptions {
+interface LiveTokenProviderOptions {
   now?: () => number
 }
 
-export interface GetLiveTokenOptions {
+interface GetLiveTokenOptions {
   /** Ignore the cached token and mint a fresh one. */
   force?: boolean
 }
 
-export interface LiveTokenProvider {
+interface LiveTokenProvider {
   get: (key: LiveTokenKey, options?: GetLiveTokenOptions) => Promise<LiveTokenResponse>
   /** Cached response (possibly inside the refresh margin), or `null`. */
   peek: (key: LiveTokenKey) => LiveTokenResponse | null
@@ -44,7 +44,7 @@ export interface LiveTokenProvider {
 }
 
 /** Stable cache key; `judgeNo` is part of identity for judges. */
-export function liveTokenCacheKey(key: LiveTokenKey): string {
+function liveTokenCacheKey(key: LiveTokenKey): string {
   return `${key.tournamentId}:${key.type}:${key.matchId}:${key.role}:${key.judgeNo ?? ''}`
 }
 
@@ -72,7 +72,7 @@ async function fetchToken(key: LiveTokenKey): Promise<LiveTokenResponse> {
 }
 
 /** Build an isolated token cache (the app shares one via `liveTokenProvider`). */
-export function createLiveTokenProvider(options: LiveTokenProviderOptions = {}): LiveTokenProvider {
+function createLiveTokenProvider(options: LiveTokenProviderOptions = {}): LiveTokenProvider {
   const now = options.now ?? (() => Date.now())
   const refreshMarginMs = LIVE_TOKEN_REFRESH_MARGIN_SECONDS * 1000
 
@@ -131,7 +131,7 @@ export function createLiveTokenProvider(options: LiveTokenProviderOptions = {}):
 }
 
 /** Shared provider used by the hooks (module-level cache per page). */
-export const liveTokenProvider: LiveTokenProvider = createLiveTokenProvider()
+const liveTokenProvider: LiveTokenProvider = createLiveTokenProvider()
 
 /** Convenience wrapper around the shared provider. */
 export function getLiveToken(

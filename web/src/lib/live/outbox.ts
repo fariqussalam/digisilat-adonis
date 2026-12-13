@@ -21,27 +21,16 @@
 import type { LiveAck, LiveClientToServerEvents, LiveErrorCode } from '@shared/realtime'
 
 /** How long the outbox waits for an ack before retrying one attempt. */
-export const OUTBOX_ACK_TIMEOUT_MS = 4_000
+const OUTBOX_ACK_TIMEOUT_MS = 4_000
 
 /** First retry delay; doubles per failed attempt. */
-export const OUTBOX_RETRY_BASE_MS = 250
+const OUTBOX_RETRY_BASE_MS = 250
 
 /** Backoff cap. */
-export const OUTBOX_RETRY_MAX_MS = 2_000
+const OUTBOX_RETRY_MAX_MS = 2_000
 
 /** Total send attempts for one entry before it is dropped and surfaced. */
-export const OUTBOX_MAX_ATTEMPTS = 8
-
-/**
- * Ack errors the protocol says must never be retried. The outbox already treats
- * every ack error as terminal; the set exists so callers can share the rule
- * (e.g. when deciding whether a server `error` event is transient).
- */
-export const OUTBOX_NEVER_RETRY_CODES: ReadonlySet<LiveErrorCode> = new Set([
-  'INVALID_PAYLOAD',
-  'FORBIDDEN',
-  'INVALID_TRANSITION',
-])
+const OUTBOX_MAX_ATTEMPTS = 8
 
 /** Mutation events only — `sync` is a read and never goes through the outbox. */
 export type OutboxMutationEvent = Exclude<keyof LiveClientToServerEvents, 'sync'>
@@ -50,7 +39,7 @@ export type OutboxMutationEvent = Exclude<keyof LiveClientToServerEvents, 'sync'
 export type OutboxPayload = Record<string, unknown>
 
 /** Wire emit shape the hook supplies (thin adapter over `socket.emit`). */
-export interface OutboxTransport {
+interface OutboxTransport {
   send: (
     event: OutboxMutationEvent,
     payload: OutboxPayload & { eventId: string },
@@ -59,12 +48,12 @@ export interface OutboxTransport {
 }
 
 /** Injectable timers (a fake version keeps the module testable in Bun). */
-export interface OutboxScheduler {
+interface OutboxScheduler {
   setTimeout: (callback: () => void, ms: number) => unknown
   clearTimeout: (handle: unknown) => void
 }
 
-export interface OutboxFailure {
+interface OutboxFailure {
   eventId: string
   event: OutboxMutationEvent
   code: LiveErrorCode
@@ -73,7 +62,7 @@ export interface OutboxFailure {
 }
 
 /** Public, immutable view of a queued (or in-flight) mutation. */
-export interface OutboxEntry {
+interface OutboxEntry {
   readonly eventId: string
   readonly event: OutboxMutationEvent
   readonly payload: OutboxPayload
@@ -83,7 +72,7 @@ export interface OutboxEntry {
   readonly settled: boolean
 }
 
-export interface OutboxOptions {
+interface OutboxOptions {
   transport: OutboxTransport
   scheduler?: OutboxScheduler
   clock?: () => number
@@ -114,7 +103,7 @@ export interface Outbox {
 }
 
 /** Backoff for the attempt that just failed (1-based). */
-export function outboxRetryDelay(attempt: number): number {
+function outboxRetryDelay(attempt: number): number {
   const exponent = Math.max(0, Math.floor(attempt) - 1)
   return Math.min(OUTBOX_RETRY_BASE_MS * 2 ** exponent, OUTBOX_RETRY_MAX_MS)
 }

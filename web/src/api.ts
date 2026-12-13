@@ -1,14 +1,3 @@
-/** Shape of the API error envelope returned by `/api`. */
-export interface ApiErrorBody {
-  error?: {
-    code?: string
-    message?: string
-    /** Zod issues from the read-path response validation. */
-    details?: unknown
-    /** Field-level server validation messages (`nama`, `id`, …). */
-    fields?: Record<string, string[]>
-  }
-}
 
 export class ApiError extends Error {
   readonly status: number

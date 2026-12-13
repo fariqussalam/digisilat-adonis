@@ -7,7 +7,7 @@
  * second shape the screens have to understand (docs/REALTIME_V2.md §4).
  */
 import type { Db } from '../db/client'
-import { readMatchTimer, readMatchVersion } from '../db/live-repos'
+import { readMatchTimer } from '../db/live-repos'
 import { getSeniMatchData } from '../service/seni'
 import { getTandingMatchData } from '../service/tanding'
 import type {
@@ -52,7 +52,7 @@ export function emptyLiveTimer(type: LiveMatchType, now: number = Date.now()): L
 }
 
 /** Persisted timer, or the synthetic default when the match has none yet. */
-export function readLiveTimer(
+function readLiveTimer(
   matchId: number,
   type: LiveMatchType,
   database: Db,
@@ -62,7 +62,7 @@ export function readLiveTimer(
 }
 
 /** Existing payload readers; `null` only when the match row disappeared. */
-export async function readLivePayload(
+async function readLivePayload(
   matchId: number,
   type: LiveMatchType,
   database: Db,
@@ -88,16 +88,6 @@ export async function readLiveState(
     payload: await readLivePayload(matchId, type, database),
     timer: readLiveTimer(matchId, type, database, now),
   }
-}
-
-/** Convenience for `sync`: read the current version and compose the frame. */
-export async function readCurrentLiveState(
-  matchId: number,
-  type: LiveMatchType,
-  database: Db,
-  now: number = Date.now(),
-): Promise<LiveState> {
-  return readLiveState(matchId, type, readMatchVersion(matchId, type, database), database, now)
 }
 
 /** A public Seni display must receive no judge cards until publication. */

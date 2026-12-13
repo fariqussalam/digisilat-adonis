@@ -51,7 +51,7 @@ import {
 import { useTid } from '../tournament'
 import { getLiveToken, type LiveTokenKey } from './token'
 
-export interface UseLiveMatchOptions {
+interface UseLiveMatchOptions {
   /** `tanding` for the tanding screens; a seni discipline (or `seni`) for seni. */
   type: LiveMatchType
   /** Match id; `null`/`undefined`/`0` disables the connection. */
@@ -67,14 +67,14 @@ export interface UseLiveMatchOptions {
 }
 
 /** Action payloads: the hook injects `matchId` and the outbox injects `eventId`. */
-export type LiveScoreAddInput = Omit<LiveScoreAddPayload, 'matchId' | 'eventId'>
-export type LiveScoreRemoveInput = Omit<LiveScoreRemovePayload, 'matchId' | 'eventId'>
-export type LiveRoundSetInput = Omit<LiveRoundSetPayload, 'matchId' | 'eventId'>
-export type LiveMatchFinishInput = Omit<LiveMatchFinishPayload, 'matchId' | 'eventId'>
-export type LiveTimerSetInput = Omit<LiveTimerSetPayload, 'matchId' | 'eventId'>
-export type LiveSeniCommandInput = Omit<LiveSeniCommandPayload, 'matchId' | 'eventId'>
+type LiveScoreAddInput = Omit<LiveScoreAddPayload, 'matchId' | 'eventId'>
+type LiveScoreRemoveInput = Omit<LiveScoreRemovePayload, 'matchId' | 'eventId'>
+type LiveRoundSetInput = Omit<LiveRoundSetPayload, 'matchId' | 'eventId'>
+type LiveMatchFinishInput = Omit<LiveMatchFinishPayload, 'matchId' | 'eventId'>
+type LiveTimerSetInput = Omit<LiveTimerSetPayload, 'matchId' | 'eventId'>
+type LiveSeniCommandInput = Omit<LiveSeniCommandPayload, 'matchId' | 'eventId'>
 
-export interface LiveMatchActions {
+interface LiveMatchActions {
   scoreAdd: (input: LiveScoreAddInput) => Promise<LiveAck>
   scoreRemove: (input: LiveScoreRemoveInput) => Promise<LiveAck>
   roundSet: (input: LiveRoundSetInput) => Promise<LiveAck>
@@ -96,7 +96,7 @@ export interface LiveClientError {
   source: 'ack' | 'server' | 'outbox' | 'token' | 'socket'
 }
 
-export interface UseLiveMatchResult<TPayload = unknown> {
+interface UseLiveMatchResult<TPayload = unknown> {
   /** Full server frame (`matchId`, `type`, `version`, `payload`, `timer`). */
   state: LiveState<LiveMatchType, TPayload> | null
   /** Convenience alias for `state.payload`. */

@@ -29,7 +29,7 @@ export interface PesilatSnapshot {
 }
 
 /** Minimal shape of `findPesilatWithRelations` output (avoids a repo import cycle). */
-export interface PesilatRelationRow {
+interface PesilatRelationRow {
   id: number
   created_at: string | null
   updated_at: string | null
@@ -52,7 +52,7 @@ export function kelasSnapshot(row: Kelas | null | undefined): KelasSnapshot | nu
   }
 }
 
-export function kontingenSnapshot(
+function kontingenSnapshot(
   row: Kontingen | null | undefined,
 ): KontingenSnapshot | null {
   if (!row) return null

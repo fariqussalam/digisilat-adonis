@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { config } from '../config'
 import { closeDb, db, openDb, type Db } from './client'
 
-export const MIGRATIONS_FOLDER = join(config.paths.root, 'drizzle')
+const MIGRATIONS_FOLDER = join(config.paths.root, 'drizzle')
 
 /** Apply every pending migration to an already-open Drizzle handle. */
 export function runMigrations(database: Db, migrationsFolder: string = MIGRATIONS_FOLDER): void {

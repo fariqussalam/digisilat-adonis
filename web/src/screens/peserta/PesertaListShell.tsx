@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
  * `cardHeader` markup because the frozen views differ (tanding/seni wrap the
  * buttons in a `float-end` div, official puts `float-end` on the anchor).
  */
-export interface PesertaListShellProps {
+interface PesertaListShellProps {
   title: string
   cardHeader: ReactNode
   children: ReactNode
@@ -37,7 +37,7 @@ export function PesertaListPending() {
   return <p className="mb-0">Memuat…</p>
 }
 
-export interface PesertaListErrorProps {
+interface PesertaListErrorProps {
   message: string | undefined
   onRetry: () => void
   isFetching: boolean

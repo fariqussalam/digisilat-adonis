@@ -14,7 +14,7 @@ export function useCreateCategoryMutation() {
   })
 }
 
-export interface UpdateCategoryVariables {
+interface UpdateCategoryVariables {
   type: KategoriType
   id: string | number
   body: KategoriWriteBody

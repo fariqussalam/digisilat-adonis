@@ -18,35 +18,20 @@
  * import (`src/realtime/contract.ts` is a Bun module).
  */
 import { z } from 'zod'
-import { apiResponseSchema } from './http'
 
 /* ------------------------------------------------------------------------- */
 /* Paths                                                                      */
 /* ------------------------------------------------------------------------- */
 
-/** `GET /api/turnamen/:tid/live/seni/pools/:nomor` — admin pool page. */
-export function seniPoolScreenUrl(tournamentId: number | string, nomorPool: string | number): string {
-  return `/api/turnamen/${tournamentId}/live/seni/pools/${encodeURIComponent(String(nomorPool))}`
-}
-
-/** `GET /api/turnamen/:tid/live/seni/pools/:nomor/:halaman` — role page (dewan/display/juri/timer). */
-export function seniHalamanScreenUrl(
-  tournamentId: number | string,
-  nomorPool: string | number,
-  halaman: string,
-): string {
-  return `${seniPoolScreenUrl(tournamentId, nomorPool)}/${halaman}`
-}
-
 /* ------------------------------------------------------------------------- */
 /* Enums                                                                      */
 /* ------------------------------------------------------------------------- */
 
-export const seniTipeSchema = z.enum(['tunggal', 'ganda', 'regu'])
+const seniTipeSchema = z.enum(['tunggal', 'ganda', 'regu'])
 
 export type SeniTipe = z.infer<typeof seniTipeSchema>
 
-export const seniHalamanRoleSchema = z.enum(['dewan', 'display', 'juri', 'timer'])
+const seniHalamanRoleSchema = z.enum(['dewan', 'display', 'juri', 'timer'])
 
 export type SeniHalamanRole = z.infer<typeof seniHalamanRoleSchema>
 
@@ -55,7 +40,7 @@ export type SeniHalamanRole = z.infer<typeof seniHalamanRoleSchema>
 /* ------------------------------------------------------------------------- */
 
 /** Tournament header, the five fields the live templates print. */
-export const seniTournamentHeaderSchema = z.strictObject({
+const seniTournamentHeaderSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
   tempat: z.string().nullable(),
@@ -67,35 +52,29 @@ export const seniTournamentHeaderSchema = z.strictObject({
 export type SeniTournamentHeader = z.infer<typeof seniTournamentHeaderSchema>
 
 /** One relation snapshot as the frozen templates print it. */
-export const seniRelationSchema = z.strictObject({
+const seniRelationSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string().nullable(),
 })
 
-export type SeniRelation = z.infer<typeof seniRelationSchema>
-
 /** Kategori snapshot (`kategori_seni.nama` / `.jenis`). */
-export const seniKategoriSchema = z.strictObject({
+const seniKategoriSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
   jenis: z.string().nullable(),
 })
 
-export type SeniKategori = z.infer<typeof seniKategoriSchema>
-
 /** Status dictionary (`{name, value}`, e.g. `{BERJALAN,"Sedang Berjalan"}`). */
-export const seniStatusSchema = z.strictObject({
+const seniStatusSchema = z.strictObject({
   name: z.string(),
   value: z.string(),
 })
-
-export type SeniStatus = z.infer<typeof seniStatusSchema>
 
 /**
  * One `pertandingan_seni` row as `seni/admin.edge` and the page headers render
  * it. `skor_akhir` is the published scalar (nullable) and stays raw.
  */
-export const seniScheduleRowSchema = z.strictObject({
+const seniScheduleRowSchema = z.strictObject({
   id: z.number().int(),
   nomor_pool: z.number().int().nullable(),
   nomor_penampil: z.string().nullable(),
@@ -110,7 +89,7 @@ export const seniScheduleRowSchema = z.strictObject({
 export type SeniScheduleRow = z.infer<typeof seniScheduleRowSchema>
 
 /** One halaman link row (legacy `SENI_HALAMAN_LIST`). */
-export const seniHalamanLinkSchema = z.strictObject({
+const seniHalamanLinkSchema = z.strictObject({
   name: z.string(),
   label: z.string(),
 })
@@ -134,10 +113,6 @@ export const seniPoolScreenSchema = z.strictObject({
 
 export type SeniPoolScreen = z.infer<typeof seniPoolScreenSchema>
 
-export const seniPoolScreenResponseSchema = apiResponseSchema(seniPoolScreenSchema)
-
-export type SeniPoolScreenResponse = z.infer<typeof seniPoolScreenResponseSchema>
-
 /** `GET /api/turnamen/:tid/live/seni/pools/:nomor/:halaman` */
 export const seniHalamanScreenSchema = z.strictObject({
   role: seniHalamanRoleSchema,
@@ -153,39 +128,29 @@ export const seniHalamanScreenSchema = z.strictObject({
 
 export type SeniHalamanScreen = z.infer<typeof seniHalamanScreenSchema>
 
-export const seniHalamanScreenResponseSchema = apiResponseSchema(seniHalamanScreenSchema)
-
-export type SeniHalamanScreenResponse = z.infer<typeof seniHalamanScreenResponseSchema>
-
 /* ------------------------------------------------------------------------- */
 /* Socket payload (`data-pertandingan-seni`)                                  */
 /* ------------------------------------------------------------------------- */
 
 const nomorJurusSchema = z.union([z.number(), z.string()])
 
-export const seniJurusNilaiSchema = z.strictObject({
+const seniJurusNilaiSchema = z.strictObject({
   nomorJurus: nomorJurusSchema,
   jumlahNilai: z.number(),
 })
 
-export type SeniJurusNilai = z.infer<typeof seniJurusNilaiSchema>
-
-export const seniPenguranganSchema = z.strictObject({
+const seniPenguranganSchema = z.strictObject({
   nomorJurus: nomorJurusSchema,
   nilai: z.number(),
 })
 
-export type SeniPengurangan = z.infer<typeof seniPenguranganSchema>
-
-export const seniHukumanEntrySchema = z.strictObject({
+const seniHukumanEntrySchema = z.strictObject({
   kategori: z.string(),
   nilai: z.number(),
 })
 
-export type SeniHukumanEntry = z.infer<typeof seniHukumanEntrySchema>
-
 /** Tunggal/regu juror tree (`JuriSeni` in the realtime contract). */
-export const seniJuriTunggalReguSchema = z.looseObject({
+const seniJuriTunggalReguSchema = z.looseObject({
   nama: z.string(),
   nomorJuri: z.number(),
   daftarNilai: z.array(seniJurusNilaiSchema),
@@ -198,7 +163,7 @@ export const seniJuriTunggalReguSchema = z.looseObject({
 export type SeniJuriTunggalRegu = z.infer<typeof seniJuriTunggalReguSchema>
 
 /** Ganda juror tree (`JuriGanda` in the realtime contract). */
-export const seniJuriGandaSchema = z.looseObject({
+const seniJuriGandaSchema = z.looseObject({
   nama: z.string(),
   nomorJuri: z.number(),
   nilaiHukuman: z.record(z.string(), z.number()),
@@ -210,12 +175,12 @@ export const seniJuriGandaSchema = z.looseObject({
 
 export type SeniJuriGanda = z.infer<typeof seniJuriGandaSchema>
 
-export const seniJuriSchema = z.union([seniJuriTunggalReguSchema, seniJuriGandaSchema])
+const seniJuriSchema = z.union([seniJuriTunggalReguSchema, seniJuriGandaSchema])
 
 export type SeniJuri = z.infer<typeof seniJuriSchema>
 
 /** Published result subtree; the juror keys are full copies (legacy). */
-export const seniSkorAkhirSchema = z.looseObject({
+const seniSkorAkhirSchema = z.looseObject({
   juriTeratas: seniJuriSchema,
   juriTerendah: seniJuriSchema,
   totalNilai: z.number(),
@@ -270,23 +235,6 @@ export type SeniLivePayload = z.infer<typeof seniLivePayloadSchema>
 /* ------------------------------------------------------------------------- */
 /* Client -> server event payloads (documented wire contract)                 */
 /* ------------------------------------------------------------------------- */
-
-/** Every seni-specific event the screens may emit (names only; no server import). */
-export type SeniClientEvent =
-  | 'get-data-pertandingan-seni'
-  | 'input-skor-pengurangan'
-  | 'input-skor-kemantapan'
-  | 'input-skor-hukuman'
-  | 'hapus-skor-hukuman'
-  | 'set-diskualifikasi'
-  | 'seni-pengumuman-skor'
-  | 'input-skor-ganda'
-  | 'input-skor-hukuman-ganda'
-  | 'hapus-skor-hukuman-ganda'
-  | 'timer-command'
-  | 'refresh-pertandingan'
-
-export type SeniServerEvent = 'data-pertandingan-seni' | 'timer-command' | 'refresh'
 
 export interface SeniTimerCommand {
   command: 'start' | 'stop' | 'reset' | 'set' | (string & {})

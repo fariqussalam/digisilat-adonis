@@ -66,7 +66,7 @@ export interface LiveTokenClaims {
 }
 
 /** `GET /api/turnamen/:tid/live/token` response. */
-export const liveTokenResponseSchema = z.strictObject({
+const liveTokenResponseSchema = z.strictObject({
   token: z.string().min(1),
   expiresAt: z.number().int(),
   claims: z.strictObject({
@@ -87,7 +87,7 @@ export type LiveTokenResponse = z.infer<typeof liveTokenResponseSchema>
  * run began (`0` when stopped); `durationSeconds` is the countdown length
  * (tanding) or the accumulated elapsed time (seni, `mode: 'countup'`).
  */
-export const liveTimerSchema = z.strictObject({
+const liveTimerSchema = z.strictObject({
   mode: z.enum(['countdown', 'countup']),
   running: z.boolean(),
   startedAt: z.number().int(),
@@ -136,20 +136,11 @@ export interface LiveState<TType extends LiveMatchType = LiveMatchType, TPayload
   timer: LiveTimer
 }
 
-/** Loose runtime guard the client uses before applying a frame. */
-export const liveStateSchema = z.strictObject({
-  matchId: z.number().int(),
-  type: liveMatchTypeSchema,
-  version: z.number().int().min(0),
-  payload: z.unknown(),
-  timer: liveTimerSchema,
-})
-
 /* ------------------------------------------------------------------------- */
 /* Acks                                                                      */
 /* ------------------------------------------------------------------------- */
 
-export const liveErrorCodeSchema = z.enum([
+const liveErrorCodeSchema = z.enum([
   'INVALID_PAYLOAD',
   'FORBIDDEN',
   'INVALID_TRANSITION',
@@ -178,22 +169,6 @@ export interface LiveAckError {
 }
 
 export type LiveAck<TState = unknown> = LiveAckOk<TState> | LiveAckError
-
-export const liveAckOkSchema = z.strictObject({
-  ok: z.literal(true),
-  version: z.number().int().min(0),
-  state: liveStateSchema.optional(),
-  replayed: z.boolean().optional(),
-})
-
-export const liveAckErrorSchema = z.strictObject({
-  ok: z.literal(false),
-  code: liveErrorCodeSchema,
-  message: z.string(),
-  version: z.number().int().min(0).optional(),
-})
-
-export const liveAckSchema = z.discriminatedUnion('ok', [liveAckOkSchema, liveAckErrorSchema])
 
 /* ------------------------------------------------------------------------- */
 /* Client → server payloads                                                  */
@@ -281,7 +256,7 @@ export type LiveTimerCommandPayload = z.infer<typeof liveTimerCommandPayloadSche
  * each `kind` to the same domain normalisers the v1 handlers use
  * (`src/domain/seni-live.ts`), so validation lives in one place.
  */
-export const seniCommandKindSchema = z.enum([
+const seniCommandKindSchema = z.enum([
   'pengurangan',
   'kemantapan',
   'hukuman',
@@ -294,7 +269,6 @@ export const seniCommandKindSchema = z.enum([
   'publish',
   'start',
 ])
-export type SeniCommandKind = z.infer<typeof seniCommandKindSchema>
 
 export const liveSeniCommandPayloadSchema = z.strictObject({
   matchId: matchIdSchema,

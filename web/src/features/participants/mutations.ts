@@ -21,7 +21,7 @@ export function useCreatePesertaMutation(type: PesertaType) {
   })
 }
 
-export interface UpdatePesertaVariables {
+interface UpdatePesertaVariables {
   id: string | number
   body: PesertaWriteBody
 }
@@ -46,7 +46,7 @@ export function useDeletePesertaMutation(type: PesertaType) {
   })
 }
 
-export interface CreateGroupVariables {
+interface CreateGroupVariables {
   type: 'tanding' | 'seni'
   body: PesertaGroupWriteBody
 }

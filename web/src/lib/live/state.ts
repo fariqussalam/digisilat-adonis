@@ -33,12 +33,7 @@ export interface LiveStore<TPayload = unknown> {
   droppedFrames: number
 }
 
-export type LiveStoreAction<TPayload = unknown> =
-  | { type: 'reset' }
-  | { type: 'state'; frame: LiveState<LiveMatchType, TPayload>; now?: number }
-  | { type: 'timer'; timer: LiveTimer; matchId?: number; now?: number }
-
-export interface LiveReduceResult<TPayload = unknown> {
+interface LiveReduceResult<TPayload = unknown> {
   store: LiveStore<TPayload>
   /** True when the caller must emit `sync` (a version gap was detected). */
   requestSync: boolean
@@ -60,7 +55,7 @@ export function initialLiveStore<TPayload = unknown>(): LiveStore<TPayload> {
 }
 
 /** Server timer + the display values derived from it at `now`. */
-export interface AnchoredLiveTimer {
+interface AnchoredLiveTimer {
   timer: LiveTimer
   seconds: number
   display: string
@@ -70,7 +65,7 @@ export interface AnchoredLiveTimer {
  * Re-anchor a server timer. The stored fields are server truth; only a
  * non-negative integer `durationSeconds` is normalised defensively.
  */
-export function anchorLiveTimer(timer: LiveTimer, now: number = Date.now()): AnchoredLiveTimer {
+function anchorLiveTimer(timer: LiveTimer, now: number = Date.now()): AnchoredLiveTimer {
   const normalized: LiveTimer = {
     ...timer,
     durationSeconds: Math.max(0, Math.floor(timer.durationSeconds)),
@@ -138,21 +133,6 @@ export function applyLiveTimerFrame<TPayload>(
   }
 }
 
-/** Dispatch one reducer action (used by the hook and by unit tests). */
-export function reduceLiveStore<TPayload>(
-  store: LiveStore<TPayload>,
-  action: LiveStoreAction<TPayload>,
-): LiveReduceResult<TPayload> {
-  switch (action.type) {
-    case 'reset':
-      return { store: initialLiveStore<TPayload>(), requestSync: false }
-    case 'state':
-      return applyLiveStateFrame(store, action.frame, action.now)
-    case 'timer':
-      return applyLiveTimerFrame(store, action.timer, action.now, action.matchId)
-  }
-}
-
 /** Full state envelope for consumers, or `null` before the first frame. */
 export function selectLiveState<TPayload>(
   store: LiveStore<TPayload>,
@@ -185,7 +165,7 @@ export interface LiveTimerView {
   mode: LiveTimer['mode'] | null
 }
 
-export const EMPTY_LIVE_TIMER: LiveTimerView = {
+const EMPTY_LIVE_TIMER: LiveTimerView = {
   timer: null,
   seconds: 0,
   display: '',

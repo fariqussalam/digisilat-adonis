@@ -49,7 +49,6 @@ import {
   findPesilatSeni,
   listOfficialsWithRelations,
   listPesilatWithRelations,
-  listPesilatSeni,
   updateOfficial,
   updatePesilat,
   updatePesilatSeni,
@@ -72,23 +71,11 @@ import {
  * Legacy `PesilatService.getPesilatSeniList` attaches the relation under the
  * camelCase key `kategoriSeni` (the view reads `pesilat.kategoriSeni.nama`).
  */
-export interface PesilatSeniListRow extends PesilatSeni {
+interface PesilatSeniListRow extends PesilatSeni {
   kategoriSeni: KategoriSeni | null
   kontingen: Kontingen | null
 }
 
-/** Legacy body types used to pick the field map (`typeProps`). */
-const TYPE_PROPS = {
-  tanding: ['nama', 'kelas', 'kontingen'],
-  seni: ['nama', 'kategoriSeni', 'kontingen'],
-  official: ['nama', 'jabatan', 'kontingen'],
-} as const
-
-export type PesertaFormType = keyof typeof TYPE_PROPS
-
-export function isPesertaFormType(value: unknown): value is PesertaFormType {
-  return value === 'tanding' || value === 'seni' || value === 'official'
-}
 
 /* ------------------------------------------------------------------------- */
 /* Lists                                                                      */
@@ -119,10 +106,10 @@ export function getOfficialList(tournamentId: number, database: Db = appDb()): R
 /* Single row lookups (create/edit/update/delete)                             */
 /* ------------------------------------------------------------------------- */
 
-export type PesertaRow = Pesilat | PesilatSeni | Official
+type PesertaRow = Pesilat | PesilatSeni | Official
 
 /** Legacy `Pesilat.find` / `PesilatSeni.find` / `Official.find` (else branch). */
-export function findPeserta(
+function findPeserta(
   type: string | null | undefined,
   id: number | string,
   database: Db = appDb(),
@@ -134,7 +121,7 @@ export function findPeserta(
   return findOfficial(numeric, database)
 }
 
-export interface PesertaInput {
+interface PesertaInput {
   nama?: string | null
   kelas?: string | number | null
   kategoriSeni?: string | number | null
@@ -147,7 +134,7 @@ export interface PesertaInput {
  * (official) branch exactly like legacy; an absent `nama` then violates the
  * `NOT NULL` column and surfaces as the legacy 500.
  */
-export function createPeserta(
+function createPeserta(
   type: string | null | undefined,
   input: PesertaInput,
   tournamentId: number,
@@ -191,7 +178,7 @@ export function createPeserta(
  * missing id dereferences `null` → 500. Returning `undefined` lets the handler
  * reproduce that status.
  */
-export function updatePeserta(
+function updatePeserta(
   type: string | null | undefined,
   id: number | string,
   input: PesertaInput,
@@ -249,7 +236,7 @@ export function updatePeserta(
  * Legacy ran with `foreign_keys=0`, so it left dangling rows instead. The domain
  * refuses the delete; the HTTP layer maps this to `409 CONFLICT`.
  */
-export class PesertaInUseError extends Error {
+class PesertaInUseError extends Error {
   readonly type: PesertaType
   readonly id: number
   readonly dependent: string
@@ -264,7 +251,7 @@ export class PesertaInUseError extends Error {
 }
 
 /** Throw `PesertaInUseError` when the participant is already in a draw. */
-export function assertPesertaNotInUse(
+function assertPesertaNotInUse(
   type: PesertaType,
   id: number,
   database: Db = appDb(),
@@ -308,7 +295,7 @@ function hasDrawSlot(
 }
 
 /** `PesertaController.delete` — legacy `find` + delete (missing id → 500). */
-export function deletePeserta(
+function deletePeserta(
   type: string | null | undefined,
   id: number | string,
   database: Db = appDb(),
@@ -332,114 +319,22 @@ export function deletePeserta(
 /* Bulk groups                                                                */
 /* ------------------------------------------------------------------------- */
 
-export interface GroupSaveResult {
-  /** `false` when the posted kontingen id does not resolve (legacy redirect). */
-  kontingenFound: boolean
-  /** Number of rows actually inserted. */
-  inserted: number
-}
-
-/**
- * `PesertaController.saveGroup` — repeated `nama[]`/`kelas[]` rows for one
- * kontingen. Fixes: single string values are one row, empty `kelas` selects are
- * skipped, the inserts are awaited.
- */
-export function savePesertaGroup(
-  input: { kontingen?: string | number | null; nama?: FormValue; kelas?: FormValue },
-  tournamentId: number,
-  database: Db = appDb(),
-): GroupSaveResult {
-  const kontingenId = toId(input.kontingen)
-  const kontingenRow = kontingenId === null ? undefined : findKontingen(kontingenId, database)
-  if (!kontingenRow) return { kontingenFound: false, inserted: 0 }
-
-  const namaList = toList(input.nama)
-  const kelasList = toList(input.kelas)
-  let inserted = 0
-
-  for (let index = 0; index < namaList.length; index++) {
-    const kelasId = toId(kelasList[index])
-    if (kelasId === null) continue // unselected / empty select — skip the row
-    const nama = namaList[index]
-    if (nama === undefined) continue
-    createPesilat(
-      {
-        nama: nama as string,
-        kelas_id: kelasId,
-        kontingen_id: kontingenRow.id,
-        tournament_id: tournamentId,
-      },
-      database,
-    )
-    inserted++
-  }
-
-  return { kontingenFound: true, inserted }
-}
-
-/**
- * `PesertaController.saveSeniGroup` — same shape with repeated `kategori[]`.
- * The empty `kategori` select (`option selected value=""`) is validated here
- * instead of being bound as an INTEGER FK (documented crash bug).
- */
-export function savePesertaSeniGroup(
-  input: { kontingen?: string | number | null; nama?: FormValue; kategori?: FormValue },
-  tournamentId: number,
-  database: Db = appDb(),
-): GroupSaveResult {
-  const kontingenId = toId(input.kontingen)
-  const kontingenRow = kontingenId === null ? undefined : findKontingen(kontingenId, database)
-  if (!kontingenRow) return { kontingenFound: false, inserted: 0 }
-
-  const namaList = toList(input.nama)
-  const kategoriList = toList(input.kategori)
-  let inserted = 0
-
-  for (let index = 0; index < namaList.length; index++) {
-    const kategoriId = toId(kategoriList[index])
-    if (kategoriId === null) continue // unselected / empty select — skip the row
-    if (!findKategoriSeni(kategoriId, database)) continue
-    const nama = namaList[index]
-    if (nama === undefined) continue
-    createPesilatSeni(
-      {
-        nama,
-        kategori_seni_id: kategoriId,
-        kontingen_id: kontingenRow.id,
-        tournament_id: tournamentId,
-      },
-      database,
-    )
-    inserted++
-  }
-
-  return { kontingenFound: true, inserted }
-}
-
 /* ------------------------------------------------------------------------- */
 /* helpers                                                                    */
 /* ------------------------------------------------------------------------- */
-
-/** `FormValue` (`string | null | (string|null)[]`) as a positional list. */
-export type FormValue = string | null | (string | null)[] | undefined
-
-function toList(value: FormValue): (string | null)[] {
-  if (value === undefined || value === null) return []
-  return Array.isArray(value) ? value : [value]
-}
-
-function toId(value: number | string | null | undefined): number | null {
-  if (value === null || value === undefined || value === '') return null
-  const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
-}
 
 /* ------------------------------------------------------------------------- */
 /* Participant resource API (`/api/turnamen/:tid/participants`)               */
 /* ------------------------------------------------------------------------- */
 
 /** The three list payloads, picked by the `:type` path segment. */
-export type PesertaList = PesertaTandingList | PesertaSeniList | PesertaOfficialList
+type PesertaList = PesertaTandingList | PesertaSeniList | PesertaOfficialList
+
+function toId(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
 
 function option(row: { id: number; nama: string } | null | undefined): PesertaOption | null {
   return row ? { id: row.id, nama: row.nama } : null

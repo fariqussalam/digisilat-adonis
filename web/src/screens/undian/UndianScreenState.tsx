@@ -2,7 +2,7 @@
  * Loading and error block shared by the undian screens. The error wording
  * matches the other admin lists.
  */
-export interface UndianScreenStateProps {
+interface UndianScreenStateProps {
   isPending: boolean
   isError: boolean
   errorMessage: string | undefined

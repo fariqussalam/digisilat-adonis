@@ -8,7 +8,7 @@
  */
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { importSeedIntoTemp } from '../db/helpers'
 
 export const REPO_ROOT = join(import.meta.dir, '..', '..')

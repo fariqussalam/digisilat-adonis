@@ -29,7 +29,7 @@ import { useTid } from '../../../lib/tournament'
 const PLACEHOLDER_SUDUT = 'Pilih Sudut'
 const PLACEHOLDER_ALASAN = 'Pilih Alasan Kemenangan'
 
-export interface PengumumanPemenangModalProps {
+interface PengumumanPemenangModalProps {
   pertandinganId: PertandinganId
   open: boolean
   onClose: () => void

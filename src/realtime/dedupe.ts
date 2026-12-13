@@ -27,7 +27,7 @@ import {
 } from '../../shared/realtime'
 
 /** One idempotency-key component set. `judgeNo` is `null` for non-juror roles. */
-export interface LiveDedupeIdentity {
+interface LiveDedupeIdentity {
   matchId: number
   type: LiveMatchType
   role: LiveRole
@@ -41,7 +41,7 @@ export function liveDedupeKey(identity: LiveDedupeIdentity): string {
 }
 
 /** Lookup result: an in-flight placeholder or the resolved ack. */
-export type LiveDedupeEntry =
+type LiveDedupeEntry =
   | { state: 'pending'; promise: Promise<LiveAck> }
   | { state: 'done'; ack: LiveAck }
 
@@ -50,7 +50,7 @@ export type LiveDedupeEntry =
  * **must** call `resolve(ack)` once the mutation settles (including on failure)
  * so concurrent duplicates waiting on `promise` can return the same ack.
  */
-export interface LiveDedupeReservation {
+interface LiveDedupeReservation {
   readonly key: string
   readonly promise: Promise<LiveAck>
   resolve(ack: LiveAck): void
@@ -69,7 +69,7 @@ export interface LiveDedupe {
   clear(): void
 }
 
-export interface LiveDedupeOptions {
+interface LiveDedupeOptions {
   ttlMs?: number
   /** Injectable clock (epoch ms). Defaults to `Date.now()`. */
   now?: () => number

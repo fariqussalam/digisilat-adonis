@@ -4,7 +4,7 @@ import type { PertandinganId } from '@shared/live'
 import { api, unwrap } from '../eden'
 import { useTid } from '../tournament'
 
-export interface StartStopMatchInput {
+interface StartStopMatchInput {
   id: number | string
   nomorGelanggang: string | number
   /** `"BELUM_DIMULAI"` only for Hentikan; absent ⇒ start. */
@@ -17,7 +17,7 @@ export interface StartStopMatchInput {
   aktifId?: PertandinganId | null
 }
 
-export interface UseMatchStartStopOptions {
+interface UseMatchStartStopOptions {
   /** Called after a successful POST with the old active id. */
   onRefresh?: (aktifId: PertandinganId | null) => void
   /** Called after the refresh hook (e.g. to refetch the loader). */
@@ -51,7 +51,7 @@ export function useMatchStartStop(options: UseMatchStartStopOptions = {}) {
 /* Winner announcement (admin + dewan)                                        */
 /* ------------------------------------------------------------------------- */
 
-export interface PengumumanPemenangFields {
+interface PengumumanPemenangFields {
   pertandingan_id: number | string
   /** `"Merah"` / `"Biru"` exactly like the legacy `<select>`. */
   sudut: string
@@ -104,11 +104,11 @@ export async function fetchNilaiSeri(tournamentId: number, pertandinganId: numbe
 
 const JURI_SLOT_NAMES = ['1', '2', '3', '4', '5'] as const
 
-export function isJuriSlot(value: unknown): value is string {
+function isJuriSlot(value: unknown): value is string {
   return typeof value === 'string' && (JURI_SLOT_NAMES as readonly string[]).includes(value)
 }
 
-export interface UseJuriSlotResult {
+interface UseJuriSlotResult {
   /** Selected judge `"1".."5"`, or `null` when the modal must be shown. */
   nomorJuri: string | null
   select: (slot: string) => void

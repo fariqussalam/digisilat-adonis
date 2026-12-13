@@ -31,7 +31,7 @@ import {
 } from '../../shared/realtime'
 
 /** Runtime guard for the signed claims object (`strictObject`: no smuggling). */
-export const liveTokenClaimsSchema = z.strictObject({
+const liveTokenClaimsSchema = z.strictObject({
   matchId: z.number().int().positive(),
   type: liveMatchTypeSchema,
   role: liveRoleSchema,
@@ -42,7 +42,7 @@ export const liveTokenClaimsSchema = z.strictObject({
 })
 
 /** What the token endpoint / tests put into a token (server-owned `v`/`exp`). */
-export interface MintLiveTokenInput {
+interface MintLiveTokenInput {
   matchId: number
   type: LiveMatchType
   role: LiveRole
@@ -50,7 +50,7 @@ export interface MintLiveTokenInput {
   judgeNo?: number
 }
 
-export interface MintLiveTokenOptions {
+interface MintLiveTokenOptions {
   /** Injectable clock (epoch ms). Defaults to `Date.now()`. */
   now?: number
   /** Override the 8 h lifetime (tests only). */
@@ -58,7 +58,7 @@ export interface MintLiveTokenOptions {
 }
 
 /** A freshly minted token plus the exact claims it carries. */
-export interface MintedLiveToken {
+interface MintedLiveToken {
   token: string
   claims: LiveTokenClaims
   /** `claims.exp` in unix epoch seconds. */
@@ -87,7 +87,7 @@ function decodeSegment(segment: string): string | null {
 }
 
 /** HMAC-SHA256 of the encoded payload segment, base64url encoded. */
-export function signLiveTokenPayload(payloadSegment: string, secret: string = config.appKey): string {
+function signLiveTokenPayload(payloadSegment: string, secret: string = config.appKey): string {
   return createHmac('sha256', secret).update(payloadSegment, 'utf8').digest('base64url')
 }
 

@@ -15,7 +15,7 @@ const TIMESTAMP_PART_TYPES = [
  * Uses `Intl.formatToParts` instead of `toISOString` so the result is local
  * (UTC+7) and DST-free, exactly like legacy on the server's clock.
  */
-export function formatLegacyExportTimestamp(
+function formatLegacyExportTimestamp(
   date: Date = new Date(),
   timeZone: string = config.timezone,
 ): string {

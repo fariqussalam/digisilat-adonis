@@ -14,7 +14,7 @@ function filterQuery<K extends string>(name: K, value: string | undefined): Reco
   return value ? ({ [name]: value } as Record<K, string>) : undefined
 }
 
-export const undianTandingQueryKey = (tid: number, kelas: string | undefined) =>
+const undianTandingQueryKey = (tid: number, kelas: string | undefined) =>
   ['undian-tanding', tid, kelas ?? null] as const
 
 export function useUndianTandingQuery(kelas: string | undefined) {
@@ -26,7 +26,7 @@ export function useUndianTandingQuery(kelas: string | undefined) {
   })
 }
 
-export const undianSeniQueryKey = (tid: number, kategori: string | undefined) =>
+const undianSeniQueryKey = (tid: number, kategori: string | undefined) =>
   ['undian-seni', tid, kategori ?? null] as const
 
 export function useUndianSeniQuery(kategori: string | undefined) {

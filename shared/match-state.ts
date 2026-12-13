@@ -32,7 +32,7 @@ export const MATCH_TRANSITIONS: Record<
   SELESAI: { reset: 'BELUM_DIMULAI', redraw: 'BELUM_DIMULAI' },
 }
 
-export type MatchTransitionResult =
+type MatchTransitionResult =
   | { ok: true; status: MatchStatus }
   | { ok: false; code: 'INVALID_TRANSITION'; message: string }
 

@@ -44,7 +44,7 @@ export type { KelasSnapshot, KontingenSnapshot, PesilatSnapshot }
 /* Payload types (legacy field names / unions)                                */
 /* ------------------------------------------------------------------------- */
 
-export interface NilaiPayload {
+interface NilaiPayload {
   sudut: 'merah' | 'biru'
   ronde: number
   /** Omitted in some captured entries (socket input-skor sent {sudut,nilai,ronde}). */
@@ -55,7 +55,7 @@ export interface NilaiPayload {
 }
 
 
-export interface DewanJuriEntry {
+interface DewanJuriEntry {
   nama: string
   nomorJuri: number
   penilaian: NilaiPayload[]

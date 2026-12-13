@@ -11,7 +11,6 @@ import {
   MATCH_TRANSITIONS,
   transitionMatch,
   type MatchAction,
-  type MatchStatus,
 } from '../../shared/match-state'
 
 const ACTIONS: readonly MatchAction[] = ['start', 'finish', 'reset', 'redraw']

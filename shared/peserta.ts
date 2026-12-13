@@ -28,7 +28,7 @@ export const pesertaTypeSchema = z.enum(['tanding', 'seni', 'official'])
 export type PesertaType = z.infer<typeof pesertaTypeSchema>
 
 /** A master row as a `<select>` renders it: only the value and label. */
-export const pesertaOptionSchema = z.strictObject({
+const pesertaOptionSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
 })
@@ -40,7 +40,7 @@ export type PesertaOption = z.infer<typeof pesertaOptionSchema>
 /* ------------------------------------------------------------------------- */
 
 /** One tanding athlete row: `{{ pesilat.nama }} / {{ pesilat.kelas.nama }}`. */
-export const pesertaTandingRowSchema = z.strictObject({
+const pesertaTandingRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
   // Relations are nullable in the rewrite; Edge printed the literal
@@ -52,7 +52,7 @@ export const pesertaTandingRowSchema = z.strictObject({
 export type PesertaTandingRow = z.infer<typeof pesertaTandingRowSchema>
 
 /** One seni athlete row; the relation key is the legacy camelCase `kategoriSeni`. */
-export const pesertaSeniRowSchema = z.strictObject({
+const pesertaSeniRowSchema = z.strictObject({
   id: z.number().int(),
   // `pesilat_seni.nama` is the one nullable name column (legacy schema).
   nama: z.string().nullable(),
@@ -63,7 +63,7 @@ export const pesertaSeniRowSchema = z.strictObject({
 export type PesertaSeniRow = z.infer<typeof pesertaSeniRowSchema>
 
 /** One official row (`officialList` in the Edge view). */
-export const pesertaOfficialRowSchema = z.strictObject({
+const pesertaOfficialRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
   kontingen: pesertaOptionSchema.nullable(),
@@ -93,9 +93,9 @@ export const pesertaOfficialListSchema = z.strictObject({
 
 export type PesertaOfficialList = z.infer<typeof pesertaOfficialListSchema>
 
-export const pesertaTandingListResponseSchema = apiResponseSchema(pesertaTandingListSchema)
-export const pesertaSeniListResponseSchema = apiResponseSchema(pesertaSeniListSchema)
-export const pesertaOfficialListResponseSchema = apiResponseSchema(pesertaOfficialListSchema)
+const pesertaTandingListResponseSchema = apiResponseSchema(pesertaTandingListSchema)
+const pesertaSeniListResponseSchema = apiResponseSchema(pesertaSeniListSchema)
+const pesertaOfficialListResponseSchema = apiResponseSchema(pesertaOfficialListSchema)
 
 export type PesertaTandingListResponse = z.infer<typeof pesertaTandingListResponseSchema>
 export type PesertaSeniListResponse = z.infer<typeof pesertaSeniListResponseSchema>
@@ -110,7 +110,7 @@ export type PesertaOfficialListResponse = z.infer<typeof pesertaOfficialListResp
  * null when irrelevant for the served type) so the screen can read the one it
  * needs by `type` without a discriminated union.
  */
-export const pesertaEditRowSchema = z.strictObject({
+const pesertaEditRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string().nullable(),
   kontingen_id: z.number().int().nullable(),
@@ -120,16 +120,6 @@ export const pesertaEditRowSchema = z.strictObject({
 })
 
 export type PesertaEditRow = z.infer<typeof pesertaEditRowSchema>
-
-/** The four option lists the create/edit form renders (`getKategoriListByType`). */
-export const pesertaFormOptionsSchema = z.strictObject({
-  kontingenList: z.array(pesertaOptionSchema),
-  kelasList: z.array(pesertaOptionSchema),
-  seniList: z.array(pesertaOptionSchema),
-  jabatanList: z.array(pesertaOptionSchema),
-})
-
-export type PesertaFormOptions = z.infer<typeof pesertaFormOptionsSchema>
 
 export const pesertaFormSchema = z.strictObject({
   tournament: tournamentRowSchema,
@@ -146,35 +136,29 @@ export type PesertaForm = z.infer<typeof pesertaFormSchema>
 
 export const pesertaFormResponseSchema = apiResponseSchema(pesertaFormSchema)
 
-export type PesertaFormResponse = z.infer<typeof pesertaFormResponseSchema>
-
 /* ------------------------------------------------------------------------- */
 /* Bulk (group) forms (§5.4 / §5.5)                                           */
 /* ------------------------------------------------------------------------- */
 
 /** `/peserta/create-group/:type` — tanding-style rows (`kelas`). */
-export const pesertaGroupTandingSchema = z.strictObject({
+const pesertaGroupTandingSchema = z.strictObject({
   tournament: tournamentRowSchema,
   type: z.literal('tanding'),
   kontingenList: z.array(pesertaOptionSchema),
   kelasList: z.array(pesertaOptionSchema),
 })
 
-export type PesertaGroupTanding = z.infer<typeof pesertaGroupTandingSchema>
-
 /**
  * `/peserta/create-group-seni` — seni rows (`kategori`). The hidden `type` field
  * renders empty on the legacy page (the route has no `:type` param), hence the
  * explicit `null` here.
  */
-export const pesertaGroupSeniSchema = z.strictObject({
+const pesertaGroupSeniSchema = z.strictObject({
   tournament: tournamentRowSchema,
   type: z.null(),
   kontingenList: z.array(pesertaOptionSchema),
   kategoriList: z.array(pesertaOptionSchema),
 })
-
-export type PesertaGroupSeni = z.infer<typeof pesertaGroupSeniSchema>
 
 export const pesertaGroupFormSchema = z.union([pesertaGroupTandingSchema, pesertaGroupSeniSchema])
 
@@ -182,10 +166,8 @@ export type PesertaGroupForm = z.infer<typeof pesertaGroupFormSchema>
 
 export const pesertaGroupFormResponseSchema = apiResponseSchema(pesertaGroupFormSchema)
 
-export type PesertaGroupFormResponse = z.infer<typeof pesertaGroupFormResponseSchema>
-
 /** One written participant, projected for the client. */
-export const pesertaResourceSchema = z.strictObject({
+const pesertaResourceSchema = z.strictObject({
   id: z.number().int(),
   type: pesertaTypeSchema,
   nama: z.string().nullable(),
@@ -200,8 +182,6 @@ export type PesertaResource = z.infer<typeof pesertaResourceSchema>
 export const pesertaResourceResponseSchema = apiResponseSchema(
   z.strictObject({ peserta: pesertaResourceSchema }),
 )
-
-export type PesertaResourceResponse = z.infer<typeof pesertaResourceResponseSchema>
 
 /**
  * Create/update body. Which relation is required depends on the `:type` path
@@ -234,7 +214,7 @@ export const pesertaGroupWriteBodySchema = z.strictObject({
 
 export type PesertaGroupWriteBody = z.infer<typeof pesertaGroupWriteBodySchema>
 
-export const pesertaGroupResultSchema = z.strictObject({
+const pesertaGroupResultSchema = z.strictObject({
   inserted: z.number().int().min(0),
   participants: z.array(
     z.strictObject({ id: z.number().int(), nama: z.string().nullable() }),
@@ -245,13 +225,9 @@ export type PesertaGroupResult = z.infer<typeof pesertaGroupResultSchema>
 
 export const pesertaGroupResultResponseSchema = apiResponseSchema(pesertaGroupResultSchema)
 
-export type PesertaGroupResultResponse = z.infer<typeof pesertaGroupResultResponseSchema>
-
 export const pesertaCommandResponseSchema = apiResponseSchema(
   z.strictObject({ success: z.literal(true) }),
 )
-
-export type PesertaCommandResponse = z.infer<typeof pesertaCommandResponseSchema>
 
 /** Any of the three list payloads, for a `:type`-parameterised route. */
 export const pesertaAnyListResponseSchema = apiResponseSchema(

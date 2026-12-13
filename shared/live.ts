@@ -15,7 +15,6 @@
  * Nothing in this module may import the database, the server or socket.io.
  */
 import { z } from 'zod'
-import { apiResponseSchema } from './http'
 
 /* ------------------------------------------------------------------------- */
 /* URL contract                                                               */
@@ -26,23 +25,6 @@ import { apiResponseSchema } from './http'
  * `nomor_gelanggang` URL segment; `:halaman` is whitelisted to the four role
  * screens (`dewan|display|juri|timer`).
  */
-
-/** API URL of the admin (gelanggang) screen loader. */
-export function tandingGelanggangScreenUrl(
-  tournamentId: number | string,
-  nomorGelanggang: string | number,
-): string {
-  return `/api/turnamen/${tournamentId}/live/tanding/arenas/${encodeURIComponent(String(nomorGelanggang))}`
-}
-
-/** API URL of a role-screen loader. */
-export function tandingHalamanScreenUrl(
-  tournamentId: number | string,
-  nomorGelanggang: string | number,
-  halaman: TandingHalamanName,
-): string {
-  return `${tandingGelanggangScreenUrl(tournamentId, nomorGelanggang)}/${halaman}`
-}
 
 /* ------------------------------------------------------------------------- */
 /* Screen vocabulary                                                          */
@@ -70,17 +52,10 @@ export const TANDING_ALASAN_KEMENANGAN_LIST = [
   'Menang Diskualifikasi',
 ] as const
 
-export type TandingSudutLabel = (typeof TANDING_SUDUT_LIST)[number]
-export type TandingAlasanKemenangan = (typeof TANDING_ALASAN_KEMENANGAN_LIST)[number]
-
-/* ------------------------------------------------------------------------- */
-/* Legacy row snapshots embedded in the payloads                              */
-/* ------------------------------------------------------------------------- */
-
 const timestampSchema = z.string().nullable()
 
 /** `Kelas.toJSON()` snapshot (also the `kelas` cell of a schedule row). */
-export const kelasSnapshotSchema = z.strictObject({
+const kelasSnapshotSchema = z.strictObject({
   id: z.number().int(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
@@ -90,7 +65,7 @@ export const kelasSnapshotSchema = z.strictObject({
 export type KelasSnapshot = z.infer<typeof kelasSnapshotSchema>
 
 /** `Kontingen.toJSON()` snapshot embedded in a peserta row. */
-export const kontingenSnapshotSchema = z.strictObject({
+const kontingenSnapshotSchema = z.strictObject({
   id: z.number().int(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
@@ -100,7 +75,7 @@ export const kontingenSnapshotSchema = z.strictObject({
 export type KontingenSnapshot = z.infer<typeof kontingenSnapshotSchema>
 
 /** `PesilatService.getPesilatTanding` snapshot (`merah`/`biru`). */
-export const pesilatSnapshotSchema = z.strictObject({
+const pesilatSnapshotSchema = z.strictObject({
   id: z.number().int(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
@@ -114,13 +89,13 @@ export const pesilatSnapshotSchema = z.strictObject({
 export type PesilatSnapshot = z.infer<typeof pesilatSnapshotSchema>
 
 /** Bracket-bye sentinel (`{ isBye: true }`) — never dereference `.nama`. */
-export const perMatchPesertaSchema = z
+const perMatchPesertaSchema = z
   .union([pesilatSnapshotSchema, z.strictObject({ isBye: z.literal(true) })])
   .nullable()
 export type PerMatchPeserta = z.infer<typeof perMatchPesertaSchema>
 
 /** One schedule row (`PertandinganService.prosesPertandingan`). */
-export const tandingScheduleRowSchema = z.strictObject({
+const tandingScheduleRowSchema = z.strictObject({
   id: z.number().int(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
@@ -145,7 +120,7 @@ export const tandingScheduleRowSchema = z.strictObject({
 export type TandingScheduleRow = z.infer<typeof tandingScheduleRowSchema>
 
 /** Tournament header cells the five screens render. */
-export const liveTournamentHeaderSchema = z.strictObject({
+const liveTournamentHeaderSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
   tempat: z.string().nullable(),
@@ -156,12 +131,11 @@ export const liveTournamentHeaderSchema = z.strictObject({
 export type LiveTournamentHeader = z.infer<typeof liveTournamentHeaderSchema>
 
 /** One row of the "Halaman" table on the admin page. */
-export const tandingHalamanLinkSchema = z.strictObject({
+const tandingHalamanLinkSchema = z.strictObject({
   name: z.string(),
   label: z.string(),
   slug: tandingHalamanNameSchema,
 })
-export type TandingHalamanLink = z.infer<typeof tandingHalamanLinkSchema>
 
 /* ------------------------------------------------------------------------- */
 /* Socket wire shapes (frozen contract — copied verbatim, do not reshape)     */
@@ -172,7 +146,7 @@ export type PertandinganId = number | string
 
 /** Lowercase corner values on the wire. */
 export type Sudut = 'merah' | 'biru'
-export type Indikator = '+' | '-'
+type Indikator = '+' | '-'
 
 /** One `DigiSilat.Nilai` entry as sent by the juri keypad. */
 export interface NilaiWire {
@@ -223,7 +197,7 @@ export interface TandingPayloadWire {
  * `nilaiString` keeps its number|string union and is optional (the socket
  * `input-skor` capture omits it).
  */
-export const nilaiWireSchema = z.strictObject({
+const nilaiWireSchema = z.strictObject({
   sudut: z.enum(['merah', 'biru']),
   ronde: z.number().int(),
   indikator: z.enum(['+', '-']).optional(),
@@ -231,13 +205,13 @@ export const nilaiWireSchema = z.strictObject({
   nilaiString: z.union([z.number(), z.string()]).optional(),
 })
 
-export const dewanJuriWireEntrySchema = z.strictObject({
+const dewanJuriWireEntrySchema = z.strictObject({
   nama: z.string(),
   nomorJuri: z.number().int(),
   penilaian: z.array(nilaiWireSchema),
 })
 
-export const tandingPayloadSchema = z.strictObject({
+const tandingPayloadSchema = z.strictObject({
   id: z.number().int(),
   ronde: z.number().int(),
   merah: perMatchPesertaSchema,
@@ -270,7 +244,7 @@ export const tandingGelanggangScreenSchema = z.strictObject({
 export type TandingGelanggangScreen = z.infer<typeof tandingGelanggangScreenSchema>
 
 /** Query values are strings; repeated keys collapse to their first value. */
-export const requestParamsSchema = z.record(z.string(), z.string())
+const requestParamsSchema = z.record(z.string(), z.string())
 
 export type RequestParams = z.infer<typeof requestParamsSchema>
 
@@ -291,10 +265,3 @@ export const tandingHalamanScreenSchema = z.strictObject({
   currentUrl: z.string(),
 })
 export type TandingHalamanScreen = z.infer<typeof tandingHalamanScreenSchema>
-
-/** Success envelopes for `fetchScreen`. */
-export const tandingGelanggangScreenResponseSchema = apiResponseSchema(tandingGelanggangScreenSchema)
-export const tandingHalamanScreenResponseSchema = apiResponseSchema(tandingHalamanScreenSchema)
-
-export type TandingGelanggangScreenResponse = z.infer<typeof tandingGelanggangScreenResponseSchema>
-export type TandingHalamanScreenResponse = z.infer<typeof tandingHalamanScreenResponseSchema>

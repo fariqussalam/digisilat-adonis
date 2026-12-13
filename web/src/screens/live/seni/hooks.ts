@@ -54,7 +54,7 @@ import { useTid } from '../../../lib/tournament'
 /* Socket event maps (kept in sync with src/realtime/contract.ts by hand)     */
 /* ------------------------------------------------------------------------- */
 
-export interface SeniClientToServerEvents {
+interface SeniClientToServerEvents {
   'get-data-pertandingan-seni': (payload: { pertandinganId: number | string }) => void
   'input-skor-pengurangan': (payload: {
     pertandinganId: number | string
@@ -93,18 +93,8 @@ export interface SeniClientToServerEvents {
   'refresh-pertandingan': (payload: number | string) => void
 }
 
-/**
- * Legacy server→client names, kept only as documentation: realtime v2 delivers
- * the same information as `state`/`timer:state` frames (there is no `refresh`).
- */
-export interface SeniServerToClientEvents {
-  'data-pertandingan-seni': (payload: unknown) => void
-  'timer-command': (payload: SeniTimerCommand) => void
-  refresh: () => void
-}
-
 /** One legacy emit, typed by its original wire payload. */
-export type SeniPayloadOf<E extends keyof SeniClientToServerEvents> = Parameters<
+type SeniPayloadOf<E extends keyof SeniClientToServerEvents> = Parameters<
   SeniClientToServerEvents[E]
 >[0]
 
@@ -151,7 +141,7 @@ export function useSeniHalamanQuery(
 /* ------------------------------------------------------------------------- */
 
 /** Handshake room types this workstream opens (`seni` is the admin page room). */
-export type SeniRoomType = SeniTipe | 'seni'
+type SeniRoomType = SeniTipe | 'seni'
 
 /** Coerce a judge slot into the v2 1..5 range (`undefined` = not chosen yet). */
 function normalizeJudgeNo(value: number | null | undefined): number | undefined {
@@ -159,7 +149,7 @@ function normalizeJudgeNo(value: number | null | undefined): number | undefined 
   return value >= 1 && value <= 5 ? value : undefined
 }
 
-export interface UseSeniSocketOptions {
+interface UseSeniSocketOptions {
   tipe: SeniRoomType
   pertandinganId: number | null
   name: string
@@ -176,7 +166,7 @@ export interface UseSeniSocketOptions {
   onPayload?: (payload: SeniLivePayload) => void
 }
 
-export interface UseSeniSocketResult {
+interface UseSeniSocketResult {
   emit: SeniEmit
   connected: boolean
   /** Server-authoritative timer, re-anchored every 100 ms while running. */
@@ -323,7 +313,7 @@ export function useSeniSocket(options: UseSeniSocketOptions): UseSeniSocketResul
   }
 }
 
-export interface UseSeniLiveOptions {
+interface UseSeniLiveOptions {
   tipe: SeniRoomType
   pertandinganId: number | null
   name: string
@@ -336,7 +326,7 @@ export interface UseSeniLiveOptions {
   requestData?: boolean
 }
 
-export interface UseSeniLiveResult {
+interface UseSeniLiveResult {
   payload: SeniLivePayload | null
   connected: boolean
   emit: SeniEmit
@@ -380,7 +370,7 @@ export function useSeniLive(options: UseSeniLiveOptions): UseSeniLiveResult {
 /* Count-up clock (easytimer `countdown:false` replacement)                  */
 /* ------------------------------------------------------------------------- */
 
-export interface SeniClock {
+interface SeniClock {
   seconds: number
   formatted: string
   running: boolean
@@ -395,7 +385,7 @@ export interface SeniClock {
 }
 
 /** `mm:ss`, the exact substring(3) shape of `easytimer.getTimeValues()`. */
-export function formatClock(totalSeconds: number): string {
+function formatClock(totalSeconds: number): string {
   const safe = Number.isFinite(totalSeconds) && totalSeconds > 0 ? Math.floor(totalSeconds) : 0
   const minutes = Math.floor(safe / 60)
   const seconds = safe % 60
@@ -692,15 +682,6 @@ export function totalNilaiJuri(juri: SeniJuri): number {
   if (isTunggalReguJuri(juri)) return totalNilaiTunggalRegu(juri)
   if (isGandaJuri(juri)) return totalNilaiGanda(juri)
   return 0
-}
-
-/** Judge numbers present in the payload, ascending (the server always sends 1..5). */
-export function juriNumbers(payload: SeniLivePayload | null): number[] {
-  if (!payload?.dewanJuri) return []
-  return Object.keys(payload.dewanJuri)
-    .map((key) => Number(key))
-    .filter((value) => Number.isInteger(value))
-    .sort((a, b) => a - b)
 }
 
 /** One judge's tree, or `null`. */

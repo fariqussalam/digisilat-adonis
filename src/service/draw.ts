@@ -31,7 +31,7 @@ import {
   updateUndian,
 } from '../db/repos'
 import { pesertaUndian as pesertaUndianTable, pesilat as pesilatTable, pesilatSeni as pesilatSeniTable } from '../db/schema'
-import type { Kelas, KategoriSeni, PesertaUndian, Pesilat, PesilatSeni, Tournament, Undian } from '../db/schema'
+import type { Kelas, KategoriSeni, Pesilat, PesilatSeni, Tournament, Undian } from '../db/schema'
 import { BracketExportError, writeBracketXlsx, type BracketXlsxResult } from '../exports/xlsx'
 import { ApiError, validationError } from '../http/errors'
 import {
@@ -48,7 +48,7 @@ import {
 /* Errors                                                                     */
 /* ------------------------------------------------------------------------- */
 
-export type UndianErrorCode = 'NOT_FOUND' | 'KELAS_NOT_FOUND' | 'KATEGORI_NOT_FOUND' | 'INVALID_PARAMS'
+type UndianErrorCode = 'NOT_FOUND' | 'KELAS_NOT_FOUND' | 'KATEGORI_NOT_FOUND' | 'INVALID_PARAMS'
 
 export class UndianError extends Error {
   readonly code: UndianErrorCode
@@ -102,20 +102,20 @@ export function shuffleArray<T>(array: T[], rng: Rng = Math.random): T[] {
 /* Draw / redraw                                                              */
 /* ------------------------------------------------------------------------- */
 
-export interface DrawParams {
+interface DrawParams {
   /** `kelas.id` for tanding, `kategori_seni.id` for seni. */
   kategori: string | number | null
   /** `"tanding"` selects the tanding path, anything else the seni path. */
   type: string | null
 }
 
-export interface DrawOptions {
+interface DrawOptions {
   /** RNG injection; defaults to `Math.random`. */
   rng?: Rng
   database?: Db
 }
 
-export interface DrawResult {
+interface DrawResult {
   /** Success flag; the route redirects on its own. */
   success: true
 }
@@ -236,7 +236,7 @@ export function lockUndian(id: number, database: Db = appDb()): Undian {
 /* ------------------------------------------------------------------------- */
 
 /** `PesilatService.getPesilatTanding` shape used by the draw table. */
-export interface DrawPesilatRow extends Pesilat {
+interface DrawPesilatRow extends Pesilat {
   kelas: Kelas | null
   kontingen: { id: number; created_at: string | null; updated_at: string | null; nama: string; tournament_id: number | null } | null
   /** Draw number, or `'-'` when the athlete has no slot. */
@@ -261,7 +261,7 @@ export interface UndianSeniPage {
   jumlahPeserta?: number
 }
 
-export interface PesilatSeniRow extends PesilatSeni {
+interface PesilatSeniRow extends PesilatSeni {
   kategoriSeni: KategoriSeni | null
   kontingen: { id: number; created_at: string | null; updated_at: string | null; nama: string; tournament_id: number | null } | null
   nomor_undian?: number | '-'
@@ -381,7 +381,7 @@ export function getUndianSeniPage(
  * `pesilat_id` carries the `pesilat_seni` id (the xlsx and bracket code only
  * read `nama`, `kontingen` and `nomor_undian`).
  */
-export interface CollectedPeserta {
+interface CollectedPeserta {
   pesilat_id: number
   nomor_undian: number
   nama: string
@@ -415,7 +415,7 @@ export function collectPesertaUndian(
 /* XLSX export                                                                */
 /* ------------------------------------------------------------------------- */
 
-export interface UndianExport extends BracketXlsxResult {
+interface UndianExport extends BracketXlsxResult {
   undian: Undian
   kelas: Kelas
   tournament: Tournament

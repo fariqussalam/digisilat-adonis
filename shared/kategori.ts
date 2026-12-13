@@ -19,7 +19,7 @@ import { tournamentRowSchema } from './tournament'
 /* ------------------------------------------------------------------------- */
 
 /** One KONTINGEN/KELAS master row as the category table renders it. */
-export const kategoriMasterRowSchema = z.strictObject({
+const kategoriMasterRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
 })
@@ -27,7 +27,7 @@ export const kategoriMasterRowSchema = z.strictObject({
 export type KategoriMasterRow = z.infer<typeof kategoriMasterRowSchema>
 
 /** One editable master table: `{ type, name, list }` (legacy `typeList`). */
-export const kategoriTypeGroupSchema = z.strictObject({
+const kategoriTypeGroupSchema = z.strictObject({
   type: z.enum(['KONTINGEN', 'KELAS', 'JABATAN']),
   name: z.string(),
   list: z.array(kategoriMasterRowSchema),
@@ -40,7 +40,7 @@ export const kategoriSeniJenisSchema = z.enum(['TUNGGAL', 'GANDA', 'REGU'])
 export type KategoriSeniJenis = z.infer<typeof kategoriSeniJenisSchema>
 
 /** One `kategori_seni` row: the table adds a `Jenis` column. */
-export const kategoriSeniRowSchema = z.strictObject({
+const kategoriSeniRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
   jenis: kategoriSeniJenisSchema,
@@ -61,32 +61,9 @@ export type KategoriList = z.infer<typeof kategoriListSchema>
 /** Full success envelope for `GET /api/categories`. */
 export const kategoriListResponseSchema = apiResponseSchema(kategoriListSchema)
 
-export type KategoriListResponse = z.infer<typeof kategoriListResponseSchema>
-
 /* ------------------------------------------------------------------------- */
 /* Kategori seni edit screen                                                  */
 /* ------------------------------------------------------------------------- */
-
-/** The `kategori_seni` row the edit form pre-fills from (no timestamps/FKs). */
-export const kategoriSeniEditRowSchema = z.strictObject({
-  id: z.number().int(),
-  nama: z.string(),
-  jenis: kategoriSeniJenisSchema,
-})
-
-export type KategoriSeniEditRow = z.infer<typeof kategoriSeniEditRowSchema>
-
-/** Data payload of the kategori-seni edit screen. */
-export const kategoriSeniEditPayloadSchema = z.strictObject({
-  kategori: kategoriSeniEditRowSchema,
-})
-
-export type KategoriSeniEditPayload = z.infer<typeof kategoriSeniEditPayloadSchema>
-
-/** Full success envelope for `GET /api/categories/SENI/:id`. */
-export const kategoriSeniEditResponseSchema = apiResponseSchema(kategoriSeniEditPayloadSchema)
-
-export type KategoriSeniEditResponse = z.infer<typeof kategoriSeniEditResponseSchema>
 
 /* ------------------------------------------------------------------------- */
 /* Typed category resource API (`/api/categories`)                            */
@@ -98,7 +75,7 @@ export const kategoriTypeSchema = z.enum(['KONTINGEN', 'KELAS', 'SENI', 'JABATAN
 export type KategoriType = z.infer<typeof kategoriTypeSchema>
 
 /** `GET /api/categories/:type/:id` and every write response. */
-export const kategoriResourceSchema = z.strictObject({
+const kategoriResourceSchema = z.strictObject({
   id: z.number().int(),
   type: kategoriTypeSchema,
   nama: z.string(),
@@ -111,8 +88,6 @@ export type KategoriResource = z.infer<typeof kategoriResourceSchema>
 export const kategoriResourceResponseSchema = apiResponseSchema(
   z.strictObject({ kategori: kategoriResourceSchema }),
 )
-
-export type KategoriResourceResponse = z.infer<typeof kategoriResourceResponseSchema>
 
 /**
  * Create/update body. `jenis` is required for `SENI` and rejected for the
@@ -146,5 +121,3 @@ export type KategoriWriteBody = z.input<typeof kategoriWriteBodySchema>
 export const kategoriCommandResponseSchema = apiResponseSchema(
   z.strictObject({ success: z.literal(true) }),
 )
-
-export type KategoriCommandResponse = z.infer<typeof kategoriCommandResponseSchema>

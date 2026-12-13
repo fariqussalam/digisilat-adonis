@@ -26,14 +26,14 @@ import {
 /* ------------------------------------------------------------------------- */
 
 /** `RekapService.getKelasList` — distinct kelas ids that own at least one match. */
-export type KelasIdList = number[]
+type KelasIdList = number[]
 
-export interface JuaraEntry {
+interface JuaraEntry {
   nomorJuara: 1 | 2 | 3
   pesilat: PesilatSnapshot | { isBye: true }
 }
 
-export interface RekapJuaraView {
+interface RekapJuaraView {
   kelas: Kelas
   tournament: Tournament
   juaraList: JuaraEntry[]
@@ -42,29 +42,29 @@ export interface RekapJuaraView {
   juara3: JuaraEntry[]
 }
 
-export interface RekapMedaliKelasRow {
+interface RekapMedaliKelasRow {
   kelas_id: number
   nama: string
 }
 
-export interface RekapMedaliKontingenRow {
+interface RekapMedaliKontingenRow {
   id: number
   nama: string
 }
 
-export interface MedalEntry {
+interface MedalEntry {
   jenisMedali: 'emas' | 'perak' | 'perunggu'
   pesilat: { id: number; nama: string }
   kelas: number
 }
 
-export interface MedalCount {
+interface MedalCount {
   emas?: number
   perak?: number
   perunggu?: number
 }
 
-export interface RekapMedaliEntry {
+interface RekapMedaliEntry {
   kontingen: RekapMedaliKontingenRow
   medali: MedalEntry[]
   jumlah: { emas: number; perunggu: number; perak: number; total: number }
@@ -79,7 +79,7 @@ export interface RekapMedali {
   rekapList: Record<string, RekapMedaliEntry>
 }
 
-export type RekapErrorCode = 'TOURNAMENT_NOT_FOUND' | 'KONTINGEN_NOT_FOUND'
+type RekapErrorCode = 'TOURNAMENT_NOT_FOUND' | 'KONTINGEN_NOT_FOUND'
 
 /**
  * Kept for parity with the captured known-error fixture; the message mirrors

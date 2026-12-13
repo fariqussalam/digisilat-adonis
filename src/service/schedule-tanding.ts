@@ -58,13 +58,9 @@
 import { eq } from 'drizzle-orm'
 import { db as appDb, type Db } from '../db/client'
 import {
-  findKelas,
   findPertandingan,
-  findTournament,
   listKelas,
-  listPertandingan,
   listTandingPenilaian,
-  listUndian,
   pertandinganStatus,
   updatePertandingan,
   updateTournament,
@@ -138,7 +134,7 @@ export interface PertandinganFilter {
   nomor_gelanggang?: string | number | null
 }
 
-export interface JadwalTandingPage {
+interface JadwalTandingPage {
   kelasList: Kelas[]
   kelas: string | null | undefined
   rondePertandinganList: { ronde: number; pertandinganList: PertandinganListItem[] }[]
@@ -278,7 +274,7 @@ export function getPertandinganAktif(nomorGelanggang: number, tournamentId: numb
  * `JadwalTandingController.jadwalTanding:72-105` locals:
  * `{kelasList, kelas, rondePertandinganList, gelanggangMap}`.
  */
-export function getJadwalTandingPage(
+function getJadwalTandingPage(
   tournament: Pick<Tournament, 'id' | 'jumlah_gelanggang'> | Record<string, unknown>,
   query: { kelas?: string | number | null },
   database: Db = appDb(),
@@ -321,7 +317,7 @@ export function getJadwalTandingPage(
  * value and happily stored junk; the STRICT schema rejects junk — plan
  * §8.2.5/§8.2.6 validation, documented).
  */
-export function updateGelanggang(
+function updateGelanggang(
   tournamentId: number,
   rawValue: unknown,
   database: Db = appDb(),
@@ -333,7 +329,7 @@ export function updateGelanggang(
   return true
 }
 
-export interface UpdatePartaiInput {
+interface UpdatePartaiInput {
   id: string | number | null | undefined
   nomor_gelanggang: string | number | null | undefined
   nomor_partai: string | number | null | undefined
@@ -343,7 +339,7 @@ export interface UpdatePartaiInput {
  * `updatePartai:120-129`. Returns the updated row, or `null` for an unknown id
  * (legacy threw a null dereference -> 500; the HTTP layer answers 404).
  */
-export function updatePartai(
+function updatePartai(
   input: UpdatePartaiInput,
   database: Db = appDb(),
 ): Pertandingan | null {
@@ -380,9 +376,9 @@ export function resetGelanggang(tournamentId: number, database: Db = appDb()): v
   })
 }
 
-export type ScheduleErrorCode = 'NOT_FOUND' | 'INVALID_MATCH'
+type ScheduleErrorCode = 'NOT_FOUND' | 'INVALID_MATCH'
 
-export class ScheduleError extends Error {
+class ScheduleError extends Error {
   readonly code: ScheduleErrorCode
 
   constructor(code: ScheduleErrorCode, message: string) {
@@ -448,7 +444,7 @@ export function getNilai(
 /* ------------------------------------------------------------------------- */
 
 /** One legacy print row (`JadwalTandingController.js:201-218,245-263`). */
-export function toJadwalRow(
+function toJadwalRow(
   pertandingan: PertandinganListItem,
   idx?: number,
 ): TandingJadwalRow {
@@ -495,7 +491,7 @@ function stableSortBy<T>(items: T[], key: keyof T): T[] {
  * Legacy print ordering: `_.sortBy` four times, last pass primary —
  * `kelas_id` > `nomor_partai` (string!) > `nomor_gelanggang` > `ronde`.
  */
-export function sortJadwalRows(rows: TandingJadwalRow[]): TandingJadwalRow[] {
+function sortJadwalRows(rows: TandingJadwalRow[]): TandingJadwalRow[] {
   let ordered = stableSortBy(rows, 'ronde')
   ordered = stableSortBy(ordered, 'nomor_gelanggang')
   ordered = stableSortBy(ordered, 'nomor_partai')
@@ -503,7 +499,7 @@ export function sortJadwalRows(rows: TandingJadwalRow[]): TandingJadwalRow[] {
   return ordered
 }
 
-export interface TandingJadwalRow {
+interface TandingJadwalRow {
   /** Only assigned by `cetakJadwal` (per-gelanggang print); not by the "all" print. */
   idx?: number
   id?: number | string

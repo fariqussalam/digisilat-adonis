@@ -4,7 +4,7 @@ import DataTableBase, { type TableColumn } from 'react-data-table-component'
 
 export type { TableColumn }
 
-export interface DataTableProps<T> {
+interface DataTableProps<T> {
   columns: TableColumn<T>[]
   data: T[]
   /** Stable row id (usually `id`). */

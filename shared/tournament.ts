@@ -35,8 +35,6 @@ export type TournamentList = z.infer<typeof tournamentListSchema>
 /** Full success envelope for `GET /api/turnamen`. */
 export const tournamentListResponseSchema = apiResponseSchema(tournamentListSchema)
 
-export type TournamentListResponse = z.infer<typeof tournamentListResponseSchema>
-
 /**
  * Everything the edit form and the detail view need, including the logo URLs
  * and the scheduling counters (unlike the list DTO).
@@ -61,7 +59,7 @@ export type TournamentDetail = z.infer<typeof tournamentDetailSchema>
  * can leave them blank; the server stores `NULL` for a blank string, matching
  * the legacy ConvertEmptyStringsToNull middleware.
  */
-export const tournamentWriteSchema = z.strictObject({
+const tournamentWriteSchema = z.strictObject({
   nama: z.string().trim().min(1, 'Nama turnamen wajib diisi.').max(255, 'Nama turnamen terlalu panjang.'),
   tempat: z
     .string()
@@ -97,11 +95,7 @@ export const tournamentDetailResponseSchema = apiResponseSchema(
   z.strictObject({ tournament: tournamentDetailSchema }),
 )
 
-export type TournamentDetailResponse = z.infer<typeof tournamentDetailResponseSchema>
-
 /** `DELETE`, `POST /seed` and `POST /clear-data` envelope. */
 export const tournamentCommandResponseSchema = apiResponseSchema(
   z.strictObject({ success: z.literal(true) }),
 )
-
-export type TournamentCommandResponse = z.infer<typeof tournamentCommandResponseSchema>

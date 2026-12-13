@@ -685,7 +685,6 @@ export type Kontingen = typeof kontingen.$inferSelect
 export type Jabatan = typeof jabatan.$inferSelect
 export type Pesilat = typeof pesilat.$inferSelect
 export type PesilatSeni = typeof pesilatSeni.$inferSelect
-export type AnggotaSeni = typeof anggotaSeni.$inferSelect
 export type Official = typeof officials.$inferSelect
 export type Undian = typeof undian.$inferSelect
 export type PesertaUndian = typeof pesertaUndian.$inferSelect
@@ -693,34 +692,33 @@ export type Pertandingan = typeof pertandingan.$inferSelect
 export type PertandinganSeni = typeof pertandinganSeni.$inferSelect
 export type TandingPenilaian = typeof tandingPenilaian.$inferSelect
 export type SeniPenilaian = typeof seniPenilaian.$inferSelect
-export type MatchTimerRow = typeof matchTimer.$inferSelect
 
-export const pesilatRelations = relations(pesilat, ({ one }) => ({
+const pesilatRelations = relations(pesilat, ({ one }) => ({
   kelas: one(kelas, { fields: [pesilat.kelas_id], references: [kelas.id] }),
   kontingen: one(kontingen, { fields: [pesilat.kontingen_id], references: [kontingen.id] }),
 }))
 
-export const pesilatSeniRelations = relations(pesilatSeni, ({ one }) => ({
+const pesilatSeniRelations = relations(pesilatSeni, ({ one }) => ({
   kategori_seni: one(kategoriSeni, { fields: [pesilatSeni.kategori_seni_id], references: [kategoriSeni.id] }),
   kontingen: one(kontingen, { fields: [pesilatSeni.kontingen_id], references: [kontingen.id] }),
 }))
 
-export const officialsRelations = relations(officials, ({ one }) => ({
+const officialsRelations = relations(officials, ({ one }) => ({
   jabatan: one(jabatan, { fields: [officials.jabatan_id], references: [jabatan.id] }),
   kontingen: one(kontingen, { fields: [officials.kontingen_id], references: [kontingen.id] }),
 }))
 
-export const pesertaUndianRelations = relations(pesertaUndian, ({ one }) => ({
+const pesertaUndianRelations = relations(pesertaUndian, ({ one }) => ({
   pesilat: one(pesilat, { fields: [pesertaUndian.pesilat_id], references: [pesilat.id] }),
   pesilat_seni: one(pesilatSeni, { fields: [pesertaUndian.pesilat_seni_id], references: [pesilatSeni.id] }),
 }))
 
-export const pertandinganSeniRelations = relations(pertandinganSeni, ({ one }) => ({
+const pertandinganSeniRelations = relations(pertandinganSeni, ({ one }) => ({
   kategori: one(kategoriSeni, { fields: [pertandinganSeni.kategori_id], references: [kategoriSeni.id] }),
   pesilat: one(pesilatSeni, { fields: [pertandinganSeni.pesilat_seni_id], references: [pesilatSeni.id] }),
 }))
 
-export const pertandinganRelations = relations(pertandingan, ({ one }) => ({
+const pertandinganRelations = relations(pertandingan, ({ one }) => ({
   kelas: one(kelas, { fields: [pertandingan.kelas_id], references: [kelas.id] }),
   merah: one(pesilat, { fields: [pertandingan.peserta_merah_id], references: [pesilat.id], relationName: 'merah' }),
   biru: one(pesilat, { fields: [pertandingan.peserta_biru_id], references: [pesilat.id], relationName: 'biru' }),

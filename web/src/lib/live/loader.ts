@@ -13,11 +13,11 @@ import { ApiError } from '../../api'
 import { api, unwrap } from '../eden'
 import { useTid } from '../tournament'
 
-export function tandingGelanggangQueryKey(tournamentId: number, nomorGelanggang: string) {
+function tandingGelanggangQueryKey(tournamentId: number, nomorGelanggang: string) {
   return ['live-tanding', tournamentId, 'gelanggang', nomorGelanggang] as const
 }
 
-export function tandingHalamanQueryKey(
+function tandingHalamanQueryKey(
   tournamentId: number,
   nomorGelanggang: string,
   halaman: TandingHalamanName,

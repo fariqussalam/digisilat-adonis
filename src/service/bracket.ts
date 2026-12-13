@@ -14,7 +14,7 @@ import { pertandingan as pertandinganTable, type Pertandingan, type Tournament }
 export type MatchupTeam = string | null
 
 /** A mapped team cell: the `pesilat_id` key (string) or nothing. */
-export type MappedTeam = string | null | undefined
+type MappedTeam = string | null | undefined
 
 export interface TemplateBagan {
   /** The participant count the bracket was authored for. */
@@ -23,7 +23,7 @@ export interface TemplateBagan {
   matchups: MatchupTeam[][]
 }
 
-export type BracketErrorCode =
+type BracketErrorCode =
   | 'INVALID_PESERTA'
   | 'INVALID_MATCHUP'
   | 'INVALID_UNDIAN'
@@ -51,7 +51,7 @@ export interface BracketUndian {
   peserta: Record<string, number | string>
 }
 
-export interface CreatedMatch {
+interface CreatedMatch {
   pertandingan: Pertandingan
 }
 
@@ -117,7 +117,7 @@ function chunkPairs<T>(items: T[]): T[][] {
  * returns the created records so the caller can pair them for the next round.
  * Runs on the caller's transaction handle.
  */
-export function createMatchups(
+function createMatchups(
   tx: Db,
   matchups: MappedTeam[][],
   ronde: number,
@@ -198,7 +198,7 @@ export function createMatchups(
  * `PertandinganService.generateJadwal({undian}, tournament)` minus the flag
  * write (the transaction owner sets it once — see the header).
  */
-export function generateBracketForUndian(
+function generateBracketForUndian(
   undian: BracketUndian,
   tournament: Pick<Tournament, 'id'>,
   database: Db = appDb(),

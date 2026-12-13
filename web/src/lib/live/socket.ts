@@ -30,20 +30,20 @@ import {
 export type LiveClientSocket = Socket<LiveServerToClientEvents, LiveClientToServerEvents>
 
 /** Mutation events only; `sync` has its own method. */
-export type LiveMutationEvent = Exclude<keyof LiveClientToServerEvents, 'sync'>
+type LiveMutationEvent = Exclude<keyof LiveClientToServerEvents, 'sync'>
 
 /** Payload type for one mutation event. */
-export type LiveMutationPayload<E extends LiveMutationEvent> = Parameters<
+type LiveMutationPayload<E extends LiveMutationEvent> = Parameters<
   LiveClientToServerEvents[E]
 >[0]
 
 /** Injectable `io` (tests pass a fake; production uses the default below). */
-export type LiveIoFactory = (
+type LiveIoFactory = (
   namespace: string,
   options: { auth: LiveHandshakeAuth; autoConnect: boolean },
 ) => LiveClientSocket
 
-export interface LiveSocketHandlers {
+interface LiveSocketHandlers {
   onState?: (state: LiveState) => void
   onTimerState?: (timer: LiveTimer & { matchId: number }) => void
   onPresence?: (presence: LivePresence) => void
@@ -55,7 +55,7 @@ export interface LiveSocketHandlers {
   onConnectError?: (message: string) => void
 }
 
-export interface CreateLiveSocketOptions {
+interface CreateLiveSocketOptions {
   /** Handshake token for this connection. */
   token: string
   /** The match whose room the socket joins (used by `sync`). */

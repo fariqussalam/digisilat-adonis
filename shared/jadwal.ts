@@ -26,7 +26,7 @@ import { apiResponseSchema } from './http'
 /* ------------------------------------------------------------------------- */
 
 /** The active tournament header both schedule screens need (`jumlah_*`). */
-export const scheduleTournamentSchema = z.strictObject({
+const scheduleTournamentSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
   jumlah_gelanggang: z.number().int().nullable(),
@@ -38,33 +38,25 @@ export const scheduleTournamentSchema = z.strictObject({
 export type ScheduleTournament = z.infer<typeof scheduleTournamentSchema>
 
 /** `{kelas | kontingen | pesilat}` reference — exactly what a cell prints. */
-export const namedRefSchema = z.strictObject({
+const namedRefSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
 })
 
-export type NamedRef = z.infer<typeof namedRefSchema>
-
-export const seniJenisSchema = z.enum(['TUNGGAL', 'GANDA', 'REGU'])
-
-export type SeniJenis = z.infer<typeof seniJenisSchema>
+const seniJenisSchema = z.enum(['TUNGGAL', 'GANDA', 'REGU'])
 
 /** `kategori_seni` row: the jadwal/seni tables print `nama` (the action uses `jenis`). */
-export const kategoriSeniRefSchema = z.strictObject({
+const kategoriSeniRefSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
   jenis: seniJenisSchema,
 })
 
-export type KategoriSeniRef = z.infer<typeof kategoriSeniRefSchema>
-
 /** `getPertandinganStatus` dictionary (`{name, value}`), never the raw column. */
-export const pertandinganStatusSchema = z.strictObject({
+const pertandinganStatusSchema = z.strictObject({
   name: z.string(),
   value: z.string(),
 })
-
-export type PertandinganStatus = z.infer<typeof pertandinganStatusSchema>
 
 /* ------------------------------------------------------------------------- */
 /* `/pertandingan/jadwal/tanding`                                             */
@@ -75,7 +67,7 @@ export type PertandinganStatus = z.infer<typeof pertandinganStatusSchema>
  * sentinel, or `null` (an unresolved feeder). The screens print `BYE` for the
  * sentinel/null sides and `nama (kontingen)` for a real athlete.
  */
-export const tandingPesertaSchema = z.union([
+const tandingPesertaSchema = z.union([
   z.strictObject({ isBye: z.literal(true) }),
   z.strictObject({
     id: z.number().int(),
@@ -88,7 +80,7 @@ export const tandingPesertaSchema = z.union([
 export type TandingPeserta = z.infer<typeof tandingPesertaSchema>
 
 /** One `PertandinganListItem` projection: the exact round/venue table row. */
-export const tandingMatchRowSchema = z.strictObject({
+const tandingMatchRowSchema = z.strictObject({
   id: z.number().int(),
   /** Realtime v2 state version (optimistic schedule edits). */
   version: z.number().int(),
@@ -107,12 +99,10 @@ export const tandingMatchRowSchema = z.strictObject({
 export type TandingMatchRow = z.infer<typeof tandingMatchRowSchema>
 
 /** One round card (`<h4>Ronde n</h4>` + its `datatables-pertandingan`). */
-export const jadwalTandingRondeSchema = z.strictObject({
+const jadwalTandingRondeSchema = z.strictObject({
   ronde: z.number().int(),
   pertandinganList: z.array(tandingMatchRowSchema),
 })
-
-export type JadwalTandingRonde = z.infer<typeof jadwalTandingRondeSchema>
 
 /** `GET /api/schedules/tanding` data payload. */
 export const jadwalTandingScreenSchema = z.strictObject({
@@ -127,24 +117,18 @@ export const jadwalTandingScreenSchema = z.strictObject({
 
 export type JadwalTandingScreen = z.infer<typeof jadwalTandingScreenSchema>
 
-export const jadwalTandingResponseSchema = apiResponseSchema(jadwalTandingScreenSchema)
-
-export type JadwalTandingResponse = z.infer<typeof jadwalTandingResponseSchema>
-
 /* ------------------------------------------------------------------------- */
 /* `/pertandingan/jadwal/seni`                                                */
 /* ------------------------------------------------------------------------- */
 
 /** `pesilat_seni` has a nullable `nama` (legacy rendered it verbatim). */
-export const seniPesilatRefSchema = z.strictObject({
+const seniPesilatRefSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string().nullable(),
 })
 
-export type SeniPesilatRef = z.infer<typeof seniPesilatRefSchema>
-
 /** One `SeniScheduleRow` projection: the exact appearance/per-pool table row. */
-export const seniMatchRowSchema = z.strictObject({
+const seniMatchRowSchema = z.strictObject({
   id: z.number().int(),
   version: z.number().int(),
   nomor_pool: z.number().int().nullable(),
@@ -171,10 +155,6 @@ export const jadwalSeniScreenSchema = z.strictObject({
 
 export type JadwalSeniScreen = z.infer<typeof jadwalSeniScreenSchema>
 
-export const jadwalSeniResponseSchema = apiResponseSchema(jadwalSeniScreenSchema)
-
-export type JadwalSeniResponse = z.infer<typeof jadwalSeniResponseSchema>
-
 /* ------------------------------------------------------------------------- */
 /* `/pertandingan/lihat-jadwal/pool/:nomor_pool` (+ `/seni/jadwal`)            */
 /* ------------------------------------------------------------------------- */
@@ -184,7 +164,7 @@ export type JadwalSeniResponse = z.infer<typeof jadwalSeniResponseSchema>
  * `buildSeniPrintList` mapping (`kategori`, `pesilat`, `kontingen`,
  * `nomor_penampil`), so the DTO keeps exactly those four strings plus the id.
  */
-export const seniJadwalRowSchema = z.strictObject({
+const seniJadwalRowSchema = z.strictObject({
   id: z.number().int(),
   kategori: z.string(),
   pesilat: z.string(),
@@ -203,16 +183,12 @@ export const seniJadwalScreenSchema = z.strictObject({
 
 export type SeniJadwalScreen = z.infer<typeof seniJadwalScreenSchema>
 
-export const seniJadwalResponseSchema = apiResponseSchema(seniJadwalScreenSchema)
-
-export type SeniJadwalResponse = z.infer<typeof seniJadwalResponseSchema>
-
 /* ------------------------------------------------------------------------- */
 /* `/pertandingan/rekap-juara`                                                */
 /* ------------------------------------------------------------------------- */
 
 /** A winner cell: only the two printable strings (`-` when the entry is empty). */
-export const juaraAthleteSchema = z.strictObject({
+const juaraAthleteSchema = z.strictObject({
   nama: z.string(),
   kontingen: z.string().nullable(),
 })
@@ -220,7 +196,7 @@ export const juaraAthleteSchema = z.strictObject({
 export type JuaraAthlete = z.infer<typeof juaraAthleteSchema>
 
 /** One class block: `rowspan=4` kelas cell + the four juara rows. */
-export const rekapJuaraRowSchema = z.strictObject({
+const rekapJuaraRowSchema = z.strictObject({
   kelas: namedRefSchema,
   juara1: juaraAthleteSchema.nullable(),
   juara2: juaraAthleteSchema.nullable(),
@@ -240,36 +216,30 @@ export type RekapJuaraScreen = z.infer<typeof rekapJuaraScreenSchema>
 
 export const rekapJuaraResponseSchema = apiResponseSchema(rekapJuaraScreenSchema)
 
-export type RekapJuaraResponse = z.infer<typeof rekapJuaraResponseSchema>
-
 /* ------------------------------------------------------------------------- */
 /* `/pertandingan/rekap-medali`                                               */
 /* ------------------------------------------------------------------------- */
 
 /** Total column set (`E`/`P`/`PG`/`Total`). */
-export const medalTotalSchema = z.strictObject({
+const medalTotalSchema = z.strictObject({
   emas: z.number().int(),
   perak: z.number().int(),
   perunggu: z.number().int(),
   total: z.number().int(),
 })
 
-export type MedalTotal = z.infer<typeof medalTotalSchema>
-
 /**
  * One class cell triple. `null` = no medal in that class: the Edge template
  * printed an empty string for the missing counter (plan §11 decision 3), which
  * is what the screen reproduces.
  */
-export const medalPerKelasSchema = z.strictObject({
+const medalPerKelasSchema = z.strictObject({
   emas: z.number().int().nullable(),
   perak: z.number().int().nullable(),
   perunggu: z.number().int().nullable(),
 })
 
-export type MedalPerKelas = z.infer<typeof medalPerKelasSchema>
-
-export const rekapMedaliKelasSchema = z.strictObject({
+const rekapMedaliKelasSchema = z.strictObject({
   kelas_id: z.number().int(),
   nama: z.string(),
 })
@@ -277,7 +247,7 @@ export const rekapMedaliKelasSchema = z.strictObject({
 export type RekapMedaliKelas = z.infer<typeof rekapMedaliKelasSchema>
 
 /** One kontingen row of the medal matrix. */
-export const rekapMedaliRowSchema = z.strictObject({
+const rekapMedaliRowSchema = z.strictObject({
   kontingen: namedRefSchema,
   jumlah: medalTotalSchema,
   jumlahPerKelas: z.record(z.string(), medalPerKelasSchema),
@@ -298,8 +268,6 @@ export type RekapMedaliScreen = z.infer<typeof rekapMedaliScreenSchema>
 
 export const rekapMedaliResponseSchema = apiResponseSchema(rekapMedaliScreenSchema)
 
-export type RekapMedaliResponse = z.infer<typeof rekapMedaliResponseSchema>
-
 /* ------------------------------------------------------------------------- */
 /* Typed schedule API (`/api/turnamen/:tid/schedules`)                        */
 /* ------------------------------------------------------------------------- */
@@ -313,13 +281,9 @@ export const scheduleGenerateResponseSchema = apiResponseSchema(
   }),
 )
 
-export type ScheduleGenerateResponse = z.infer<typeof scheduleGenerateResponseSchema>
-
 export const scheduleCommandResponseSchema = apiResponseSchema(
   z.strictObject({ success: z.literal(true) }),
 )
-
-export type ScheduleCommandResponse = z.infer<typeof scheduleCommandResponseSchema>
 
 export const tandingSettingsBodySchema = z.strictObject({
   jumlah_gelanggang: z.number().int().min(0, 'Jumlah gelanggang tidak valid.'),

@@ -470,7 +470,7 @@ export function findUndianSeni(
     .get()
 }
 
-export function createUndian(
+function createUndian(
   input: {
     tournament_id: number
     type: 'tanding' | 'seni'

@@ -8,7 +8,7 @@ import Modal from 'react-bootstrap/Modal'
  */
 import { useEffect, useMemo, useState } from 'react'
 
-export interface UndianDrawDialogProps {
+interface UndianDrawDialogProps {
   open: boolean
   /** `pesilatNamaList` from the screen payload. */
   names: readonly string[]

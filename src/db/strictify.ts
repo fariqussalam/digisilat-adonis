@@ -14,10 +14,10 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const DEFAULT_MIGRATIONS_DIR = join(import.meta.dir, '..', '..', 'drizzle')
+const DEFAULT_MIGRATIONS_DIR = join(import.meta.dir, '..', '..', 'drizzle')
 
 /** Append STRICT to every plain CREATE TABLE statement in `sql`. */
-export function strictifySql(sql: string): { sql: string; patched: number } {
+function strictifySql(sql: string): { sql: string; patched: number } {
   let patched = 0
   // drizzle-kit separates statements with `--> statement-breakpoint`; table
   // bodies end with a column-0 `);` on its own line.
@@ -29,7 +29,7 @@ export function strictifySql(sql: string): { sql: string; patched: number } {
   return { sql: output, patched }
 }
 
-export function strictifyMigrations(directory: string = DEFAULT_MIGRATIONS_DIR): number {
+function strictifyMigrations(directory: string = DEFAULT_MIGRATIONS_DIR): number {
   let total = 0
   for (const name of readdirSync(directory).filter((file) => file.endsWith('.sql')).sort()) {
     const path = join(directory, name)

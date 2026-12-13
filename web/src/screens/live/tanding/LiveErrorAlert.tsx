@@ -11,7 +11,7 @@
  */
 import type { LiveClientError } from '../../../lib/live'
 
-export interface LiveErrorAlertProps {
+interface LiveErrorAlertProps {
   error: LiveClientError | null
   onDismiss: () => void
   className?: string

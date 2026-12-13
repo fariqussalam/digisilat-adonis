@@ -10,7 +10,6 @@
  */
 import './env'
 import { test as base, expect, type Page } from '@playwright/test'
-import { join } from 'node:path'
 import {
   createEmptyDatabase,
   createTempDatabase,

@@ -52,7 +52,7 @@ export function getTournamentList(database: Db = appDb()): Tournament[] {
   return repoListTournaments(database)
 }
 
-export interface CreateTournamentInput {
+interface CreateTournamentInput {
   nama?: string | null
   tempat?: string | null
   waktu?: string | null
@@ -70,7 +70,7 @@ export function createTournament(input: CreateTournamentInput, database: Db = ap
   )
 }
 
-export interface UpdateTournamentInput extends CreateTournamentInput {
+interface UpdateTournamentInput extends CreateTournamentInput {
   id: number | string
   /**
    * `undefined` keeps the current logo (legacy Lucid skipped undefined
@@ -100,11 +100,6 @@ export function updateTournament(input: UpdateTournamentInput, database: Db = ap
   if (input.logo_1 !== undefined) patch.logo_1 = input.logo_1
   if (input.logo_2 !== undefined) patch.logo_2 = input.logo_2
   return repoUpdateTournament(id, patch, database)
-}
-
-export function findTournamentById(id: number | string, database: Db = appDb()): Tournament | undefined {
-  const numeric = toId(id)
-  return numeric === null ? undefined : findTournament(numeric, database)
 }
 
 /* ------------------------------------------------------------------------- */
@@ -150,7 +145,7 @@ function deleteTournamentChildren(tx: Db, id: number): void {
  * controller catches failures and still redirects; `false` means "no such
  * tournament" (also swallowed by the controller).
  */
-export function deleteTournamentAndData(id: number | string, database: Db = appDb()): boolean {
+function deleteTournamentAndData(id: number | string, database: Db = appDb()): boolean {
   const numeric = toId(id)
   if (numeric === null || !findTournament(numeric, database)) return false
 
@@ -177,7 +172,7 @@ interface SeedPesertaSeni {
   kontingen: string
 }
 
-export interface SeedData {
+interface SeedData {
   kontingen: string[]
   kelas: string[]
   kategori_seni: string[]
@@ -202,7 +197,7 @@ const SAMPLE_DATA: SeedData = {
   ],
 }
 
-export function loadSeedData(): SeedData {
+function loadSeedData(): SeedData {
   return SAMPLE_DATA
 }
 
@@ -215,13 +210,13 @@ function seniJenis(nama: string): 'TUNGGAL' | 'GANDA' | 'REGU' | undefined {
   return undefined
 }
 
-export interface SeedTournamentResult {
+interface SeedTournamentResult {
   /** `false` when the tournament does not exist. */
   found: boolean
   success: boolean
 }
 
-export class TournamentHasDataError extends Error {
+class TournamentHasDataError extends Error {
   constructor() {
     super('Turnamen sudah memiliki data. Gunakan turnamen kosong untuk memuat data contoh.')
     this.name = 'TournamentHasDataError'
@@ -229,7 +224,7 @@ export class TournamentHasDataError extends Error {
 }
 
 /** Insert a complete fictional sample, or roll every insert back on failure. */
-export function seedTournament(
+function seedTournament(
   tournamentId: number | string,
   database: Db = appDb(),
 ): SeedTournamentResult {
@@ -285,7 +280,7 @@ export function toTournamentRow(row: Tournament): TournamentRow {
 }
 
 /** Detail DTO: the list fields plus logos and scheduling counters. */
-export function toTournamentDetail(row: Tournament): TournamentDetail {
+function toTournamentDetail(row: Tournament): TournamentDetail {
   return {
     ...toTournamentRow(row),
     logo_1: row.logo_1 ?? null,
@@ -313,7 +308,7 @@ export function createTournamentRecord(input: TournamentWrite, database: Db = ap
   return tournamentDetailSchema.parse(toTournamentDetail(row))
 }
 
-export interface UpdateTournamentRecordInput {
+interface UpdateTournamentRecordInput {
   nama?: string
   tempat?: string | null
   waktu?: string | null

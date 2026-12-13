@@ -69,7 +69,7 @@ import { validationError } from '../http/errors'
 /* Screen enum (legacy `app/Enums/SeniHalaman.js`)                            */
 /* ------------------------------------------------------------------------- */
 
-export interface SeniHalamanEntry {
+interface SeniHalamanEntry {
   name: 'DEWAN' | 'DISPLAY' | 'JURI' | 'TIMER'
   label: string
 }
@@ -98,7 +98,7 @@ export interface SeniScheduleRow extends Omit<PertandinganSeni, 'status'> {
   kontingen: Kontingen | null
 }
 
-export interface SeniScheduleFilter {
+interface SeniScheduleFilter {
   /** `kategori` query value: `all` / id / empty / absent. */
   kategori?: unknown
   /** `nomor_pool` query value, including the legacy `"not_null"` sentinel. */
@@ -140,7 +140,7 @@ function matchesPool(row: { nomor_pool: number | null }, filter: PoolFilter): bo
   return row.nomor_pool === filter.pool
 }
 
-export function getSeniScheduleRows(
+function getSeniScheduleRows(
   tournamentId: number,
   filter: SeniScheduleFilter = {},
   database: Db = appDb(),
@@ -178,9 +178,9 @@ export function getSeniScheduleRows(
 /* Generation (`GET /pertandingan/generate-jadwal-seni`)                      */
 /* ------------------------------------------------------------------------- */
 
-export type GenerateJadwalSeniStatus = 'generated' | 'already-generated' | 'error'
+type GenerateJadwalSeniStatus = 'generated' | 'already-generated' | 'error'
 
-export interface GenerateJadwalSeniResult {
+interface GenerateJadwalSeniResult {
   status: GenerateJadwalSeniStatus
   inserted: number
   error?: unknown
@@ -196,7 +196,7 @@ export interface GenerateJadwalSeniResult {
  * and a failure left rows behind (audit 04 B5); here a failure rolls everything
  * back and leaves `jadwal_seni_generated` false so a retry is safe.
  */
-export function generateJadwalSeni(
+function generateJadwalSeni(
   tournamentId: number,
   database: Db = appDb(),
 ): GenerateJadwalSeniResult {
@@ -257,7 +257,7 @@ export function generateJadwalSeni(
 /* `GET /pertandingan/jadwal/seni` locals                                     */
 /* ------------------------------------------------------------------------- */
 
-export interface JadwalSeniLocals {
+interface JadwalSeniLocals {
   kategoriList: KategoriSeni[]
   pertandinganList: SeniScheduleRow[]
   /** Legacy passed the raw query value (`undefined` when absent). */
@@ -267,7 +267,7 @@ export interface JadwalSeniLocals {
 }
 
 /** `JadwalSeniController.jadwalSeni` data, exactly the frozen view locals. */
-export function buildJadwalSeniLocals(
+function buildJadwalSeniLocals(
   tournamentId: number,
   kategoriParam: unknown,
   database: Db = appDb(),
@@ -295,7 +295,7 @@ export function buildJadwalSeniLocals(
 /* Pool page + active match resolution                                        */
 /* ------------------------------------------------------------------------- */
 
-export interface SeniPoolData {
+interface SeniPoolData {
   pertandinganList: SeniScheduleRow[]
   /** Legacy `_.find(status.name == 'BERJALAN')` — the running match or null. */
   pertandinganAktif: SeniScheduleRow | null
@@ -315,7 +315,7 @@ export function getSeniPoolData(
   return { pertandinganList, pertandinganAktif }
 }
 
-export interface SeniPageData {
+interface SeniPageData {
   pertandingan: SeniScheduleRow
   tipe: TipeSeni
 }
@@ -362,7 +362,7 @@ export function getSeniPageData(
  * stored any truthy string (including `"0"`), audit 04 B6; the frozen form only
  * offers 1–4 so no page depends on the loose behaviour.
  */
-export function updatePool(tournamentId: number, jumlahPool: unknown, database: Db = appDb()): boolean {
+function updatePool(tournamentId: number, jumlahPool: unknown, database: Db = appDb()): boolean {
   const raw = scalar(jumlahPool)
   if (raw === null || raw === undefined) return false
   const text = String(raw).trim()
@@ -373,7 +373,7 @@ export function updatePool(tournamentId: number, jumlahPool: unknown, database: 
   return true
 }
 
-export interface UpdatePartaiSeniInput {
+interface UpdatePartaiSeniInput {
   id?: unknown
   nomor_pool?: unknown
   nomor_penampil?: unknown
@@ -385,7 +385,7 @@ export interface UpdatePartaiSeniInput {
  * The performer number stays free text (the UI dialog is a text input and the
  * seed intentionally duplicates "1"); the pool is stored as an integer or NULL.
  */
-export function updatePartaiSeni(input: UpdatePartaiSeniInput, database: Db = appDb()): boolean {
+function updatePartaiSeni(input: UpdatePartaiSeniInput, database: Db = appDb()): boolean {
   const id = Number(scalar(input.id))
   if (!Number.isInteger(id)) return false
   const match = findPertandinganSeni(id, database)
@@ -418,7 +418,7 @@ export function updatePartaiSeni(input: UpdatePartaiSeniInput, database: Db = ap
  * the tournament loses its pool. Performer numbers, statuses, score trees and
  * published results are **not** cleared (legacy parity, audit 04 B7).
  */
-export function resetPool(tournamentId: number, database: Db = appDb()): void {
+function resetPool(tournamentId: number, database: Db = appDb()): void {
   database.transaction((tx) => {
     const txDb = tx as unknown as Db
     for (const row of listPertandinganSeni({ tournamentId }, txDb)) {
@@ -432,7 +432,7 @@ export function resetPool(tournamentId: number, database: Db = appDb()): void {
  * `JadwalSeniController.resetNomorPenampil` — null every performer number for the
  * tournament. Pools/statuses/scores stay (legacy parity).
  */
-export function resetNomorPenampil(tournamentId: number, database: Db = appDb()): void {
+function resetNomorPenampil(tournamentId: number, database: Db = appDb()): void {
   database.transaction((tx) => {
     const txDb = tx as unknown as Db
     for (const row of listPertandinganSeni({ tournamentId }, txDb)) {
@@ -441,7 +441,7 @@ export function resetNomorPenampil(tournamentId: number, database: Db = appDb())
   })
 }
 
-export interface MulaiPertandinganSeniInput {
+interface MulaiPertandinganSeniInput {
   id: number
   nomor_pool?: unknown
   status?: unknown
@@ -510,7 +510,7 @@ function isKnownStatus(value: string): value is 'BELUM_DIMULAI' | 'BERJALAN' | '
 /* ------------------------------------------------------------------------- */
 
 /** The exact legacy DOCX/`seni.jadwal` row DTO (audit 04 §2.5). */
-export interface SeniPrintRow {
+interface SeniPrintRow {
   id: number
   kategori: string
   kontingen: string
@@ -521,7 +521,7 @@ export interface SeniPrintRow {
   nomor_pool?: number
 }
 
-export function mapSeniPrintRow(row: SeniScheduleRow): SeniPrintRow {
+function mapSeniPrintRow(row: SeniScheduleRow): SeniPrintRow {
   return {
     id: row.id,
     kategori: row.kategori?.nama ?? '',
@@ -548,7 +548,7 @@ function comparePrintString(left: string | null, right: string | null): number {
  * - all-pool: additionally `sortBy(nomor_pool)` before the category sort
  *   => primary category, secondary pool (numeric), tertiary performer string.
  */
-export function sortSeniPrintRows(rows: readonly SeniPrintRow[], includePool = false): SeniPrintRow[] {
+function sortSeniPrintRows(rows: readonly SeniPrintRow[], includePool = false): SeniPrintRow[] {
   return [...rows].sort((a, b) => {
     if (a.kategori_id !== b.kategori_id) return a.kategori_id - b.kategori_id
     if (includePool) {
@@ -562,7 +562,7 @@ export function sortSeniPrintRows(rows: readonly SeniPrintRow[], includePool = f
   })
 }
 
-export interface BuildSeniPrintOptions {
+interface BuildSeniPrintOptions {
   kategori?: unknown
   nomorPool?: unknown
   /** Add `nomor_pool` to the rows and sort it before the performer number. */

@@ -16,7 +16,6 @@ import {
   setSeniInitialised,
   updateTournament,
 } from '../../../src/db/repos'
-import type { SeniPayload } from '../../../src/service/seni-payload'
 import {
   composeLivePayload,
   getSeniMatchData,

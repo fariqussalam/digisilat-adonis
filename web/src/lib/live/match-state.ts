@@ -10,7 +10,7 @@ import type {
 export const TANDING_SUDUT: readonly Sudut[] = ['merah', 'biru']
 export const TANDING_RONDE: readonly number[] = [1, 2, 3]
 
-export interface NilaiBuckets {
+interface NilaiBuckets {
   /** Positive entries' `nilaiString` values (undefined values join as ""). */
   poin: (number | string | undefined)[]
   minus: (number | string | undefined)[]
@@ -22,7 +22,7 @@ export interface NilaiBuckets {
 }
 
 /** `isJatuhan` with the legacy loose `==` semantics preserved. */
-export function isJatuhan(nilai: number, nilaiString: number | string | undefined): boolean {
+function isJatuhan(nilai: number, nilaiString: number | string | undefined): boolean {
   return nilai > 0 && (nilaiString === '1+3' || nilaiString === '3' || nilaiString === 3)
 }
 
@@ -42,7 +42,7 @@ function stringsFor(
     .map((entry) => entry.nilaiString)
 }
 
-export function getPoin(
+function getPoin(
   penilaian: readonly NilaiWire[],
   sudut: Sudut,
   ronde: number,
@@ -50,7 +50,7 @@ export function getPoin(
   return stringsFor(penilaian, sudut, ronde, (entry) => entry.nilai > 0)
 }
 
-export function getMinus(
+function getMinus(
   penilaian: readonly NilaiWire[],
   sudut: Sudut,
   ronde: number,
@@ -58,7 +58,7 @@ export function getMinus(
   return stringsFor(penilaian, sudut, ronde, (entry) => entry.nilai < 0)
 }
 
-export function getJatuhan(
+function getJatuhan(
   penilaian: readonly NilaiWire[],
   sudut: Sudut,
   ronde: number,
@@ -72,7 +72,7 @@ export function getJatuhan(
 }
 
 /** Legacy `getNilaiPoin`: everything that is not a jatuhan (penalties included). */
-export function getNilaiPoin(
+function getNilaiPoin(
   penilaian: readonly NilaiWire[],
   sudut: Sudut,
   ronde: number,
@@ -112,7 +112,7 @@ export function getNilai(
   }
 }
 
-export interface RingkasanNilai {
+interface RingkasanNilai {
   merah: number
   biru: number
   /** Legacy always reports `"total"` (the hukuman tie-break is commented out). */

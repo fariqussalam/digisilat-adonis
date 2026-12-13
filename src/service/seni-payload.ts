@@ -38,7 +38,7 @@ import type { KontingenSnapshot } from './tanding-payload'
 /* Payload types                                                              */
 /* ------------------------------------------------------------------------- */
 
-export interface KategoriSnapshot {
+interface KategoriSnapshot {
   id: number
   created_at: string | null
   updated_at: string | null
@@ -47,7 +47,7 @@ export interface KategoriSnapshot {
   jenis: 'TUNGGAL' | 'GANDA' | 'REGU' | null
 }
 
-export interface PesilatSeniSnapshot {
+interface PesilatSeniSnapshot {
   id: number
   created_at: string | null
   updated_at: string | null
@@ -59,17 +59,17 @@ export interface PesilatSeniSnapshot {
   kontingen: KontingenSnapshot | null
 }
 
-export interface JurusNilai {
+interface JurusNilai {
   nomorJurus: number
   jumlahNilai: number
 }
 
-export interface PenguranganEntry {
+interface PenguranganEntry {
   nomorJurus: number
   nilai: number
 }
 
-export interface HukumanEntry {
+interface HukumanEntry {
   kategori: string
   nilai: number
 }
@@ -85,7 +85,7 @@ export const GANDA_HUKUMAN_KEYS = [
   'w-10',
 ] as const
 
-export type GandaHukuman = Record<(typeof GANDA_HUKUMAN_KEYS)[number], number>
+type GandaHukuman = Record<(typeof GANDA_HUKUMAN_KEYS)[number], number>
 
 export interface SeniJuriTunggalRegu {
   nama: string
@@ -147,7 +147,7 @@ export function daftarNilaiRegu(): JurusNilai[] {
 /* Snapshot builders                                                          */
 /* ------------------------------------------------------------------------- */
 
-export function kategoriSnapshot(row: KategoriSeni | null | undefined): KategoriSnapshot | null {
+function kategoriSnapshot(row: KategoriSeni | null | undefined): KategoriSnapshot | null {
   if (!row) return null
   return {
     id: row.id,
@@ -159,7 +159,7 @@ export function kategoriSnapshot(row: KategoriSeni | null | undefined): Kategori
   }
 }
 
-export function pesilatSeniSnapshot(
+function pesilatSeniSnapshot(
   id: number,
   database: Db = appDb(),
 ): PesilatSeniSnapshot | null {
@@ -193,7 +193,7 @@ export function pesilatSeniSnapshot(
  * name is sniffed and everything except "tunggal" collapses to ganda (the
  * comma-operator bug). Kept as a fallback only — the clean schema forbids NULL.
  */
-export function tipeSeni(
+function tipeSeni(
   kategori: { jenis?: string | null; nama?: string | null } | null | undefined,
 ): 'tunggal' | 'ganda' | 'regu' {
   if (kategori) {
@@ -215,7 +215,7 @@ function byPosisi<T extends { posisi: number }>(rows: T[]): T[] {
 }
 
 /** Build the legacy `dewanJuri` tree from normalised `seni_penilaian` rows. */
-export function buildSeniDewanJuri(
+function buildSeniDewanJuri(
   rows: SeniPenilaian[],
   jenis: 'tunggal' | 'ganda' | 'regu',
   judges: number = 5,

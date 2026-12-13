@@ -19,7 +19,7 @@ export interface LiveTokenBucket {
   available(): number
 }
 
-export interface LiveTokenBucketOptions {
+interface LiveTokenBucketOptions {
   perSecond?: number
   burst?: number
   /** Injectable clock in **milliseconds**. Defaults to `Date.now()`. */

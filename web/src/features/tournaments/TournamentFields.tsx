@@ -6,7 +6,7 @@
  * templates duplicated this markup). Uncontrolled `defaultValue` inputs are
  * deliberate: when a save fails, the typed value stays in the DOM.
  */
-export interface TournamentFieldsDefaults {
+interface TournamentFieldsDefaults {
   nama: string
   tempat: string
   waktu: string

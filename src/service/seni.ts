@@ -90,10 +90,10 @@ import { ApiError } from '../http/errors'
 /* ------------------------------------------------------------------------- */
 
 /** The five-juror model is fixed (audit 04 §3.4). */
-export const SENI_JUROR_COUNT = config.scoring.seniJurors
+const SENI_JUROR_COUNT = config.scoring.seniJurors
 
 /** Tunggal/regu penalty categories accepted by the juri screens. */
-export const SENI_HUKUMAN_KATEGORI = [
+const SENI_HUKUMAN_KATEGORI = [
   'keluar-garis',
   'salah-pakaian',
   'mengeluarkan-suara',
@@ -115,12 +115,6 @@ const GANDA_HUKUMAN_KEY_SET: ReadonlySet<string> = new Set(GANDA_HUKUMAN_KEYS)
 
 export type TipeSeni = 'tunggal' | 'ganda' | 'regu'
 
-const SENI_STATUSES = ['BELUM_DIMULAI', 'BERJALAN', 'SELESAI'] as const
-type SeniStatus = (typeof SENI_STATUSES)[number]
-
-function isSeniStatus(value: unknown): value is SeniStatus {
-  return typeof value === 'string' && (SENI_STATUSES as readonly string[]).includes(value)
-}
 
 /* ------------------------------------------------------------------------- */
 /* Type derivation — fixed `getTipeSeni` (audit 04 B1)                        */

@@ -139,7 +139,7 @@ export interface LiveOptions {
 }
 
 /** Handle returned to `createRealtime` for planned-shutdown notification. */
-export interface LiveNamespaceHandle {
+interface LiveNamespaceHandle {
   /** Emit `server:shutdown` to every `/live` socket (no close). */
   shutdown(): void
 }

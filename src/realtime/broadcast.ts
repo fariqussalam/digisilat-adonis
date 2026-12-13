@@ -21,7 +21,7 @@ import { db as appDb, type Db } from '../db/client'
 import { bumpMatchVersion } from '../db/live-repos'
 import { findKategoriSeni, findPertandinganSeni } from '../db/repos'
 import { getTipeSeni } from '../service/seni'
-import type { LiveMatchType, LiveTimer } from '../../shared/realtime'
+import type { LiveMatchType } from '../../shared/realtime'
 import { liveMatchRoom, readLiveState, emitLiveStateByRole } from './state'
 
 interface LiveNamespaceBinding {
@@ -95,6 +95,3 @@ export function broadcastMatchState(matchId: number, type: LiveMatchType): boole
     return false
   }
 }
-
-/** Re-export for the `timer:state` payload typing used by callers/tests. */
-export type LiveTimerState = LiveTimer & { matchId: number }
