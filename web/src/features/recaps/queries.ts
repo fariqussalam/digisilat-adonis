@@ -1,7 +1,3 @@
-/**
- * Recap queries for the tournament in the URL (`/turnamen/$tid/...`).
- * Keys include the tournament id so two tournaments never share a cache entry.
- */
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '../../lib/eden'
 import { useTid } from '../../lib/tournament'

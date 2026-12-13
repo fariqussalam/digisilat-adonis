@@ -1,60 +1,3 @@
-/**
- * Tanding scheduling (`jadwal tanding`) — parity port of
- * `legacy/app/Services/PertandinganService.js` (list/proses/bracket-info) and
- * `legacy/app/Controllers/Http/JadwalTandingController.js`.
- *
- * ## P4-facing exports (import these; do not re-derive)
- *
- * - `getPertandinganList(filter, tournamentId, withoutData?)`
- *   `PertandinganService.getPertandinganList` — enriched match rows for a
- *   tournament (optional `kelas` / `nomor_gelanggang` filters). Rows invisible
- *   to legacy (orphan / unresolved feeder) are dropped exactly as before.
- * - `getPertandinganGelanggang(nomorGelanggang, tournamentId)`
- *   `getPertandinganList({nomor_gelanggang})`.
- * - `getPertandinganAktif(tournamentId)` / `(nomorGelanggang, tournamentId)`
- *   `PertandinganService.getPertandinganAktif` — the single `BERJALAN` match
- *   of a venue. The one-argument form searches the whole tournament (a
- *   tournament-wide active match) because P4's page controllers need both.
- * - `prosesPertandingan(pertandingan, database?)`
- *   `PertandinganService.prosesPertandingan` — the per-match composer used by
- *   every jadwal/print path. Response shape is the legacy row plus
- *   `merah`/`biru` (re-derived participant snapshots, `{isBye:true}` sentinel
- *   for a double-null feeder), `status` = `{name,value}` and `kelas`.
- * - `getNilai(pertandinganId)` — `JadwalTandingController.getNilai` JSON.
- * - `getBracketInfo(kelasId)`, `getJadwalTandingPage(tournament, query)`,
- *   `updateGelanggang`, `updatePartai`, `resetGelanggang`,
- *   `buildCetakSemuaJadwal`, `buildCetakJadwalGelanggang` — the controller
- *   halves of this phase.
- *
- * ## Behaviour notes / deliberate deviations
- *
- * - **No write during a GET.** Legacy `prosesPertandingan` persisted
- *   `pemenang`/`status` (`:150-160`) while rendering a match whose feeder was a
- *   double-null bye (the seeded `pertandingan#20` was produced that way). We
- *   *derive* the bye winner/status for the response and never write (audit 03
- *   §8.3.2). UI impact: the winner shows on the first render instead of after
- *   a reload; the DB is no longer mutated by page views.
- * - **Status mapping is total.** The legacy dictionary had no entry for
- *   `SEMENTARA_BERJALAN`, so `status.value` was `undefined` and the Edge view
- *   threw (audit 03 §1.4). `getPertandinganStatus` maps unknown values to
- *   `BELUM_DIMULAI`.
- * - **Insertion order.** Legacy `getPertandinganList` had no `ORDER BY`
- *   (SQLite rowid order). We sort by `id` ascending, which is that same order
- *   for every row the generator/importer writes.
- * - **`bracket-info` is reconstructed from the stored bracket** (`slot`,
- *   `feeder_a_id/b_id`, `pemenang`) instead of re-deriving it from the current
- *   draw with exact `(merah_id,biru_id)` lookups. Legacy showed an empty
- *   bracket for the seeded kelas 3 (the draw was re-run after generation, audit
- *   03 §2.8) and 500'd for kelas 5 (null feeder deref). UI impact: the bracket
- *   widget now renders the actual generated tree; markup/paths unchanged.
- *   Classes without a generated bracket still get the legacy template preview.
- * - **`getNilai` no longer 500s for an unstarted match** (audit 03 §8.3.14):
- *   the normalised score rows simply yield judges with 0-0.
- * - **Print sorting is the legacy four-pass `_.sortBy`** — the last pass is the
- *   primary key (`kelas_id`, then `nomor_partai` as a *string* `"10"<"2"`, then
- *   `nomor_gelanggang`, then `ronde`), and `idx` for the per-venue print is
- *   assigned before the re-sort exactly like `:243,261`.
- */
 import { eq } from 'drizzle-orm'
 import { db as appDb, type Db } from '../db/client'
 import {
@@ -91,20 +34,12 @@ import {
   type TandingSettingsBody,
 } from '../../shared/jadwal'
 
-/* ------------------------------------------------------------------------- */
-/* Public types                                                               */
-/* ------------------------------------------------------------------------- */
-
-/** Re-exported for callers that print the status dictionary. */
 export { pertandinganStatus }
 
-/** Participant cell of the enriched match: full snapshot, bye sentinel or null. */
 export type PerMatchPeserta = PesilatSnapshot | { isBye: true } | null
 
-/** `prosesPertandingan` result — the legacy list-row shape. */
 export interface PertandinganListItem {
   id: number
-  /** Realtime v2 state version; used for optimistic schedule edits. */
   version: number
   created_at: string | null
   updated_at: string | null
@@ -112,7 +47,6 @@ export interface PertandinganListItem {
   skor_merah: number | null
   skor_biru: number | null
   pemenang: 'MERAH' | 'BIRU' | '-' | null
-  /** Raw legacy label (`"Menang Teknk"`, `"Menang BYE"`, …). */
   alasan_kemenangan: string | null
   status: { name: string; value: string }
   tournament_id: number
@@ -128,9 +62,7 @@ export interface PertandinganListItem {
 }
 
 export interface PertandinganFilter {
-  /** `"all"`, `null`, `""` or absent = every class; otherwise a kelas id. */
   kelas?: string | number | null
-  /** `"not_null"` / falsy = no venue filter; otherwise a venue number. */
   nomor_gelanggang?: string | number | null
 }
 
@@ -141,17 +73,12 @@ interface JadwalTandingPage {
   gelanggangMap: Record<string, PertandinganListItem[]>
 }
 
-/* ------------------------------------------------------------------------- */
-/* Small helpers                                                              */
-/* ------------------------------------------------------------------------- */
-
 function toId(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null
   const parsed = Number(value)
   return Number.isFinite(parsed) ? Math.trunc(parsed) : null
 }
 
-/** `getPertandinganStatus` — total mapping (unknown -> BELUM_DIMULAI). */
 export function getPertandinganStatus(status: string | null | undefined): { name: string; value: string } {
   return pertandinganStatus(status ?? 'BELUM_DIMULAI')
 }
@@ -162,11 +89,6 @@ function snapshotPeserta(peserta: PesertaRoot): PerMatchPeserta {
   return pesilatSnapshot(peserta)
 }
 
-/**
- * One schedule row, or null when it should not be listed: a round-1 match with
- * both sides empty, or a later match whose feeders are not decided yet. A bye
- * winner is shown but not stored.
- */
 function composeListItem(match: MatchRow, sides: (match: MatchRow) => [PesertaRoot, PesertaRoot]): PertandinganListItem | null {
   if (match.jenis === 'KUALIFIKASI' && match.peserta_merah_id === null && match.peserta_biru_id === null) return null
   const [merah, biru] = sides(match)
@@ -208,7 +130,6 @@ function composeListItem(match: MatchRow, sides: (match: MatchRow) => [PesertaRo
   }
 }
 
-/** Schedule rows of a tournament (or one kelas), filtered after the bracket is resolved. */
 function listItems(database: Db, tournamentId: number, keep: (match: MatchRow) => boolean, kelasId?: number): PertandinganListItem[] {
   const matches = loadMatches(database, tournamentId, kelasId)
   const { sides } = bracketResolver(matches)
@@ -219,7 +140,6 @@ export function prosesPertandingan(pertandingan: Pertandingan, database: Db = ap
   return listItems(database, pertandingan.tournament_id, (match) => match.id === pertandingan.id, pertandingan.kelas_id)[0] ?? null
 }
 
-/** Parse the legacy `kelas` / `nomor_gelanggang` query strings into SQL filters. */
 function resolveTandingFilter(filter: PertandinganFilter): {
   kelasId: number | null
   nomorGelanggang: number | null
@@ -236,18 +156,11 @@ function resolveTandingFilter(filter: PertandinganFilter): {
   return { kelasId, nomorGelanggang }
 }
 
-/**
- * `PertandinganService.getPertandinganList({kelas,nomor_gelanggang}, id, withoutData)`.
- *
- * `kelas`/`nomor_gelanggang` accept the legacy query strings (`"all"`,
- * `"not_null"`). Rows are returned in insertion (`id`) order.
- */
 export function getPertandinganList(filter: PertandinganFilter, tournamentId: number, database: Db = appDb()): PertandinganListItem[] {
   const { kelasId, nomorGelanggang } = resolveTandingFilter(filter)
   return listItems(database, tournamentId, (match) => nomorGelanggang === null || match.nomor_gelanggang === nomorGelanggang, kelasId ?? undefined)
 }
 
-/** `PertandinganService.getPertandinganGelanggang`. */
 export function getPertandinganGelanggang(
   nomorGelanggang: string | number,
   tournamentId: number,
@@ -256,24 +169,10 @@ export function getPertandinganGelanggang(
   return getPertandinganList({ nomor_gelanggang: nomorGelanggang }, tournamentId, database)
 }
 
-/**
- * `PertandinganService.getPertandinganAktif` (the `BERJALAN` match).
- *
- * - `(tournamentId)` — first running match anywhere in the tournament,
- * - `(nomorGelanggang, tournamentId)` — first running match in that venue.
- */
 export function getPertandinganAktif(nomorGelanggang: number, tournamentId: number, database: Db = appDb()): PertandinganListItem | null {
   return getPertandinganGelanggang(nomorGelanggang, tournamentId, database).find((match) => match.status.name === 'BERJALAN') ?? null
 }
 
-/* ------------------------------------------------------------------------- */
-/* `jadwal/tanding` page data                                                 */
-/* ------------------------------------------------------------------------- */
-
-/**
- * `JadwalTandingController.jadwalTanding:72-105` locals:
- * `{kelasList, kelas, rondePertandinganList, gelanggangMap}`.
- */
 function getJadwalTandingPage(
   tournament: Pick<Tournament, 'id' | 'jumlah_gelanggang'> | Record<string, unknown>,
   query: { kelas?: string | number | null },
@@ -307,16 +206,6 @@ function getJadwalTandingPage(
   return { kelasList, kelas, rondePertandinganList, gelanggangMap }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Mutations (update-gelanggang / update-partai / reset-gelanggang)           */
-/* ------------------------------------------------------------------------- */
-
-/**
- * `updateGelanggang:107-118`. Returns false when the posted value is absent /
- * not a non-negative integer (legacy redirected without writing for a falsy
- * value and happily stored junk; the STRICT schema rejects junk — plan
- * §8.2.5/§8.2.6 validation, documented).
- */
 function updateGelanggang(
   tournamentId: number,
   rawValue: unknown,
@@ -335,10 +224,6 @@ interface UpdatePartaiInput {
   nomor_partai: string | number | null | undefined
 }
 
-/**
- * `updatePartai:120-129`. Returns the updated row, or `null` for an unknown id
- * (legacy threw a null dereference -> 500; the HTTP layer answers 404).
- */
 function updatePartai(
   input: UpdatePartaiInput,
   database: Db = appDb(),
@@ -388,10 +273,6 @@ class ScheduleError extends Error {
   }
 }
 
-/* ------------------------------------------------------------------------- */
-/* get-nilai (Menang Angka tie-break helper)                                  */
-/* ------------------------------------------------------------------------- */
-
 export interface JuriSeri {
   nomor_juri: number
   nilai_merah: number
@@ -400,10 +281,6 @@ export interface JuriSeri {
   hukuman_biru: number
 }
 
-/**
- * `JadwalTandingController.getNilai:283-309` — every judge whose red total
- * equals the blue total (0 == 0 included, legacy quirk kept).
- */
 export function getNilai(
   pertandinganId: number,
   database: Db = appDb(),
@@ -439,11 +316,6 @@ export function getNilai(
   return { juri_seri: juriSeri }
 }
 
-/* ------------------------------------------------------------------------- */
-/* DOCX jadwal prints                                                         */
-/* ------------------------------------------------------------------------- */
-
-/** One legacy print row (`JadwalTandingController.js:201-218,245-263`). */
 function toJadwalRow(
   pertandingan: PertandinganListItem,
   idx?: number,
@@ -487,10 +359,6 @@ function stableSortBy<T>(items: T[], key: keyof T): T[] {
   })
 }
 
-/**
- * Legacy print ordering: `_.sortBy` four times, last pass primary —
- * `kelas_id` > `nomor_partai` (string!) > `nomor_gelanggang` > `ronde`.
- */
 function sortJadwalRows(rows: TandingJadwalRow[]): TandingJadwalRow[] {
   let ordered = stableSortBy(rows, 'ronde')
   ordered = stableSortBy(ordered, 'nomor_gelanggang')
@@ -500,7 +368,6 @@ function sortJadwalRows(rows: TandingJadwalRow[]): TandingJadwalRow[] {
 }
 
 interface TandingJadwalRow {
-  /** Only assigned by `cetakJadwal` (per-gelanggang print); not by the "all" print. */
   idx?: number
   id?: number | string
   ronde?: number | string | null
@@ -524,17 +391,12 @@ export function printTanding(database: Db, tournamentId: number, kelas?: string,
   return sortJadwalRows(rows)
 }
 
-/* Schedule API (`/api/turnamen/:tid/schedules/tanding...`)                   */
-/* ------------------------------------------------------------------------- */
-
-/** Result of a generate call; the seni service returns the same shape. */
 export interface ScheduleGenerateResult {
   generated: boolean
   reason: 'already-generated' | null
   matches: number
 }
 
-/** Project the tournament row the schedule screens read (`jumlah_*`, flags). */
 export function scheduleTournament(row: Tournament): ScheduleTournament {
   return {
     id: row.id,
@@ -546,8 +408,6 @@ export function scheduleTournament(row: Tournament): ScheduleTournament {
   }
 }
 
-
-/** `PertandinganListItem.merah|biru` → the projected corner cell. */
 function projectPeserta(peserta: PertandinganListItem['merah']): TandingPeserta {
   if (peserta === null) return null
   if ('isBye' in peserta) return { isBye: true }
@@ -575,7 +435,6 @@ function projectTandingRow(row: PertandinganListItem) {
   }
 }
 
-/** `GET /schedules/tanding?kelas=<all|id>`: the page locals plus the tournament header. */
 export function loadJadwalTandingScreen(
   database: Db,
   tournament: Tournament,
@@ -600,10 +459,6 @@ export function loadJadwalTandingScreen(
   })
 }
 
-/**
- * Generate the tanding schedule. Generating twice reports `already-generated`
- * instead of duplicating rows.
- */
 export function generateTandingSchedule(database: Db, tournament: Tournament): ScheduleGenerateResult {
   if (tournament.jadwal_generated) {
     return { generated: false, reason: 'already-generated', matches: 0 }
@@ -629,7 +484,6 @@ export function updateTandingSettings(
   }
 }
 
-/** PATCH a match's venue and partai. An omitted field keeps the stored value. */
 export function updateTandingMatch(
   database: Db,
   tournament: Tournament,

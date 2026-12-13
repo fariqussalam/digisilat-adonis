@@ -1,8 +1,3 @@
-/**
- * `/turnamen/$tid/undian/seni`: draw table for one seni category.
- *
- * Redraw and lock are typed POSTs; the screen query is refetched afterwards.
- */
 import { useState } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import type { UndianSeniPesilat } from '@shared/undian'
@@ -13,7 +8,6 @@ import { UndianDrawDialog } from './UndianDrawDialog'
 import { UndianScreenState } from './UndianScreenState'
 import { useUndianSeniQuery } from './queries'
 
-/** `?kategori=<id>` from the URL. */
 function useKategoriParam(): string | undefined {
   const search = useSearch({ strict: false }) as Record<string, unknown>
   return typeof search.kategori === 'string' && search.kategori !== ''

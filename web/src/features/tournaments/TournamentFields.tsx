@@ -1,11 +1,3 @@
-/**
- * The shared text fields of the create and edit tournament forms.
- *
- * Kept as one component so the labels, placeholders, Bootstrap classes and
- * server-field-error rendering cannot drift between the two screens (the Edge
- * templates duplicated this markup). Uncontrolled `defaultValue` inputs are
- * deliberate: when a save fails, the typed value stays in the DOM.
- */
 interface TournamentFieldsDefaults {
   nama: string
   tempat: string

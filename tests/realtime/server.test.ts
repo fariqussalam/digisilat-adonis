@@ -1,15 +1,4 @@
 import { addRealtimeMatches } from './fixture'
-/**
- * Realtime v2 protocol server tests — a real `Bun.serve` + Socket.IO server
- * (same wiring as `src/server.ts`) and a real seeded SQLite DB, driven by real
- * `socket.io-client@4.8.4` connections to the `/live` namespace.
- *
- * Covers the acceptance set (docs/REALTIME_V2.md §9): sync, score add/remove +
- * version bump, duplicate `eventId` replay (no second score), forbidden
- * role/match, invalid transition, timer persistence + sync, presence, rate
- * limiting (small bucket via `createRealtime` options), seni commands, and the
- * token handshake rejection.
- */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { io as createClient } from 'socket.io-client'
 import { createRealtime, type Realtime } from '../../src/realtime'
@@ -32,10 +21,6 @@ import {
   type LiveTimer,
 } from '../../shared/realtime'
 import { importSeedIntoTemp, type TempImport } from '../db/helpers'
-
-/* ------------------------------------------------------------------------- */
-/* Client helpers (real socket.io-client, typed loosely)                     */
-/* ------------------------------------------------------------------------- */
 
 type LiveClient = {
   readonly id?: string
@@ -137,7 +122,6 @@ async function expectNoEvent(socket: LiveClient, event: string, ms = 250): Promi
   if (seen) throw new Error(`unexpected '${event}' event`)
 }
 
-/** Resolve with the first `presence` frame matching `predicate` (skips stale ones). */
 function waitForPresence(
   socket: LiveClient,
   predicate: (presence: LivePresence) => boolean,
@@ -173,7 +157,6 @@ function emitAck(
   })
 }
 
-/** Engine.IO session id of a connected socket.io-client (polling transport). */
 function engineSid(socket: LiveClient): string {
   const engine = (socket as any).io?.engine ?? (socket as any).engine
   const sid = engine?.id
@@ -181,10 +164,6 @@ function engineSid(socket: LiveClient): string {
   return sid
 }
 
-/**
- * One Engine.IO polling payload packet: MESSAGE (4) + Socket.IO EVENT (2) +
- * namespace + ack id + `[event, payload]`, exactly as the client encodes it.
- */
 function liveEventPacket(
   event: string,
   payload: Record<string, unknown>,
@@ -193,10 +172,6 @@ function liveEventPacket(
   return `42${LIVE_NAMESPACE},${ackId}${JSON.stringify([event, payload])}`
 }
 
-/**
- * POST several packets in **one** Engine.IO polling payload (the server decodes
- * and dispatches them synchronously in the same event-loop turn).
- */
 async function postEnginePayload(
   baseUrl: string,
   sid: string,
@@ -240,10 +215,6 @@ function liveToken(
   }).token
 }
 
-/* ------------------------------------------------------------------------- */
-/* Seeded fixtures                                                           */
-/* ------------------------------------------------------------------------- */
-
 // Seeded ids (see seed/digisilat.seed.sqlite): tanding 13/14/15/16/17, seni 4/6.
 const SYNC_MATCH = 14
 const SCORE_MATCH = 13
@@ -253,12 +224,9 @@ const FORBIDDEN_MATCH = 16
 const LIFECYCLE_MATCH = 17
 const SENI_TUNGGAL = 4
 const SENI_GANDA = 6
-/** Seeded venue 1 pair used by the legacy venue-reset rule test. */
 const VENUE_TARGET = 13
 const VENUE_RUNNING = 18
-/** Seeded BERJALAN seni performance used by the out-of-band broadcast test. */
 const BROADCAST_SENI = 5
-/** Seeded running tanding match used by the announcement broadcast test. */
 const ANNOUNCE_MATCH = 16
 
 function tandingPayload(matchId: number): any {
@@ -285,10 +253,6 @@ afterAll(() => {
   rt.close()
   imported.close()
 })
-
-/* ------------------------------------------------------------------------- */
-/* sync                                                                      */
-/* ------------------------------------------------------------------------- */
 
 describe('sync', () => {
   it('returns the full state frame: version + v1 payload + persisted timer', async () => {
@@ -351,10 +315,6 @@ describe('sync', () => {
   })
 })
 
-/* ------------------------------------------------------------------------- */
-/* presence                                                                  */
-/* ------------------------------------------------------------------------- */
-
 describe('presence', () => {
   it('lists connected roles/judges and updates on join/leave', async () => {
     const admin = await connectLive(rt.url, liveToken(SYNC_MATCH, 'tanding', 'admin'))
@@ -399,10 +359,6 @@ describe('presence', () => {
   })
 })
 
-/* ------------------------------------------------------------------------- */
-/* Tanding scoring + dedupe + version                                        */
-/* ------------------------------------------------------------------------- */
-
 describe('tanding scoring', () => {
   it('score:add bumps the version, broadcasts state and stores the entry', async () => {
     const juri = await connectLive(rt.url, liveToken(SCORE_MATCH, 'tanding', 'juri', 2))
@@ -435,7 +391,6 @@ describe('tanding scoring', () => {
         ronde: 1,
         indikator: '+',
         nilai: 3,
-        // `label` keeps the legacy number|string union ("3" combos stay strings).
         nilaiString: '3',
       })
       expect(readMatchVersion(SCORE_MATCH, 'tanding', imported.handle.db)).toBe(beforeVersion + 1)
@@ -525,10 +480,6 @@ describe('tanding scoring', () => {
     }
   })
 })
-
-/* ------------------------------------------------------------------------- */
-/* Exactly-once under duplicate delivery (same Engine.IO payload)            */
-/* ------------------------------------------------------------------------- */
 
 describe('exactly-once duplicate delivery', () => {
   it('applies one score when the same eventId arrives twice back-to-back', async () => {
@@ -729,10 +680,6 @@ describe('dedupe reservation semantics', () => {
   })
 })
 
-/* ------------------------------------------------------------------------- */
-/* Forbidden role / match                                                    */
-/* ------------------------------------------------------------------------- */
-
 describe('authorization', () => {
   it('refuses a mutation outside the role rights (display cannot score)', async () => {
     const display = await connectLive(rt.url, liveToken(SCORE_MATCH, 'tanding', 'display'))
@@ -792,10 +739,6 @@ describe('authorization', () => {
     await expect(connectLive(rt.url, expired.token)).rejects.toBeDefined()
   })
 })
-
-/* ------------------------------------------------------------------------- */
-/* Lifecycle state machine                                                   */
-/* ------------------------------------------------------------------------- */
 
 describe('lifecycle', () => {
   it('rejects illegal transitions and finishes a Tanding match', async () => {
@@ -880,7 +823,6 @@ describe('lifecycle', () => {
       expect(ack.version).toBe(targetVersion + 1)
       expect(readMatchStatus(VENUE_TARGET, 'tanding', db)).toBe('BERJALAN')
 
-      // Legacy venue rule: the other running match of the venue is stopped.
       expect(readMatchStatus(VENUE_RUNNING, 'tanding', db)).toBe('BELUM_DIMULAI')
       expect(readMatchVersion(VENUE_RUNNING, 'tanding', db)).toBe(runningVersion + 1)
 
@@ -895,10 +837,6 @@ describe('lifecycle', () => {
     }
   })
 })
-
-/* ------------------------------------------------------------------------- */
-/* Timer                                                                     */
-/* ------------------------------------------------------------------------- */
 
 describe('timer', () => {
   it('persists set/start/stop/reset and sync reflects the server clock', async () => {
@@ -998,10 +936,6 @@ describe('timer', () => {
     }
   })
 })
-
-/* ------------------------------------------------------------------------- */
-/* Seni commands                                                             */
-/* ------------------------------------------------------------------------- */
 
 describe('seni commands', () => {
   it('keeps unpublished cards off the display and separates overlapping Tanding IDs', async () => {
@@ -1139,18 +1073,12 @@ describe('seni commands', () => {
   })
 })
 
-/* ------------------------------------------------------------------------- */
-/* Out-of-band HTTP broadcasts                                               */
-/* ------------------------------------------------------------------------- */
-
 describe('out-of-band HTTP broadcasts', () => {
   it('broadcasts a seni start/stop mutation to /live screens (HTTP handler path)', async () => {
     const db = imported.handle.db
     const match = findPertandinganSeni(BROADCAST_SENI, db)!
     const display = await connectLive(rt.url, liveToken(BROADCAST_SENI, 'regu', 'display'))
     try {
-      // Exactly what SeniController.mulaiPertandingan runs for "stop"
-      // (status=BELUM_DIMULAI); the hook is the handler's best-effort follow-up.
       const applied = mulaiPertandinganSeni(
         { id: BROADCAST_SENI, status: 'BELUM_DIMULAI' },
         match.tournament_id,
@@ -1182,7 +1110,6 @@ describe('out-of-band HTTP broadcasts', () => {
     setMatchStatus(ANNOUNCE_MATCH, 'tanding', 'BERJALAN', db)
     const display = await connectLive(rt.url, liveToken(ANNOUNCE_MATCH, 'tanding', 'display'))
     try {
-      // Exactly what TandingController.pengumumanPemenangBaru runs.
       const result = pengumumanPemenangBaru(
         {
           pertandingan_id: ANNOUNCE_MATCH,
@@ -1212,10 +1139,6 @@ describe('out-of-band HTTP broadcasts', () => {
     expect(broadcastMatchState(ANNOUNCE_MATCH, 'tanding')).toBe(false)
   })
 })
-
-/* ------------------------------------------------------------------------- */
-/* Rate limit                                                                */
-/* ------------------------------------------------------------------------- */
 
 describe('rate limit', () => {
   it('acks RATE_LIMITED once the per-socket bucket is empty (sync still works)', async () => {
@@ -1250,10 +1173,6 @@ describe('rate limit', () => {
     }
   })
 })
-
-/* ------------------------------------------------------------------------- */
-/* Planned shutdown                                                          */
-/* ------------------------------------------------------------------------- */
 
 describe('shutdown notification', () => {
   it('emits server:shutdown to /live sockets', async () => {

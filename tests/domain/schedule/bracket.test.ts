@@ -61,7 +61,6 @@ describe('mapMatchups (loose nomor_undian lookup)', () => {
   })
 })
 
-/** Full generation matrix, one class per n in the same tournament (one transaction). */
 interface MatrixCase {
   n: number
   kelasId: number

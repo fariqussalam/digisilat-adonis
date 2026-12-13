@@ -28,7 +28,6 @@ export interface PesilatSnapshot {
   kontingen: KontingenSnapshot | null
 }
 
-/** Minimal shape of `findPesilatWithRelations` output (avoids a repo import cycle). */
 interface PesilatRelationRow {
   id: number
   created_at: string | null
@@ -65,7 +64,6 @@ function kontingenSnapshot(
   }
 }
 
-/** Exact `Pesilat` snapshot embedded in `merah`/`biru`, recaps and exports. */
 export function pesilatSnapshot(
   row: PesilatRelationRow,
 ): PesilatSnapshot {

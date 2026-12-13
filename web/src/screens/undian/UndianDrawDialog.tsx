@@ -1,25 +1,15 @@
 import Modal from 'react-bootstrap/Modal'
-/**
- * "Undi" dialog: a slot-machine box cycles through the athlete names, then the
- * Draw button posts the redraw. Closing the dialog never draws.
- *
- * The `.undian-box*` / `.undian-nama` classes are kept because the admin CSS
- * styles the box through them.
- */
 import { useEffect, useMemo, useState } from 'react'
 
 interface UndianDrawDialogProps {
   open: boolean
-  /** `pesilatNamaList` from the screen payload. */
   names: readonly string[]
-  /** Set while the POST/refetch is in flight. */
   busy: boolean
   error: string | null
   onClose: () => void
   onDraw: () => void
 }
 
-/** Slot-machine tick: 40 ms. */
 const SLOT_MACHINE_MS = 40
 
 export function UndianDrawDialog({

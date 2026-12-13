@@ -1,11 +1,3 @@
-/**
- * Test support: start the real `src/native.ts` on a disposable imported seed.
- *
- * `config.ts` resolves `DB_PATH` once per process, so in-process tests (which
- * share Bun's module registry) cannot switch databases safely. Spawning the
- * server with `DB_PATH` in its environment is the only isolation that cannot
- * touch `data/digisilat.sqlite`.
- */
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,12 +12,10 @@ export interface TempDatabase {
   close(): void
 }
 
-/** Import the golden seed into a fresh temp directory. */
 export function createTempDatabase(prefix = 'digisilat-test-'): TempDatabase {
   return importSeedIntoTemp()
 }
 
-/** Boot migrations create tables on first start. */
 export function createEmptyDatabase(prefix = 'digisilat-empty-'): TempDatabase {
   const dir = mkdtempSync(join(tmpdir(), prefix))
   const dbFile = join(dir, 'digisilat.sqlite')
@@ -43,7 +33,6 @@ export interface RunningApp {
   stop(): Promise<void>
 }
 
-/** Boot the real app on a random port against `dbFile`. */
 export async function startAppServer(dbFile: string, entry: 'src/native.ts' = 'src/native.ts'): Promise<RunningApp> {
   let lastError: unknown = null
 

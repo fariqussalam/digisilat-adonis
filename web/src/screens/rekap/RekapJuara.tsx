@@ -3,14 +3,6 @@ import type { JuaraAthlete, RekapJuaraRow } from '@shared/jadwal'
 import { useRekapJuaraQuery } from '../../features/recaps/queries'
 import { ScreenError, ScreenLoading } from '../jadwal/controls'
 
-/**
- * `/turnamen/$tid/pertandingan/rekap-juara`.
- *
- * A plain `table table-bordered` with one four-row block per class: the class
- * name uses `rowspan="4"` and the juara rows print `1`, `2`, `3`, `3`. Missing
- * winners render `-` in both cells. Order is the server's `getKelasList`
- * insertion order.
- */
 export function RekapJuara() {
   const query = useRekapJuaraQuery()
 
@@ -47,7 +39,6 @@ export function RekapJuara() {
   )
 }
 
-/** `Juara` cell pair: `-`/`-` when the entry is missing. */
 function JuaraCells({ athlete }: { athlete: JuaraAthlete | null }) {
   return (
     <>

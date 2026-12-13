@@ -1,7 +1,3 @@
-/**
- * Tournament queries. The list is every tournament (`/api/turnamen`); the
- * detail is the tournament in the URL (`/api/turnamen/:tid`).
- */
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '../../lib/eden'
 import { useTid } from '../../lib/tournament'
@@ -12,7 +8,6 @@ export const tournamentKeys = {
   detail: (tid: number) => [...tournamentKeys.all, 'detail', tid] as const,
 }
 
-/** `GET /api/turnamen` */
 export function useTournamentsQuery() {
   return useQuery({
     queryKey: tournamentKeys.list(),
@@ -20,7 +15,6 @@ export function useTournamentsQuery() {
   })
 }
 
-/** `GET /api/turnamen/:tid` for the tournament in the URL. Disabled on the list page. */
 export function useTournamentQuery() {
   const tid = useTid()
   return useQuery({

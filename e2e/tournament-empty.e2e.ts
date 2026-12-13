@@ -1,8 +1,3 @@
-/**
- * Tournament checks from an empty database: validation keeps input, edit
- * saves, cancelled delete, and two tabs whose edits each stay on their own
- * tournament.
- */
 import { expect, rowOf, test } from './fixtures'
 
 test.use({ appData: 'empty' })

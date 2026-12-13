@@ -18,15 +18,6 @@ const PENALTY_BUTTONS = [
   { kategori: 'w-10', label: 'W-10', waktu: true },
 ] as const
 
-/**
- * Regu judge pad, port of `regu/juri.edge` + `regu-juri.js`.
- *
- * Differences from tunggal: 12 jurus (wrap 12→1, highlight green), the minus
- * emits `nomorJurus` as a **string**, the kekompakan pad has no two-digit cap,
- * and SELESAI reloads. The connect selector uses the corrected class
- * `js-regu-juri__select-nomor-juri` (Q31); the dead `detilkoneksijuri` emit is
- * not sent.
- */
 export function SeniJuriRegu({
   pertandinganId,
   nomorJuri,
@@ -66,7 +57,6 @@ export function SeniJuriRegu({
 
   function emitMinus(): void {
     if (nomorJuri === null) return
-    // Regu sends the jurus number as a string (legacy `regu-juri.js:312-317`).
     emit('input-skor-pengurangan', {
       pertandinganId,
       nomorJuri,

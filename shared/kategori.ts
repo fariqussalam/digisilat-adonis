@@ -1,24 +1,7 @@
-/**
- * Kategori contracts shared by the API read routes and the React
- * screens that consume them.
- *
- * The index page has two payload shapes, exactly like `KategoriController.index`:
- * - `typeList` — the KONTINGEN and KELAS master tables, in the domain order, with
- *   the display `name` the Edge template printed (`Daftar {{type.name}}`),
- * - `kategoriSeniList` — the seni categories with their `jenis`.
- *
- * The DTOs are projections: only `id`, `nama` and (for seni) `jenis` reach the
- * client, so timestamps/FKs cannot leak into the React tables.
- */
 import { z } from 'zod'
 import { apiResponseSchema } from './http'
 import { tournamentRowSchema } from './tournament'
 
-/* ------------------------------------------------------------------------- */
-/* Index screen                                                               */
-/* ------------------------------------------------------------------------- */
-
-/** One KONTINGEN/KELAS master row as the category table renders it. */
 const kategoriMasterRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -26,7 +9,6 @@ const kategoriMasterRowSchema = z.strictObject({
 
 export type KategoriMasterRow = z.infer<typeof kategoriMasterRowSchema>
 
-/** One editable master table: `{ type, name, list }` (legacy `typeList`). */
 const kategoriTypeGroupSchema = z.strictObject({
   type: z.enum(['KONTINGEN', 'KELAS', 'JABATAN']),
   name: z.string(),
@@ -39,7 +21,6 @@ export const kategoriSeniJenisSchema = z.enum(['TUNGGAL', 'GANDA', 'REGU'])
 
 export type KategoriSeniJenis = z.infer<typeof kategoriSeniJenisSchema>
 
-/** One `kategori_seni` row: the table adds a `Jenis` column. */
 const kategoriSeniRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -48,9 +29,7 @@ const kategoriSeniRowSchema = z.strictObject({
 
 export type KategoriSeniRow = z.infer<typeof kategoriSeniRowSchema>
 
-/** Data payload of the index screen (same order as `KategoriController.index`). */
 export const kategoriListSchema = z.strictObject({
-  /** Active tournament header; `null` ⇒ the SPA redirects to `/tournament`. */
   tournament: tournamentRowSchema,
   typeList: z.array(kategoriTypeGroupSchema),
   kategoriSeniList: z.array(kategoriSeniRowSchema),
@@ -58,28 +37,16 @@ export const kategoriListSchema = z.strictObject({
 
 export type KategoriList = z.infer<typeof kategoriListSchema>
 
-/** Full success envelope for `GET /api/categories`. */
 export const kategoriListResponseSchema = apiResponseSchema(kategoriListSchema)
 
-/* ------------------------------------------------------------------------- */
-/* Kategori seni edit screen                                                  */
-/* ------------------------------------------------------------------------- */
-
-/* ------------------------------------------------------------------------- */
-/* Typed category resource API (`/api/categories`)                            */
-/* ------------------------------------------------------------------------- */
-
-/** The four master tables the legacy `type` field selected. */
 export const kategoriTypeSchema = z.enum(['KONTINGEN', 'KELAS', 'SENI', 'JABATAN'])
 
 export type KategoriType = z.infer<typeof kategoriTypeSchema>
 
-/** `GET /api/categories/:type/:id` and every write response. */
 const kategoriResourceSchema = z.strictObject({
   id: z.number().int(),
   type: kategoriTypeSchema,
   nama: z.string(),
-  /** Only meaningful for `SENI`; always `null` for the other tables. */
   jenis: kategoriSeniJenisSchema.nullable(),
 })
 
@@ -89,10 +56,6 @@ export const kategoriResourceResponseSchema = apiResponseSchema(
   z.strictObject({ kategori: kategoriResourceSchema }),
 )
 
-/**
- * Create/update body. `jenis` is required for `SENI` and rejected for the
- * other tables (the legacy UI never sent it there).
- */
 export const kategoriWriteBodySchema = z
   .strictObject({
     type: kategoriTypeSchema,

@@ -8,23 +8,6 @@ import { useTid } from '../../lib/tournament'
 import { useCreatePesertaGroupMutation } from '../../features/participants/mutations'
 import { usePesertaGroupFormQuery } from './queries'
 
-/**
- * `/peserta/create-group/:type` and `/peserta/create-group-seni` — port of
- * `resources/views/peserta/create-group-tanding.edge` and
- * `create-group-seni.edge`, plus the Mustache row cloning from
- * `public/js/digisilat-admin.js`.
- *
- * Variant selection keeps the frozen page semantics:
- * - `/peserta/create-group-seni` is the seni variant (`kategori` selects),
- * - **every** `/peserta/create-group/:type` URL renders the tanding variant
- *   (`kelas` selects), even when `:type` is not `tanding` — the legacy controller
- *   always rendered `create-group-tanding.edge`.
- *
- * Rows are React state (the legacy page cloned a Mustache template). Submission
- * is one typed `POST /api/turnamen/:tid/participants/groups/:type` with an ordered `members`
- * array and explicit ids; the server inserts the whole group in one transaction
- * and reports the failing member as `members/<index>/<field>`.
- */
 export function PesertaGroupForm() {
   const { pathname } = useLocation()
   const seniGroup = /(^|\/)create-group-seni\/?$/.test(pathname)
@@ -275,8 +258,6 @@ function PesertaGroupFormBody({
   )
 }
 
-
-/** Empty select → `null`; never `0` or `''`. */
 function toIdOrNull(value: string): number | null {
   if (value.trim() === '') return null
   const parsed = Number(value)

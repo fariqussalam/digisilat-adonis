@@ -7,12 +7,6 @@ import { useTid } from '../../lib/tournament'
 import { usePesertaDelete } from './usePesertaDelete'
 import { usePesertaSeniQuery } from './queries'
 
-/**
- * `/peserta/seni` — port of `resources/views/peserta/seni.edge`.
- *
- * Same table as the tanding list with the `Kategori` column reading the
- * camelCase `kategoriSeni` relation (legacy `getPesilatSeniList` shape).
- */
 export function PesertaSeni() {
   const tid = useTid()
   const query = usePesertaSeniQuery()

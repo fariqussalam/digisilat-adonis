@@ -3,12 +3,6 @@ import { useState } from 'react'
 import type { PesertaType } from '@shared/peserta'
 import { useDeletePesertaMutation } from '../../features/participants/mutations'
 
-/**
- * Legacy `.js-peserta-delete` behaviour: the same confirm copy
- * ("Yakin ingin menghapus data ?"), then a typed
- * `DELETE /api/turnamen/:tid/participants/:type/:id`. The mutation invalidates
- * the list query, so the table updates in place instead of the legacy reload.
- */
 export function usePesertaDelete(type: PesertaType) {
   const confirm = useConfirm()
   const [error, setError] = useState<string | null>(null)

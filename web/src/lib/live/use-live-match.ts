@@ -1,18 +1,3 @@
-/**
- * `useLiveMatch` — the single realtime v2 hook for every live screen.
- *
- * One connection = one match + one capability role. The hook:
- * - mints/caches the `/live` token (`./token`), connects (`./socket`);
- * - applies `state`/`timer:state` frames through the version-aware reducer
- *   (`./state`) and re-syncs on a version gap or after a reconnect;
- * - serialises every mutation through the outbox (`./outbox`), which owns the
- *   `eventId`, ack timeout, retry and reconnect replay;
- * - exposes presence, connection state, the last error, and a display-ready
- *   timer view.
- *
- * Actions never paint optimistically: the server broadcast is the only source
- * of truth (legacy parity). Each action resolves with the `LiveAck`.
- */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   LiveAck,
@@ -52,21 +37,14 @@ import { useTid } from '../tournament'
 import { getLiveToken, type LiveTokenKey } from './token'
 
 interface UseLiveMatchOptions {
-  /** `tanding` for the tanding screens; a seni discipline (or `seni`) for seni. */
   type: LiveMatchType
-  /** Match id; `null`/`undefined`/`0` disables the connection. */
   matchId: number | null | undefined
-  /** Role bound into the token (server-enforced). */
   role: LiveRole
-  /** Required for `juri`; omitted for other roles. */
   judgeNo?: number
-  /** Informational label (kept for drop-in symmetry; not part of the handshake). */
   name?: string
-  /** Print mode disables the socket entirely. */
   enabled?: boolean
 }
 
-/** Action payloads: the hook injects `matchId` and the outbox injects `eventId`. */
 type LiveScoreAddInput = Omit<LiveScoreAddPayload, 'matchId' | 'eventId'>
 type LiveScoreRemoveInput = Omit<LiveScoreRemovePayload, 'matchId' | 'eventId'>
 type LiveRoundSetInput = Omit<LiveRoundSetPayload, 'matchId' | 'eventId'>
@@ -87,32 +65,24 @@ interface LiveMatchActions {
   seniCommand: (input: LiveSeniCommandInput) => Promise<LiveAck>
 }
 
-/** Last error the client saw (action ack error, outbox failure, token, socket). */
 export interface LiveClientError {
   code: LiveErrorCode
   message: string
-  /** Present when the error can be tied to one outbox mutation. */
   eventId?: string
   source: 'ack' | 'server' | 'outbox' | 'token' | 'socket'
 }
 
 interface UseLiveMatchResult<TPayload = unknown> {
-  /** Full server frame (`matchId`, `type`, `version`, `payload`, `timer`). */
   state: LiveState<LiveMatchType, TPayload> | null
-  /** Convenience alias for `state.payload`. */
   payload: TPayload | null
-  /** Display timer re-anchored from the server timer (`mm:ss`). */
   timer: LiveTimerView
-  /** Last applied server version (0 before the first frame). */
   version: number
   connected: boolean
   presence: LivePresence | null
   actions: LiveMatchActions
   error: LiveClientError | null
-  /** Manual full-state request (the hook syncs automatically on gap/reconnect). */
   sync: (sinceVersion?: number) => void
   clearError: () => void
-  /** Typed v2 socket, for the legacy adapter / diagnostics. */
   socket: LiveClientSocket | null
 }
 
@@ -120,10 +90,6 @@ function describeError(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
 }
 
-/**
- * Connect one live match. Changing any identity part (`type`, `matchId`, `role`,
- * `judgeNo`) tears the socket down and starts a fresh connection.
- */
 export function useLiveMatch<TPayload = unknown>(
   options: UseLiveMatchOptions,
 ): UseLiveMatchResult<TPayload> {

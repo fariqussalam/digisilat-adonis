@@ -1,22 +1,3 @@
-/**
- * `/turnamen/:tid/tanding/gelanggang/:n/timer` — the round/timer control page.
- *
- * Port of `resources/views/tanding/timer.edge` + `tanding-timer.js` (spec §3.5).
- * Realtime v2: the clock is server-authoritative (`useLiveMatch` derives
- * `timer.display` from `startedAt`/`durationSeconds`/`running` and ticks every
- * 100 ms, re-anchoring on every frame), and the buttons are thin wrappers over
- * `actions.timerSet` / `timerStart` / `timerStop` / `timerReset`. Round buttons
- * use `actions.roundSet`; nothing is painted optimistically, so the visible
- * clock/round changes when the server broadcasts the new state.
- *
- * Deliberate small UX fix (spec §9.3): the clock is shown. Legacy had it
- * `display:none`, so the operator could not see the clock they were setting.
- * The `.js-timer-clock` class and 70px size are preserved.
- *
- * The page does not listen to a local `timer-command` echo anymore (Q34): the
- * timer page is a controller, and the display mirrors the server frame. The
- * dead `pengumuman-pemenang` handler is dropped (Q13).
- */
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { TandingPayloadWire } from '@shared/live'
@@ -24,7 +5,6 @@ import { useLiveMatch } from '../../../lib/live'
 import { useTandingHalamanScreen } from '../../../lib/live/loader'
 import { LiveErrorAlert } from './LiveErrorAlert'
 
-/** Preset buttons of `timer.edge:27-31` (data-time seconds). */
 const PRESETS = [120, 60, 30, 10, 300]
 
 export function TandingTimer() {
@@ -36,9 +16,6 @@ export function TandingTimer() {
   const initialPayload = (data?.initialPayload ?? null) as TandingPayloadWire | null
 
   const [waktuTimer, setWaktuTimer] = useState('')
-  // `role:'timer'` owns `sync`, the four timer commands and `round:set` (this
-  // page is the legacy round controller). The visible clock and round come from
-  // the server frame, never from local state.
   const { payload, timer, actions, error, clearError } = useLiveMatch<TandingPayloadWire>({
     type: 'tanding',
     matchId: pertandinganId,
@@ -77,8 +54,6 @@ export function TandingTimer() {
     )
   }
 
-  // SET / START / PAUSE / RESET: enqueue the v2 command; the server persists
-  // and broadcasts it, and the visible clock follows that frame.
   const emitSet = (seconds: number) => {
     const safe = Number.isFinite(seconds) ? Math.floor(seconds) : 0
     void actions.timerSet({ seconds: Math.min(Math.max(safe, 0), 24 * 60 * 60) })

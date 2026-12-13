@@ -5,7 +5,6 @@ import type { TournamentContext } from '../routes/context'
 import { requirePenampilanInTournament } from '../service/seni'
 import { mulaiPertandinganSeni } from '../service/schedule-seni'
 
-/** POST /api/turnamen/:tid/live/seni/start-stop — start a performance, or stop it when `status` is omitted. */
 export function liveSeniStartStopHandler({ db, tournament, body }: TournamentContext & {
   body: { id: number; nomor_gelanggang?: string | number; nomor_pool?: string | number; status?: 'BELUM_DIMULAI' }
 }) {

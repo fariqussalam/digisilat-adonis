@@ -1,10 +1,3 @@
-/**
- * Tournament mutations (typed API, no page reload).
- *
- * Writes on the list page take the tournament id as a variable, because the
- * list has no `:tid` in its URL. Writes inside a tournament use `useTid()`.
- * Every mutation invalidates only the query tree it changes.
- */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { CreateTournamentBody, UpdateTournamentBody } from '@shared/tournament'
 import { api, unwrap } from '../../lib/eden'
@@ -41,7 +34,6 @@ export function useDeleteTournamentMutation() {
   })
 }
 
-/** Load the fictional sample data, or clear the tournament's data. Keeps the tournament row. */
 export function useTournamentDataMutation() {
   const queryClient = useQueryClient()
   return useMutation({

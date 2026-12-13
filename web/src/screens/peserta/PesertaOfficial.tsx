@@ -7,12 +7,6 @@ import { useTid } from '../../lib/tournament'
 import { usePesertaDelete } from './usePesertaDelete'
 import { usePesertaOfficialQuery } from './queries'
 
-/**
- * `/peserta/official` — port of `resources/views/peserta/official.edge`.
- *
- * Official columns keep the legacy order (Nama / Kontingen / Jabatan) and the
- * single `Tambah Official` header action.
- */
 export function PesertaOfficial() {
   const tid = useTid()
   const query = usePesertaOfficialQuery()

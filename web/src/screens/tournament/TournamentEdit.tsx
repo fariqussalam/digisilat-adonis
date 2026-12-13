@@ -7,16 +7,6 @@ import { useTournamentQuery } from '../../features/tournaments/queries'
 import { useUpdateTournamentMutation } from '../../features/tournaments/mutations'
 import { TournamentFields } from '../../features/tournaments/TournamentFields'
 
-/**
- * Port of `resources/views/tournament/edit.edge`, at `/turnamen/$tid/edit`.
- *
- * The current row comes from `GET /api/turnamen/:tid`; submission is a JSON
- * `PATCH` of the text fields. Logo upload is frozen until the Rust FS
- * integration (docs/PLAN.md).
- *
- * On success the screen goes back to the list, which refetches because the
- * mutation invalidated the list/detail queries.
- */
 export function TournamentEdit() {
   const query = useTournamentQuery()
 
@@ -43,7 +33,6 @@ export function TournamentEdit() {
   )
 }
 
-/** Page heading + breadcrumb, exactly the Edge `tournament/edit.edge` block. */
 function EditShell({ children }: { children: ReactNode }) {
   return (
     <div className="container-fluid p-0">

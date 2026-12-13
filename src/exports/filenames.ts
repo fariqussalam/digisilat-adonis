@@ -9,12 +9,6 @@ const TIMESTAMP_PART_TYPES = [
   'second',
 ] as const
 
-/**
- * `YYYYMMDDHHmmss` in `Asia/Jakarta` (legacy `dayjs().format`, `UndianController.js:190`).
- *
- * Uses `Intl.formatToParts` instead of `toISOString` so the result is local
- * (UTC+7) and DST-free, exactly like legacy on the server's clock.
- */
 function formatLegacyExportTimestamp(
   date: Date = new Date(),
   timeZone: string = config.timezone,
@@ -39,7 +33,6 @@ function formatLegacyExportTimestamp(
   return result
 }
 
-/** `Bagan-<tournament.nama>-<kelas.nama>-<YYYYMMDDHHmmss>.xlsx` (basename only). */
 export function bracketXlsxFilename(
   tournamentNama: string,
   kelasNama: string,

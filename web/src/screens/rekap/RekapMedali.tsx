@@ -30,10 +30,6 @@ export function RekapMedali() {
               {query.isPending ? (
                 <ScreenLoading />
               ) : query.isError ? (
-                /*
-                 * Known bug, kept on purpose: the seeded fixture attributes a medal
-                 * to a kontingen outside the tournament, and the API answers 500.
-                 */
                 <ScreenError
                   message={
                     query.error instanceof Error ? query.error.message : 'Kesalahan tidak diketahui.'

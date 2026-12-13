@@ -1,9 +1,3 @@
-/**
- * Live scoring across separate browser contexts (one per role, like separate
- * devices) on the seeded example tournament: a Tanding judge's point survives a
- * reload, and a Seni score reaches the public display only after publication.
- * Ported from tests/realtime/live-browser.test.ts (Puppeteer).
- */
 import type { BrowserContext, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 

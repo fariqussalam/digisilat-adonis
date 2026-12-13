@@ -1,10 +1,3 @@
-/**
- * Example data for development and tests: three tournaments, the first one
- * active with kontingen, kelas, Seni categories, entrants, draws and matches.
- * All names are fictional.
- *
- *   bun run db:seed        seed the configured database (must be empty)
- */
 import type { Database } from 'bun:sqlite'
 import { closeDb, openDb } from './client'
 import { runMigrations } from './migrate'

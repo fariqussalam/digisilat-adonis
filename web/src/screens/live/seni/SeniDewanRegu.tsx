@@ -22,7 +22,6 @@ const PENALTY_KEYS = [
   'w-10',
 ] as const
 
-/** Regu penalty cell derives the counter from the payload (fixes Q25). */
 function penaltyCell(juri: SeniJuriTunggalRegu, kategori: string): number | string {
   const count = juri.hukuman.filter((entry) => entry.kategori === kategori).length
   if (kategori === 'w-5' || kategori === 'w-10') {
@@ -33,15 +32,6 @@ function penaltyCell(juri: SeniJuriTunggalRegu, kategori: string): number | stri
   return count
 }
 
-/**
- * `seni.regu.dewan` — 12-jurus sheet with bare-class penalty cells.
- *
- * Regu differs from tunggal: `.nilai-kekompakan` is the juror `kemantapan`, the
- * penalty matrix uses bare classes (`keluar-garis`, …) and a single DIS blanks
- * the whole performance for all five judges (Q26/Q27). The legacy module
- * incremented counters from the DOM on every payload; this render always derives
- * them from `juri.hukuman`, so repeated broadcasts cannot inflate them.
- */
 export function SeniDewanRegu({
   pertandingan,
   tournament,

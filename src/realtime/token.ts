@@ -1,23 +1,3 @@
-/**
- * Realtime v2 capability tokens — `base64url(claims).hmacSha256(APP_KEY)`.
- *
- * The `/api/turnamen/:tid/live/token` route mints one per live screen; the `/live`
- * namespace handshake verifies it before the socket may join any room. The
- * claims bind `matchId` + `type` + `role` (+ `judgeNo` for `juri`) so a stale
- * tab or a copy-pasted URL cannot write to another match or role, and the
- * `judgeNo` a `juri` screen scores with comes from the token, never from the
- * event payload.
- *
- * This is a **capability**, not authentication: auth is deferred (decision
- * 2026-12-10, docs/REALTIME_V2.md §3), so anyone who can reach the token
- * endpoint can mint any role. It stops accidental cross-match/cross-role
- * writes and makes the role rule explicit; it is not an identity claim.
- *
- * Format: `${base64url(JSON.stringify(claims))}.${base64url(hmacSha256)}`.
- * HMAC covers the encoded payload segment byte-for-byte. Verification uses
- * `crypto.timingSafeEqual`; a malformed, tampered, expired or wrong-version
- * token is `null` (the caller turns that into a `connect_error`).
- */
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { config } from '../config'
@@ -30,52 +10,36 @@ import {
   type LiveTokenClaims,
 } from '../../shared/realtime'
 
-/** Runtime guard for the signed claims object (`strictObject`: no smuggling). */
 const liveTokenClaimsSchema = z.strictObject({
   matchId: z.number().int().positive(),
   type: liveMatchTypeSchema,
   role: liveRoleSchema,
-  /** 1..5, only present for `juri` tokens (the judge number the screen owns). */
   judgeNo: z.number().int().min(1).max(5).optional(),
-  /** Unix epoch seconds. */
   exp: z.number().int().positive(),
 })
 
-/** What the token endpoint / tests put into a token (server-owned `v`/`exp`). */
 interface MintLiveTokenInput {
   matchId: number
   type: LiveMatchType
   role: LiveRole
-  /** Required for `juri`; ignored/omitted for the other roles. */
   judgeNo?: number
 }
 
 interface MintLiveTokenOptions {
-  /** Injectable clock (epoch ms). Defaults to `Date.now()`. */
   now?: number
-  /** Override the 8 h lifetime (tests only). */
   ttlSeconds?: number
 }
 
-/** A freshly minted token plus the exact claims it carries. */
 interface MintedLiveToken {
   token: string
   claims: LiveTokenClaims
-  /** `claims.exp` in unix epoch seconds. */
   expiresAt: number
 }
 
-/** Base64url (RFC 4648 §5, no padding) of a UTF-8 string. */
 function encodeSegment(value: string): string {
   return Buffer.from(value, 'utf8').toString('base64url')
 }
 
-/**
- * Decode one base64url segment, or `null` when it is not canonical base64url.
- * The charset guard keeps `Buffer.from(..., 'base64url')` from silently
- * dropping invalid characters (which would make two different tokens verify the
- * same signature).
- */
 function decodeSegment(segment: string): string | null {
   if (segment === '' || !/^[A-Za-z0-9_-]+$/.test(segment)) return null
   try {
@@ -86,18 +50,10 @@ function decodeSegment(segment: string): string | null {
   }
 }
 
-/** HMAC-SHA256 of the encoded payload segment, base64url encoded. */
 function signLiveTokenPayload(payloadSegment: string, secret: string = config.appKey): string {
   return createHmac('sha256', secret).update(payloadSegment, 'utf8').digest('base64url')
 }
 
-/**
- * Mint a `/live` token.
- *
- * `judgeNo` is only carried for `juri` (the token route drops it for every
- * other role); the claims are validated before signing so an out-of-range
- * judge number cannot be minted.
- */
 export function mintLiveToken(
   input: MintLiveTokenInput,
   options: MintLiveTokenOptions = {},
@@ -121,13 +77,6 @@ export function mintLiveToken(
   return { token, claims: parsed, expiresAt: exp }
 }
 
-/**
- * Verify a token and return its claims, or `null` when the token is malformed,
- * tampered with, expired or not a v2 token.
- *
- * Signature comparison is constant-time; the payload is parsed only after the
- * signature is accepted.
- */
 export function verifyLiveToken(token: string, options: { now?: number } = {}): LiveTokenClaims | null {
   if (typeof token !== 'string') return null
   const dot = token.indexOf('.')

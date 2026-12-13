@@ -10,16 +10,12 @@ import {
 import { db as appDb, transaction as appTransaction, type Db } from '../db/client'
 import { nowStamp } from '../db/time'
 import { pertandingan as pertandinganTable, type Pertandingan, type Tournament } from '../db/schema'
-/** Template team cell: `"Undian:<n>"` or an empty slot (`null`). */
 export type MatchupTeam = string | null
 
-/** A mapped team cell: the `pesilat_id` key (string) or nothing. */
 type MappedTeam = string | null | undefined
 
 export interface TemplateBagan {
-  /** The participant count the bracket was authored for. */
   jumlahPeserta: number
-  /** Round-1 pairs (`[["Undian:1","Undian:2"], …]`). */
   matchups: MatchupTeam[][]
 }
 
@@ -28,7 +24,6 @@ type BracketErrorCode =
   | 'INVALID_MATCHUP'
   | 'INVALID_UNDIAN'
 
-/** Typed failure, so the caller can abort generation. */
 export class BracketError extends Error {
   readonly code: BracketErrorCode
 
@@ -39,15 +34,10 @@ export class BracketError extends Error {
   }
 }
 
-/** The `undian` shape passed to generation. */
 export interface BracketUndian {
-  /** `undian.id` */
   id: number
-  /** `undian.kelas_id` */
   kelas_id: number
-  /** `peserta_undian` row count. */
   jumlahPeserta: number
-  /** `{ pesilat_id: nomor_undian }`. */
   peserta: Record<string, number | string>
 }
 
@@ -68,11 +58,6 @@ export function getTemplateBagan(jumlahPeserta: number): TemplateBagan {
   }
 }
 
-/**
- * `PertandinganService.mapMatchups`: `"Undian:k"` -> `pesilat_id` key.
- *
- * Matches the draw number with a loose number/string comparison via `String()`.
- */
 export function mapMatchups(undian: BracketUndian, bagan: TemplateBagan): MappedTeam[][] {
   const entries = Object.entries(undian.peserta ?? {})
   const mapped: MappedTeam[][] = []
@@ -103,20 +88,12 @@ function parseIntOrNull(value: MappedTeam): number | null {
   return Number.isNaN(parsed) ? null : parsed
 }
 
-/** `_.chunk(array, 2)` for the round-feeder pairs (no underscore dependency). */
 function chunkPairs<T>(items: T[]): T[][] {
   const pairs: T[][] = []
   for (let i = 0; i < items.length; i += 2) pairs.push(items.slice(i, i + 2))
   return pairs
 }
 
-/**
- * `PertandinganService.createMatchups` for one round.
- *
- * Persists the `pertandingan` row plus its `kualifikasi`/`eliminasi` child and
- * returns the created records so the caller can pair them for the next round.
- * Runs on the caller's transaction handle.
- */
 function createMatchups(
   tx: Db,
   matchups: MappedTeam[][],
@@ -194,10 +171,6 @@ function createMatchups(
   return created
 }
 
-/**
- * `PertandinganService.generateJadwal({undian}, tournament)` minus the flag
- * write (the transaction owner sets it once — see the header).
- */
 function generateBracketForUndian(
   undian: BracketUndian,
   tournament: Pick<Tournament, 'id'>,
@@ -234,12 +207,6 @@ function generateBracketForUndian(
   return pertandinganList
 }
 
-/**
- * Transactional whole-tournament generation.
- *
- * Returns every created match. When `undians` is empty nothing is written and
- * the flag stays untouched.
- */
 export function generateJadwalForTournament(
   undians: readonly BracketUndian[],
   tournament: Pick<Tournament, 'id'>,
@@ -259,15 +226,6 @@ export function generateJadwalForTournament(
   return database ? database.transaction(run) : appTransaction(run)
 }
 
-
-/**
- * Collect the per-kelas draw data that generation needs:
- * `{id, kelas_id, jumlahPeserta: peserta_undian.length,
- *   peserta: {pesilat_id: nomor_undian}}`.
- *
- * The count is the `peserta_undian` row count, not `draw_count` and not the
- * kelas' athlete count.
- */
 export function collectBracketUndians(
   tournamentId: number,
   database: Db = appDb(),
@@ -294,7 +252,6 @@ export function collectBracketUndians(
 
 const withPeserta = { with: { kelas: true, kontingen: true } } as const
 
-/** Matches of a tournament (optionally one kelas) with their kelas and round-1 participants, in id order. */
 export function loadMatches(database: Db, tournamentId: number, kelasId?: number) {
   return database.query.pertandingan
     .findMany({
@@ -309,10 +266,8 @@ export function loadMatches(database: Db, tournamentId: number, kelasId?: number
 
 export type MatchRow = ReturnType<typeof loadMatches>[number]
 export type Peserta = NonNullable<MatchRow['merah']>
-/** A resolved bracket side: the athlete, a bye (empty round-1 match), or not known yet. */
 export type PesertaRoot = Peserta | { isBye: true } | null
 
-/** Resolve who stands on each side of a match by following feeder winners through the bracket. */
 export function bracketResolver(matches: readonly MatchRow[]) {
   const byId = new Map(matches.map((match) => [match.id, match]))
 

@@ -7,16 +7,6 @@ import { useSeniPoolQuery, useSeniSocket, mulaiPertandinganSeni } from './hooks'
 import { apiBase, pageBase, useTid } from '../../../lib/tournament'
 import { SeniLiveAlert } from './parts'
 
-/**
- * `/turnamen/:tid/seni/pool/:nomor` — port of `resources/views/seni/admin.edge`.
- *
- * DataTables becomes the shared `DataTable`; the start/stop buttons keep the
- * legacy `.js-gelanggang__mulai-pertandingan-seni` classes and `data-*`
- * attributes (harmless, and useful for a future visual diff). The socket is
- * opened with `type:"seni"` and only emits `refresh-pertandingan` with the
- * **old active id** after a successful POST — the `seni-<id>` room itself
- * never receives score broadcasts (audit 05 §1.3).
- */
 export function SeniAdmin() {
   const params = useParams({ strict: false }) as { nomor?: string }
   const nomorPool = params.nomor ?? ''
@@ -51,9 +41,6 @@ export function SeniAdmin() {
         nomor_pool: nomorPool,
         ...(stop ? { status: 'BELUM_DIMULAI' } : {}),
       })
-      // Legacy `digisilat-admin.js:615-637`: fan a refresh out to the old
-      // active match room (all room types) before reloading. Here the loader
-      // re-runs instead of a hard reload.
       if (active?.id) emit('refresh-pertandingan', active.id)
       await queryClient.invalidateQueries({ queryKey: ['seni', tid, 'pool', nomorPool] })
     } catch (error) {

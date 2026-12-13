@@ -89,7 +89,6 @@ describe('POST /undian/undi semantics', () => {
     seedDraw(db, first.kelasId, first.pesilatIds, 11)
     expect(listPesertaUndian(1, db.handle.db).length).toBe(4)
 
-    // One athlete moves class; legacy left the stale draw row behind forever.
     updatePesilat(first.pesilatIds[0]!, { kelas_id: other.kelasId }, db.handle.db)
     drawUndian({ kategori: first.kelasId, type: 'tanding' }, { id: db.tournamentId }, {
       rng: createSeededRng(11),

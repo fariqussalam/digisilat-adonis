@@ -1,19 +1,4 @@
 import Modal from 'react-bootstrap/Modal'
-/**
- * `/turnamen/:tid/tanding/gelanggang/:n/juri` — one judge's scoring pad.
- *
- * Port of `resources/views/tanding/juri.edge` + `tanding-juri.js` (spec §3.4).
- * All five judges share the match room; the page renders only its own
- * `data.dewanJuri[<slot>]` slice and never updates optimistically — the grid
- * repaints from the server broadcast (Q44).
- *
- * Realtime v2: the pad keeps the same wire values (`sudut`, `ronde`,
- * `indikator`, `nilai`, `nilaiString`) but sends them through
- * `actions.scoreAdd` / `actions.scoreRemove`. The `/live` token is role-scoped,
- * so the screen always connects with `role:'juri'` and the selected
- * `judgeNo` (the server binds `score:*` to it). The dead `koneksi-juri` emit is
- * dropped (Q14).
- */
 import { useEffect, useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { Sudut, TandingPayloadWire } from '@shared/live'
@@ -26,9 +11,7 @@ import { kelasNama, pesertaKontingen, pesertaNama } from './helpers'
 interface PadButton {
   indikator: '+' | '-'
   sudut: Sudut
-  /** Numeric score sent as `nilai` (jQuery `.data()` coerced these). */
   poin: number
-  /** Plain scores send a number, combos keep their `"1+1"` string. */
   poinString?: number | string
   label: string
 }
@@ -129,8 +112,6 @@ export function TandingJuri() {
   const merahPeserta = current?.merah ?? data.pertandingan.merah
   const biruPeserta = current?.biru ?? data.pertandingan.biru
 
-  // No optimistic paint: the keypad only enqueues the mutation; the grid
-  // repaints when the server broadcasts the new state (legacy Q44).
   const submitScore = (button: PadButton) => {
     if (pertandinganId === null || nomorJuri === null) return
     void actions.scoreAdd({
@@ -567,7 +548,6 @@ export function TandingJuri() {
   )
 }
 
-/** Legacy hidden filler button (invisible spacers keep the pad columns aligned). */
 function HiddenPadButton({ arrow = false, primary = false }: { arrow?: boolean; primary?: boolean }) {
   return (
     <div className="col-sm-1 text-center">

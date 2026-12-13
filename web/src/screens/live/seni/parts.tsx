@@ -1,14 +1,7 @@
 import Modal from 'react-bootstrap/Modal'
-/**
- * Small presentational parts shared by the seni role screens. The markup keeps
- * the legacy Bootstrap 3 classes and the tournament header layout; the only
- * behavioural difference is that Bootstrap's modal JS is replaced by
- * `LiveModal` (same `modal fade pg-show-modal` classes, no jQuery).
- */
 import type { ReactNode } from 'react'
 import type { SeniScheduleRow, SeniTournamentHeader } from '@shared/live-seni'
 
-/** Full-width tournament header used by the dewan sheet (tunggal keeps logos). */
 export function TournamentHead({
   tournament,
   withLogos,
@@ -83,7 +76,6 @@ export function TournamentHead({
   )
 }
 
-/** Display header (logs + tournament name + category); same in all three types. */
 export function DisplayHeader({
   tournament,
   pertandingan,
@@ -117,7 +109,6 @@ export function DisplayHeader({
   )
 }
 
-/** Placeholder while the screen data loads. */
 export function SeniLoading() {
   return (
     <div className="container" id="container">
@@ -128,7 +119,6 @@ export function SeniLoading() {
   )
 }
 
-/** Loader failure (404 = no running/published match, or no active tournament). */
 export function SeniError({ message }: { message: string }) {
   return (
     <div className="container" id="container">
@@ -142,11 +132,6 @@ export function SeniError({ message }: { message: string }) {
   )
 }
 
-/**
- * Inline realtime v2 failure (ack error, outbox retry exhaustion, token/socket
- * error). Kept as a plain Bootstrap alert so a refused command is visible on
- * the tablet instead of being dropped silently.
- */
 export function SeniLiveAlert({
   error,
   onDismiss,
@@ -167,11 +152,6 @@ export function SeniLiveAlert({
   )
 }
 
-/**
- * Bootstrap-3 modal replacement: same `.modal.fade.pg-show-modal` markup, shown
- * with `style={{display:'block'}}` + a backdrop. Rendered only while open so the
- * page is idle for `networkidle2` PDF snapshots.
- */
 export function LiveModal({
   id,
   open,
@@ -210,7 +190,6 @@ export function LiveModal({
   )
 }
 
-/** Judge-number modal (`#modalAwal`, regu keeps its legacy class name). */
 export function JuriNumberModal({
   open,
   className,
@@ -260,7 +239,6 @@ export function JuriNumberModal({
   )
 }
 
-/** "Pemain Diskualifikasi" modal (`#modalDis`). */
 export function DisqualifiedModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <LiveModal id="modalDis" open={open} title="Pemain Diskualifikasi" onClose={onClose}>
@@ -279,7 +257,6 @@ export function DisqualifiedModal({ open, onClose }: { open: boolean; onClose: (
   )
 }
 
-/** `#konfirmDis` — irreversible DIS confirmation. */
 export function ConfirmDisqualifiedModal({
   open,
   onClose,
@@ -311,7 +288,6 @@ export function ConfirmDisqualifiedModal({
   )
 }
 
-/** Publish/PDF action row of the dewan sheet (hidden with `?for_printed=1`). */
 export function DewanActions({
   onPublish,
   onExportPdf,
@@ -343,7 +319,6 @@ export function DewanActions({
   )
 }
 
-/** The five-juror signature block printed on every dewan sheet. */
 export function SignatureBlock() {
   return (
     <>

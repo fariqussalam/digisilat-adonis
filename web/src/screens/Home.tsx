@@ -1,4 +1,3 @@
-/** Port of `resources/views/index.edge` — the welcome card. */
 export function Home() {
   return (
     <div className="container-fluid p-0">

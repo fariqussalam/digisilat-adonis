@@ -7,13 +7,6 @@ import { useTid } from '../../lib/tournament'
 import { usePesertaDelete } from './usePesertaDelete'
 import { usePesertaTandingQuery } from './queries'
 
-/**
- * `/peserta/tanding` — port of `resources/views/peserta/tanding.edge`.
- *
- * Card/header markup is unchanged; the DataTables widget is replaced by the
- * shared `DataTable` (legacy columns: No / Nama / Kelas / Kontingen / actions).
- * Delete keeps the frozen POST route and the vex confirm copy.
- */
 export function PesertaTanding() {
   const tid = useTid()
   const query = usePesertaTandingQuery()

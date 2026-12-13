@@ -1,26 +1,3 @@
-/**
- * Realtime v2 — the `/live` Socket.IO namespace.
- *
- * One connection = one signed capability (match + type + role + judgeNo). Every
- * mutation is checked against `LIVE_ROLE_RIGHTS`, the token's match binding and
- * the lifecycle state machine, deduped by `(matchId, role, judgeNo, eventId)`,
- * rate-limited per socket, then delegated to the **same domain services the v1
- * screens use** (`src/domain/tanding-live.ts`, `src/domain/seni-live.ts`).
- * The payload of every `state` frame is the frozen v1 document rebuilt by
- * `getTandingMatchData` / `getSeniMatchData`; this layer never re-projects
- * scores (docs/REALTIME_V2.md §4).
- *
- * Wire contract: `shared/realtime.ts` (authoritative — no extra required fields,
- * no renamed acks). Lifecycle: `shared/match-state.ts`. Persistence:
- * `src/db/live-repos.ts`.
- *
- * Rooms:
- * - `v2:match:<id>` — every `/live` socket of the match (state/timer broadcasts);
- * - `v2:match:<id>:role:<role>` — role-scoped room for targeted commands.
- *
- * v1 (`<type>-<id>` rooms, `src/realtime/handlers.ts`) is a different namespace
- * and keeps working byte-identically.
- */
 import type { Namespace, Server, Socket } from 'socket.io'
 import { z } from 'zod'
 import { db as appDb, type Db } from '../db/client'
@@ -95,7 +72,6 @@ import { createLiveTokenBucket, type LiveTokenBucket } from './rate-limit'
 import { emptyLiveTimer, liveMatchRoom, liveRoleRoom, liveTimerMode, readLiveState, liveStateForRole, emitLiveStateByRole } from './state'
 import { verifyLiveToken } from './token'
 
-/** No inter-server (adapter) events in v2 (single process by contract). */
 interface LiveInterServerEvents {
   [event: string]: never
 }
@@ -114,7 +90,6 @@ type LiveSocket = Socket<
   LiveSocketData
 >
 
-/** Everything except `sync` (the read) is a deduped mutation. */
 type MutationEvent = Exclude<keyof LiveClientToServerEvents, 'sync'>
 
 interface MutationPayload {
@@ -123,28 +98,17 @@ interface MutationPayload {
 }
 
 export interface LiveOptions {
-  /**
-   * Database handle for the protocol layer (tests inject a disposable seeded
-   * DB; production leaves it undefined and the shared app connection is used).
-   */
   database?: Db
-  /** Mutations per second per socket; defaults to `LIVE_RATE_PER_SECOND`. */
   rateLimitPerSecond?: number
-  /** Burst capacity per socket; defaults to `LIVE_RATE_BURST`. */
   rateLimitBurst?: number
-  /** Idempotency window; defaults to `LIVE_DEDUPE_TTL_MS` (10 min). */
   dedupeTtlMs?: number
-  /** Injectable clock (epoch ms). Defaults to `Date.now()`. */
   now?: () => number
 }
 
-/** Handle returned to `createRealtime` for planned-shutdown notification. */
 interface LiveNamespaceHandle {
-  /** Emit `server:shutdown` to every `/live` socket (no close). */
   shutdown(): void
 }
 
-/** One socket's event context (bucket and identity are per connection). */
 interface EventContext {
   nsp: LiveNamespace
   socket: LiveSocket
@@ -154,11 +118,6 @@ interface EventContext {
   bucket: LiveTokenBucket
 }
 
-/**
- * A domain service refused the mutation without throwing (legacy returns
- * `null`/`false` on invalid input). The surrounding transaction is rolled back
- * and the caller acks `INVALID_PAYLOAD`.
- */
 class DomainRejection extends Error {
   readonly code: LiveErrorCode
 
@@ -169,15 +128,10 @@ class DomainRejection extends Error {
   }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Small ack/validation helpers                                              */
-/* ------------------------------------------------------------------------- */
-
 function ackError(code: LiveErrorCode, message: string, version?: number): LiveAckError {
   return version === undefined ? { ok: false, code, message } : { ok: false, code, message, version }
 }
 
-/** Duplicate delivery marker: success acks get `replayed: true`, errors as-is. */
 function asReplay(ack: LiveAck): LiveAck {
   return ack.ok ? { ...ack, replayed: true } : ack
 }
@@ -186,7 +140,6 @@ function ackOf(value: unknown): (ack: LiveAck) => void {
   return typeof value === 'function' ? (value as (ack: LiveAck) => void) : () => {}
 }
 
-/** First zod issue rendered compactly into the ack message. */
 function describeIssues(error: z.ZodError): string {
   const issue = error.issues[0]
   if (issue === undefined) return 'invalid payload'
@@ -213,10 +166,6 @@ function timerStamp(now: number): string {
   return new Date(now).toISOString()
 }
 
-/* ------------------------------------------------------------------------- */
-/* Broadcast helpers                                                         */
-/* ------------------------------------------------------------------------- */
-
 async function emitStateAfterChange(context: EventContext, version: number): Promise<void> {
   const { matchId, type } = context.socket.data
   const state = await readLiveState(matchId, type, version, context.database(), context.now())
@@ -234,10 +183,6 @@ function broadcastPresence(nsp: LiveNamespace, matchId: number, type: LiveMatchT
   const presence = collectLivePresence(matchId, sockets as Iterable<PresenceSocket>)
   nsp.to(room).emit('presence', presence)
 }
-
-/* ------------------------------------------------------------------------- */
-/* Mutation execution pipeline                                               */
-/* ------------------------------------------------------------------------- */
 
 async function executeMutation<P extends MutationPayload>(
   context: EventContext,
@@ -323,7 +268,6 @@ async function executeMutation<P extends MutationPayload>(
   }
 }
 
-/** Version read that must never mask the original failure. */
 function readMatchVersionSafe(context: EventContext): number | undefined {
   try {
     const { matchId, type } = context.socket.data
@@ -343,20 +287,12 @@ function unknownMatch(context: EventContext): LiveAckError {
   return ackError('UNKNOWN_MATCH', `no ${type} match with id ${matchId}`)
 }
 
-/**
- * Tanding-only mutations on a seni match (or vice versa) are refused before any
- * domain call, so a token for one physical table can never write the other.
- */
 function requireMatchKind(context: EventContext, kind: 'tanding' | 'seni'): LiveAckError | null {
   const { type } = context.socket.data
   const actual = type === 'tanding' ? 'tanding' : 'seni'
   if (actual === kind) return null
   return ackError('FORBIDDEN', `event not available for ${type} match (requires ${kind})`)
 }
-
-/* ------------------------------------------------------------------------- */
-/* Tanding handlers                                                          */
-/* ------------------------------------------------------------------------- */
 
 async function scoreAdd(data: LiveScoreAddPayload, context: EventContext): Promise<LiveAck> {
   const kindError = requireMatchKind(context, 'tanding')
@@ -381,7 +317,6 @@ async function scoreAdd(data: LiveScoreAddPayload, context: EventContext): Promi
         ronde: data.round,
         indikator: data.indicator,
         nilai: data.points,
-        // Legacy `nilaiString`: a plain number for points, a string for combos.
         nilaiString: data.label ?? data.points,
       },
       tx,
@@ -408,8 +343,6 @@ async function scoreRemove(data: LiveScoreRemovePayload, context: EventContext):
     )
   }
 
-  // `hapusSkor` returns null when no entry matched (legacy guard); that is an
-  // idempotent no-op, not an error, so the ack stays `ok` without a version bump.
   const version = context.database().transaction((tx) => {
     const fresh = hapusSkor(matchId, judgeNo as number, data.round, data.side, tx)
     if (fresh === null) return null
@@ -438,7 +371,6 @@ async function roundSet(data: LiveRoundSetPayload, context: EventContext): Promi
   }
 
   const version = context.database().transaction((tx) => {
-    // Domain clamps to 1..3 (legacy `kontrolRonde`) and persists `skor_ronde`.
     kontrolRonde(matchId, data.round, tx)
     return bumpVersion(context, tx)
   })
@@ -447,29 +379,11 @@ async function roundSet(data: LiveRoundSetPayload, context: EventContext): Promi
   return { ok: true, version }
 }
 
-/** A peer match the legacy venue reset moved `BERJALAN -> BELUM_DIMULAI`. */
 interface ResetMatch {
   matchId: number
   version: number
 }
 
-/**
- * Tanding `match:start` — runs the **legacy reset branch** of
- * `mulaiPertandingan(id, nomorGelanggang, null, db)`: every other `BERJALAN`
- * match in the same `nomor_gelanggang` is put back to `BELUM_DIMULAI` before the
- * target becomes `BERJALAN` (audit 03 §4.2). Otherwise two matches could be
- * running in one venue and the gelanggang/halaman resolvers would pick one
- * arbitrarily.
- *
- * Each peer that actually changed gets its own version bump, so the caller can
- * broadcast a fresh `state` frame to that match's room and any open screen
- * re-renders instead of silently keeping a stale `BERJALAN` state.
- *
- * `mulaiPertandingan` resets across **all** tournaments for the venue (the
- * legacy query had no tournament filter), so the peer scan does the same: one
- * `listPertandingan` per tournament. Read-only repository calls only — the
- * router never writes SQL itself.
- */
 function startTandingWithVenueReset(
   context: EventContext,
   database: Db,
@@ -487,7 +401,6 @@ function startTandingWithVenueReset(
       : listPertandingan({ tournamentId: target.tournament_id, nomorGelanggang: venue }, database)
           .filter((row) => row.id !== matchId && row.status === 'BERJALAN')
 
-  // `requestedStatus = null` is the legacy "Mulai" branch (venue reset).
   const result = mulaiPertandingan(matchId, null, null, database)
   if (result === null) {
     throw new DomainRejection(`no tanding match with id ${matchId}`, 'UNKNOWN_MATCH')
@@ -521,7 +434,6 @@ async function matchStart(_data: LiveMatchStartPayload, context: EventContext): 
     version = applied.version
     resetMatches = applied.reset
   } else {
-    // Same initialisation the v1 "Mulai Pertandingan" route runs, then status.
     initialiseSeniMatch(matchId, context.database())
     version = context.database().transaction((tx) => {
       setMatchStatus(matchId, type, 'BERJALAN', tx)
@@ -570,8 +482,6 @@ async function matchFinish(data: LiveMatchFinishPayload, context: EventContext):
       )
       if (!announcement.ok) throw new DomainRejection(announcement.error)
     } else {
-      // Seni performances use publish for the official result; `match:finish`
-      // mirrors the v1 seni lifecycle by marking the performance finished.
       setMatchStatus(matchId, type, 'SELESAI', tx)
     }
     return bumpVersion(context, tx)
@@ -580,10 +490,6 @@ async function matchFinish(data: LiveMatchFinishPayload, context: EventContext):
   await emitStateAfterChange(context, version)
   return { ok: true, version }
 }
-
-/* ------------------------------------------------------------------------- */
-/* Timer handlers (persisted; no version bump, `timer:state` broadcast)      */
-/* ------------------------------------------------------------------------- */
 
 type TimerCommand = 'set' | 'start' | 'stop' | 'reset'
 
@@ -676,11 +582,6 @@ function timerReset(_data: LiveTimerCommandPayload, context: EventContext): Live
   return applyTimerCommand(context, 'reset')
 }
 
-/* ------------------------------------------------------------------------- */
-/* Seni handler                                                              */
-/* ------------------------------------------------------------------------- */
-
-/** Domain service result: the fresh payload, or `null` when it rejected. */
 type SeniScoringResult = unknown | null
 
 async function seniScoring(
@@ -766,8 +667,6 @@ async function seniCommand(data: LiveSeniCommandPayload, context: EventContext):
         readMatchVersion(matchId, type, database),
       )
     }
-    // Computes + stores the official result and marks the match SELESAI (v2's
-    // deliberate deviation from the legacy publish status, shared/match-state).
     const fresh = await seniPengumumanSkor(matchId, type, database)
     if (fresh === null) {
       throw new DomainRejection('publish rejected: match is not initialised')
@@ -808,19 +707,10 @@ async function seniCommand(data: LiveSeniCommandPayload, context: EventContext):
   return { ok: true, version }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Version bump helper                                                       */
-/* ------------------------------------------------------------------------- */
-
-/** Single version writer: `live-repos.bumpMatchVersion` on the injected DB. */
 function bumpVersion(context: EventContext, database: Db): number {
   const { matchId, type } = context.socket.data
   return bumpMatchVersion(matchId, type, database)
 }
-
-/* ------------------------------------------------------------------------- */
-/* Handler registration                                                      */
-/* ------------------------------------------------------------------------- */
 
 function registerSyncHandler(context: EventContext): void {
   const { socket } = context
@@ -891,17 +781,6 @@ function registerHandlers(context: EventContext): void {
   registerMutationHandler(context, 'seni:command', liveSeniCommandPayloadSchema, seniCommand)
 }
 
-/* ------------------------------------------------------------------------- */
-/* Namespace registration                                                    */
-/* ------------------------------------------------------------------------- */
-
-/**
- * Create (or get) the `/live` namespace on an already-bound Socket.IO server.
- *
- * `io.of('/live')` works with `@socket.io/bun-engine` because the engine only
- * feeds transport connections into `io`'s client; namespace CONNECT packets are
- * dispatched by socket.io itself (verified by `tests/realtime/server`).
- */
 export function registerLiveNamespace(io: Server, options: LiveOptions = {}): LiveNamespaceHandle {
   const nsp = io.of(LIVE_NAMESPACE) as unknown as LiveNamespace
   const database = options.database

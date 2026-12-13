@@ -1,11 +1,3 @@
-/**
- * Legacy timestamp helpers.
- *
- * Every datetime in the database and in the frozen JSON payloads is the
- * 19-character local-time string `YYYY-MM-DD HH:mm:ss` in Asia/Jakarta
- * (audit 02 §9.9). `tanggal_pertandingan` is printed verbatim by the seni admin
- * screens and embedded in exports, so ISO-8601 would be a visible regression.
- */
 import { config } from '../config'
 
 const formatter = new Intl.DateTimeFormat('sv-SE', {
@@ -19,7 +11,6 @@ const formatter = new Intl.DateTimeFormat('sv-SE', {
   hour12: false,
 })
 
-/** Current time as `YYYY-MM-DD HH:mm:ss` in the app timezone. */
 export function nowStamp(date: Date = new Date()): string {
   // `sv-SE` renders ISO-like `YYYY-MM-DD HH:mm:ss`; normalise the separator.
   return formatter.format(date).replace('T', ' ')

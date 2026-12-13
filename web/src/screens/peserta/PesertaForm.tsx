@@ -15,23 +15,12 @@ import {
 } from '../../features/participants/mutations'
 import { usePesertaFormQuery } from './queries'
 
-/**
- * `/peserta/create/:type` and `/peserta/edit/:type/:id` — port of
- * `resources/views/peserta/{create,edit}.edge`.
- *
- * The Edge views are one dynamic template each: the `type` path segment picks
- * the second select (`kelas` / `kategoriSeni` / `jabatan`) and the `@else`
- * branch means an unknown type renders the official form. The typed API takes
- * the same value in the URL (`POST/PATCH /api/turnamen/:tid/participants/:type`), so an empty
- * select becomes `null` (never `''`/`0`) and a failed save keeps the input.
- */
 export function PesertaForm() {
   const params = useParams({ strict: false }) as { type?: string; id?: string }
   const pathType = params.type ?? ''
   const editId = params.id ?? null
   const editing = editId !== null
 
-  // Legacy `@if(type == 'tanding') … @else` → unknown types render official.
   const type: PesertaType = isPesertaType(pathType) ? pathType : 'official'
   const query = usePesertaFormQuery(type, editing ? editId : null)
   const payload = query.data?.data
@@ -275,12 +264,10 @@ function PesertaFormFields({ type, editId, options, pesilat }: PesertaFormFields
   )
 }
 
-/** `null` FK → the empty `<option>` the legacy select starts on. */
 function toSelectValue(id: number | null | undefined): string {
   return id === null || id === undefined ? '' : String(id)
 }
 
-/** Empty select → `null`; never `0` or `''` (the legacy INTEGER-FK bug). */
 function toIdOrNull(value: string): number | null {
   if (value.trim() === '') return null
   const parsed = Number(value)

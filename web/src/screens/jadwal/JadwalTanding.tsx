@@ -22,7 +22,6 @@ import {
   useScheduleAction,
 } from './controls'
 
-/** `sudut` cell: real athlete, `BYE` for the bye sentinel/null (legacy copy). */
 function PesertaCell({ peserta }: { peserta: TandingPeserta }) {
   if (peserta === null || 'isBye' in peserta) return <>BYE</>
   return (
@@ -37,10 +36,6 @@ function pesertaSearch(peserta: TandingPeserta): string {
   return `${peserta.nama} ${peserta.kontingen?.nama ?? ''}`
 }
 
-/**
- * The legacy `.table` cells wrap text; RDT truncates with an ellipsis unless a
- * column opts into wrapping. Every schedule column does (headers included).
- */
 function wrapColumns(columns: TableColumn<TandingMatchRow>[]): void {
   for (const column of columns) column.wrap = true
 }
@@ -59,23 +54,6 @@ function rowSearch(row: TandingMatchRow): string {
   ].join(' ')
 }
 
-/**
- * `/pertandingan/jadwal/tanding` — port of `resources/views/jadwal/tanding.edge`.
- *
- * Two table families, exactly the legacy columns and order:
- * - one card per ronde with a `.datatables-pertandingan` (ordering disabled,
- *   rows only when both corners are resolved),
- * - one card per gelanggang with a `.datatables-kategori` (a null corner prints
- *   `BYE`) and the start/stop match button.
- *
- * The DataTables widget is replaced by the shared `DataTable`; the vex "Atur"
- * dialog and the `$.ajax` start/stop calls become `ScheduleDialog` +
- * `postLegacyJson`. The bracket preview (`.js-bracket-info-wrapper`,
- * `jquery.bracket`) is intentionally **not** ported here: the React bracket is
- * the shared `web/src/components/bracket/**` component owned by the undian
- * workstream (docs/REACT_FULL_MIGRATION.md §Workstreams). Every server-side
- * action below is unchanged.
- */
 export function JadwalTanding() {
   const confirm = useConfirm()
   const tid = useTid()
@@ -144,7 +122,6 @@ export function JadwalTanding() {
   }
 
   const startMatch = (row: TandingMatchRow, nomorGelanggang: number) => {
-    // Legacy sent no `status` for Mulai; `BELUM_DIMULAI` stops a running match.
     void action.run(() =>
       unwrap(api.turnamen({ tid }).live.tanding['start-stop'].post({ id: row.id, nomor_gelanggang: nomorGelanggang })),
     )
@@ -377,7 +354,6 @@ interface RoundTableProps {
   onAtur: (row: TandingMatchRow) => void
 }
 
-/** One `datatables-pertandingan` card: the legacy 10-column round table. */
 function RoundTable({ rows, busy, onAtur }: RoundTableProps) {
   const visibleRows = rows.filter((row) => row.merah !== null && row.biru !== null)
 
@@ -487,7 +463,6 @@ interface VenueSectionProps {
   cetakSuffix: string
 }
 
-/** The `Jadwal Tanding` block: print link + one card per configured venue. */
 function VenueSection({ tid, data, busy, onStart, onStop, cetakSuffix }: VenueSectionProps) {
   const jumlahGelanggang = data.tournament.jumlah_gelanggang ?? 0
   const venues = Array.from({ length: jumlahGelanggang }, (_, index) => index + 1)
@@ -554,7 +529,6 @@ interface VenueTableProps {
   onStop: (row: TandingMatchRow, nomorGelanggang: number) => void
 }
 
-/** One `datatables-kategori` venue card: 7 columns including start/stop. */
 function VenueTable({ rows, busy, nomorGelanggang, onStart, onStop }: VenueTableProps) {
   const columns: TableColumn<TandingMatchRow>[] = [
     {

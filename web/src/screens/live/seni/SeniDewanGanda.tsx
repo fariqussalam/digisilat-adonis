@@ -25,7 +25,6 @@ const PENALTY_KEYS = [
   'w-10',
 ] as const
 
-/** Penalty cell: counter for the five manual types, `-5`/`-10` for time. */
 function penaltyCell(juri: SeniJuriGanda, kategori: string): number {
   const count = juri.nilaiHukuman?.[kategori] ?? 0
   if (kategori === 'w-5' || kategori === 'w-10') {
@@ -35,14 +34,6 @@ function penaltyCell(juri: SeniJuriGanda, kategori: string): number {
   return count
 }
 
-/**
- * `seni.ganda.dewan` — three component tables + the seven penalty counters.
- *
- * Ganda penalties are stored as positive counters but rendered as `-5`/`-10`
- * /`"-"+sum` (Q23). DIS marks only the disqualified judge's cells (Q27). The
- * `w-5`/`w-10` `<span>` prints the value, not the count, like the legacy
- * `ganda-admin.js:16-77`.
- */
 export function SeniDewanGanda({
   pertandingan,
   tournament,

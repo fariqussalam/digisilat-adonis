@@ -16,7 +16,6 @@ export const liveTokenQuerySchema = z
     message: 'judgeNo is required for role "juri"',
   })
 
-/** GET /api/turnamen/:tid/live/token — mint the `/live` capability for one match and role. */
 export function liveTokenGetHandler({ db, tournament, query }: TournamentContext & { query: z.infer<typeof liveTokenQuerySchema> }) {
   const { type, matchId, role, judgeNo } = query
   // A match from another tournament is treated the same as a missing one.

@@ -1,9 +1,3 @@
-/**
- * Typed API client (Eden Treaty). Paths and bodies are checked against the
- * Elysia routes at compile time:
- *
- *   const data = await unwrap(api.turnamen({ tid }).categories.get())
- */
 import { treaty } from '@elysiajs/eden'
 import type { Api } from '../../../src/routes'
 import { ApiError } from '../api'
@@ -15,7 +9,6 @@ interface EdenResult<T> {
   error: { status: unknown; value: unknown } | null
 }
 
-/** Return the response body, or throw `ApiError` with the server's message and field errors. */
 export async function unwrap<T>(request: Promise<EdenResult<T>>): Promise<T> {
   const { data, error } = await request
   if (error) {

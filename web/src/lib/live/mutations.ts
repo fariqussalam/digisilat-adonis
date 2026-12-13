@@ -1,4 +1,3 @@
-/** Tanding live-screen mutations (JSON through Eden) and small persistence hooks. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PertandinganId } from '@shared/live'
 import { api, unwrap } from '../eden'
@@ -7,28 +6,15 @@ import { useTid } from '../tournament'
 interface StartStopMatchInput {
   id: number | string
   nomorGelanggang: string | number
-  /** `"BELUM_DIMULAI"` only for Hentikan; absent ⇒ start. */
   status?: 'BELUM_DIMULAI'
-  /**
-   * The **previously active** match id (`data-aktif`), emitted as a bare
-   * `refresh-pertandingan` payload after the POST succeeds. May be empty on the
-   * first match of a venue ⇒ no emit (legacy `if (socket && aktifId)`).
-   */
   aktifId?: PertandinganId | null
 }
 
 interface UseMatchStartStopOptions {
-  /** Called after a successful POST with the old active id. */
   onRefresh?: (aktifId: PertandinganId | null) => void
-  /** Called after the refresh hook (e.g. to refetch the loader). */
   onDone?: () => void
 }
 
-/**
- * `digisilat-admin.js:591-613` choreography:
- * POST `{ id, nomor_gelanggang, status? }`, then emit
- * `refresh-pertandingan(oldActiveId)` and reload/refetch the screen.
- */
 export function useMatchStartStop(options: UseMatchStartStopOptions = {}) {
   const tid = useTid()
   const optionsRef = useRef(options)
@@ -47,19 +33,12 @@ export function useMatchStartStop(options: UseMatchStartStopOptions = {}) {
   }, [tid])
 }
 
-/* ------------------------------------------------------------------------- */
-/* Winner announcement (admin + dewan)                                        */
-/* ------------------------------------------------------------------------- */
-
 interface PengumumanPemenangFields {
   pertandingan_id: number | string
-  /** `"Merah"` / `"Biru"` exactly like the legacy `<select>`. */
   sudut: string
   alasan_kemenangan: string
-  /** Only rendered for Menang Angka. */
   poin_merah?: number | string
   poin_biru?: number | string
-  /** One radio per tied judge, values `"merah"` / `"biru"`. */
   pemenang_juri?: Record<number | string, string>
 }
 
@@ -76,7 +55,6 @@ export async function submitPengumumanPemenang(tournamentId: number, fields: Pen
   )
 }
 
-/** One tied judge in the `GET .../live/tanding/nilai/:id` response (Menang Angka tie-break helper). */
 export interface JuriSeri {
   nomor_juri: number
   nilai_merah: number
@@ -85,10 +63,6 @@ export interface JuriSeri {
   hukuman_biru: number
 }
 
-/**
- * Legacy `$.get('/pertandingan/get-nilai', {pertandingan_id})`
- * (`digisilat-admin.js:744-766`). Only called for **Menang Angka**.
- */
 export async function fetchNilaiSeri(tournamentId: number, pertandinganId: number | string): Promise<JuriSeri[]> {
   const { data, error, status } = await api
     .turnamen({ tid: tournamentId })
@@ -98,10 +72,6 @@ export async function fetchNilaiSeri(tournamentId: number, pertandinganId: numbe
   return data.data.juri_seri
 }
 
-/* ------------------------------------------------------------------------- */
-/* Juri slot                                                                  */
-/* ------------------------------------------------------------------------- */
-
 const JURI_SLOT_NAMES = ['1', '2', '3', '4', '5'] as const
 
 function isJuriSlot(value: unknown): value is string {
@@ -109,18 +79,10 @@ function isJuriSlot(value: unknown): value is string {
 }
 
 interface UseJuriSlotResult {
-  /** Selected judge `"1".."5"`, or `null` when the modal must be shown. */
   nomorJuri: string | null
   select: (slot: string) => void
 }
 
-/**
- * Selected judge number, persisted in `sessionStorage` so a `refresh` reload no
- * longer loses it (`audit 05 §3.2`, spec Q11 — deliberate small UX fix).
- *
- * `?nomor_juri=N` is honoured too (the legacy template supported it, the admin
- * links never added it — spec Q32).
- */
 export function useJuriSlot(
   storageKey: string,
   queryNomorJuri?: string | null,

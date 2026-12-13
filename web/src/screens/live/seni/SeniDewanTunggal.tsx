@@ -12,14 +12,6 @@ import type { DewanSheetProps } from './types'
 const JURUS = Array.from({ length: 14 }, (_, index) => index + 1)
 const JURI_LIST = [1, 2, 3, 4, 5]
 
-/**
- * `seni.tunggal.dewan` — the printed 5 × 14 jurus sheet.
- *
- * Every number is a projection of the last `data-pertandingan-seni`; the
- * publish reveal (top red / bottom blue + `HASIL PENAMPILAN`) comes from
- * `skor_akhir` exactly like `tunggal-admin.js:16-97`. Tunggal has **no** DIS
- * rendering (audit 04 §3.7 / Q27), so no special branch here.
- */
 export function SeniDewanTunggal({
   pertandingan,
   tournament,

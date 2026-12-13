@@ -1,18 +1,4 @@
 import Modal from 'react-bootstrap/Modal'
-/**
- * Single React replacement for `partials/pengumuman.edge` and the inline copy in
- * `tanding/dewan.edge:393-461` (spec §1.6): same Bootstrap modal classes, same
- * fields, same announce request (`POST .../live/tanding/announce`).
- *
- * Behaviour preserved from `digisilat-admin.js:721-770`:
- * - `sudut` options come from `window.sudut`, `alasan_kemenangan` from
- *   `window.alasanKemenangan` (now the constants in `@shared/live`);
- * - choosing **Menang Angka** reveals the point inputs and GETs
- *   `.../live/tanding/nilai/:id` for the tied judges, rendered with the
- *   `juriSeriTemplate` markup (radios `pemenang_juri_<n>`);
- * - the hidden `url` was rendered empty by legacy (Q16); React passes the
- *   current same-origin screen path so the 302 returns here.
- */
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   TANDING_ALASAN_KEMENANGAN_LIST,
@@ -51,7 +37,6 @@ export function PengumumanPemenangModal({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Every open starts from the legacy "Pilih …" state.
   useEffect(() => {
     if (!open) return
     setSudut(PLACEHOLDER_SUDUT)
@@ -64,7 +49,6 @@ export function PengumumanPemenangModal({
     setError(null)
   }, [open])
 
-  // Menang Angka ⇒ GET the tied judges (legacy change handler).
   useEffect(() => {
     if (!open || alasan !== 'Menang Angka') return
     let cancelled = false

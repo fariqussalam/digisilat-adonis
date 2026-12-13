@@ -23,7 +23,6 @@ export async function startNative(options: { port?: number; hostname?: string; r
     port: options.port ?? config.port,
     hostname: options.hostname ?? config.host,
     maxRequestBodySize: config.limits.bodyMaxBytes,
-    // Hot reload stays off: Bun's HMR runtime breaks on a circular import inside TanStack Router.
     routes: { '/': webApp, '/turnamen': webApp, '/turnamen/*': webApp },
     development: config.env === 'development' ? { hmr: false } : false,
     ...(realtime ? { idleTimeout: realtime.handler.idleTimeout, websocket: realtime.handler.websocket } : {}),

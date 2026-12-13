@@ -28,7 +28,6 @@ import { SeniAdmin } from './screens/live/seni/SeniAdmin'
 import { SeniHalaman } from './screens/live/seni/SeniHalaman'
 import { SeniJadwal } from './screens/live/seni/SeniJadwal'
 
-/** `params` are read by the screens themselves; this only keeps the outlet. */
 function RootLayout() {
   return <Outlet />
 }
@@ -94,10 +93,6 @@ const pertandinganLayout = createRoute({
   id: 'pertandingan-layout',
   component: PertandinganLayoutRoute,
 })
-
-/* ------------------------------------------------------------------------- */
-/* Admin pages: everything after the list lives under /turnamen/$tid         */
-/* ------------------------------------------------------------------------- */
 
 const rootListRoute = createRoute({ getParentRoute: () => adminLayout, path: '/', component: TournamentList })
 const homeRoute = createRoute({ getParentRoute: () => adminLayout, path: '/turnamen/$tid', component: Home })
@@ -175,8 +170,6 @@ const undianTandingRoute = createRoute({
   // TanStack Router only exposes declared search params; without this the
   // `?kelas=` filter is dropped from `useSearch()` and the table never loads.
   validateSearch: (search: Record<string, unknown>) => ({
-    // The router's default parser JSON-decodes `?kelas=3` to the number 3;
-    // normalise either form to the string the legacy URLs use.
     kelas:
       search.kelas === undefined || search.kelas === null || search.kelas === ''
         ? undefined
@@ -231,10 +224,6 @@ const lihatJadwalSeniRoute = createRoute({
   path: '/turnamen/$tid/pertandingan/lihat-jadwal/pool/$nomorPool',
   component: SeniJadwal,
 })
-
-/* ------------------------------------------------------------------------- */
-/* Live pages                                                                */
-/* ------------------------------------------------------------------------- */
 
 const tandingAdminRoute = createRoute({
   getParentRoute: () => liveAdminLayout,
@@ -294,13 +283,6 @@ const routeTree = rootRoute.addChildren([
   pertandinganLayout.addChildren([tandingHalamanRoute, seniHalamanRoute, seniJadwalRoute]),
 ])
 
-/** Code-based route tree (no file-based generation). */
-/**
- * Plan URLs are plain query strings (`?kelas=3`, `?kategori=4`, `?pool=2`), and
- * the legacy pages read them with loose string/number equality. TanStack
- * Router's default JSON-based serializer would turn them into `?kelas="3"`, so
- * use standard URLSearchParams on both directions to keep the frozen URLs.
- */
 function parseSearch(search: string): Record<string, string> {
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search)
   const result: Record<string, string> = {}

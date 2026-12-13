@@ -6,14 +6,6 @@ import { ApiError } from '../../api'
 import { useCreateTournamentMutation } from '../../features/tournaments/mutations'
 import { TournamentFields } from '../../features/tournaments/TournamentFields'
 
-/**
- * Port of `resources/views/tournament/create.edge`.
- *
- * The card/form markup and Bootstrap classes are the Edge ones verbatim. The
- * submit path calls `POST /api/turnamen` through a Query mutation: the server
- * validates and returns the created row, then the screen goes back to the list.
- * Input values stay in the DOM when validation fails, so nothing typed is lost.
- */
 export function TournamentCreate() {
   const navigate = useNavigate()
   const create = useCreateTournamentMutation()

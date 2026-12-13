@@ -20,17 +20,6 @@ const JURI_LIST = [1, 2, 3, 4, 5]
 
 const TYPE_LABEL = { tunggal: 'TUNGGAL', ganda: 'GANDA', regu: 'REGU' } as const
 
-/**
- * `/turnamen/:tid/seni/pool/:nomor/display` — the arena scoreboard for all three types.
- *
- * Legacy picked `{tipe}-display.js` server-side; here the type comes from the
- * loader/payload. The publish reveal is pure derived state from `skor_akhir`:
- * top juror **blue**, bottom **red** (the display disagrees with the dewan on
- * purpose, Q28), the pengumuman row unhides and the total table appears.
- *
- * The clock is a count-up easytimer replacement; `timer-command` is applied with
- * the seni semantics (`stop` re-seeds from `countdown` elapsed seconds).
- */
 export function SeniDisplay() {
   const params = useParams({ strict: false }) as { nomor?: string }
   const nomorPool = params.nomor ?? ''
@@ -46,8 +35,6 @@ export function SeniDisplay() {
     enabled: Boolean(page),
   })
 
-  // Server-authoritative count-up clock: the v2 timer frame re-anchors it every
-  // 100 ms, so a display reload/late join shows the real elapsed time.
   const clock = useSeniClock(0, timer)
 
   if (query.isPending) return <SeniLoading />

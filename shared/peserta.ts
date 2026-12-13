@@ -1,33 +1,11 @@
-/**
- * Peserta contracts shared by the `/api/turnamen/:tid/participants/*` routes and
- * the React screens that consume them.
- *
- * Source of truth: `docs/ADMIN_PORT_SPEC.md` §5 (the frozen Edge views and the
- * `PesertaController` handlers). The payload names keep the spelling the Edge
- * templates already used (`pesilatList`, `officialList`, `kategoriSeni`,
- * `kontingenList`, …) so a screen body reads like the view it replaces.
- *
- * Every DTO is a **projection**: the list rows expose only `id`, `nama` and the
- * display relations the table prints; selects get `{id, nama}` options; the
- * edit form gets the FK ids it must pre-select. Timestamps, `tournament_id`
- * and the rest of the row never reach the client.
- *
- * `tournament` is the row named by the URL; the server always sends it.
- */
 import { z } from 'zod'
 import { apiResponseSchema } from './http'
 import { tournamentRowSchema } from './tournament'
 
-/* ------------------------------------------------------------------------- */
-/* Shared primitives                                                          */
-/* ------------------------------------------------------------------------- */
-
-/** The three form/list variants the legacy `PesertaController` switches on. */
 export const pesertaTypeSchema = z.enum(['tanding', 'seni', 'official'])
 
 export type PesertaType = z.infer<typeof pesertaTypeSchema>
 
-/** A master row as a `<select>` renders it: only the value and label. */
 const pesertaOptionSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -35,26 +13,17 @@ const pesertaOptionSchema = z.strictObject({
 
 export type PesertaOption = z.infer<typeof pesertaOptionSchema>
 
-/* ------------------------------------------------------------------------- */
-/* List screens (§5.1)                                                        */
-/* ------------------------------------------------------------------------- */
-
-/** One tanding athlete row: `{{ pesilat.nama }} / {{ pesilat.kelas.nama }}`. */
 const pesertaTandingRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
-  // Relations are nullable in the rewrite; Edge printed the literal
-  // `undefined` for a broken chain, React renders an empty cell instead.
   kelas: pesertaOptionSchema.nullable(),
   kontingen: pesertaOptionSchema.nullable(),
 })
 
 export type PesertaTandingRow = z.infer<typeof pesertaTandingRowSchema>
 
-/** One seni athlete row; the relation key is the legacy camelCase `kategoriSeni`. */
 const pesertaSeniRowSchema = z.strictObject({
   id: z.number().int(),
-  // `pesilat_seni.nama` is the one nullable name column (legacy schema).
   nama: z.string().nullable(),
   kategoriSeni: pesertaOptionSchema.nullable(),
   kontingen: pesertaOptionSchema.nullable(),
@@ -62,7 +31,6 @@ const pesertaSeniRowSchema = z.strictObject({
 
 export type PesertaSeniRow = z.infer<typeof pesertaSeniRowSchema>
 
-/** One official row (`officialList` in the Edge view). */
 const pesertaOfficialRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -101,15 +69,6 @@ export type PesertaTandingListResponse = z.infer<typeof pesertaTandingListRespon
 export type PesertaSeniListResponse = z.infer<typeof pesertaSeniListResponseSchema>
 export type PesertaOfficialListResponse = z.infer<typeof pesertaOfficialListResponseSchema>
 
-/* ------------------------------------------------------------------------- */
-/* Create/edit form (§5.2 / §5.3)                                             */
-/* ------------------------------------------------------------------------- */
-
-/**
- * The row the edit form pre-fills from. All four FK columns are present (and
- * null when irrelevant for the served type) so the screen can read the one it
- * needs by `type` without a discriminated union.
- */
 const pesertaEditRowSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string().nullable(),
@@ -136,11 +95,6 @@ export type PesertaForm = z.infer<typeof pesertaFormSchema>
 
 export const pesertaFormResponseSchema = apiResponseSchema(pesertaFormSchema)
 
-/* ------------------------------------------------------------------------- */
-/* Bulk (group) forms (§5.4 / §5.5)                                           */
-/* ------------------------------------------------------------------------- */
-
-/** `/peserta/create-group/:type` — tanding-style rows (`kelas`). */
 const pesertaGroupTandingSchema = z.strictObject({
   tournament: tournamentRowSchema,
   type: z.literal('tanding'),
@@ -148,11 +102,6 @@ const pesertaGroupTandingSchema = z.strictObject({
   kelasList: z.array(pesertaOptionSchema),
 })
 
-/**
- * `/peserta/create-group-seni` — seni rows (`kategori`). The hidden `type` field
- * renders empty on the legacy page (the route has no `:type` param), hence the
- * explicit `null` here.
- */
 const pesertaGroupSeniSchema = z.strictObject({
   tournament: tournamentRowSchema,
   type: z.null(),
@@ -166,7 +115,6 @@ export type PesertaGroupForm = z.infer<typeof pesertaGroupFormSchema>
 
 export const pesertaGroupFormResponseSchema = apiResponseSchema(pesertaGroupFormSchema)
 
-/** One written participant, projected for the client. */
 const pesertaResourceSchema = z.strictObject({
   id: z.number().int(),
   type: pesertaTypeSchema,
@@ -183,11 +131,6 @@ export const pesertaResourceResponseSchema = apiResponseSchema(
   z.strictObject({ peserta: pesertaResourceSchema }),
 )
 
-/**
- * Create/update body. Which relation is required depends on the `:type` path
- * segment, so that check lives in the service (it can return the field error).
- * A missing/blank select is `null`, never `''` or `0`.
- */
 export const pesertaWriteBodySchema = z.strictObject({
   nama: z.string().trim().min(1, 'Nama wajib diisi.').max(255, 'Nama terlalu panjang.'),
   kontingen_id: z.number().int().positive().nullable().optional(),
@@ -198,7 +141,6 @@ export const pesertaWriteBodySchema = z.strictObject({
 
 export type PesertaWriteBody = z.infer<typeof pesertaWriteBodySchema>
 
-/** `POST /api/turnamen/:tid/participants/groups/:type` — one kontingen, ordered members. */
 export const pesertaGroupWriteBodySchema = z.strictObject({
   kontingen_id: z.number().int().positive(),
   members: z
@@ -229,7 +171,6 @@ export const pesertaCommandResponseSchema = apiResponseSchema(
   z.strictObject({ success: z.literal(true) }),
 )
 
-/** Any of the three list payloads, for a `:type`-parameterised route. */
 export const pesertaAnyListResponseSchema = apiResponseSchema(
   z.union([pesertaTandingListSchema, pesertaSeniListSchema, pesertaOfficialListSchema]),
 )

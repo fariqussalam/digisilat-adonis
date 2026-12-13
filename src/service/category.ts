@@ -1,21 +1,3 @@
-/**
- * Kategori port — `KategoriController` + `KategoriService`
- * (legacy `app/Controllers/Http/KategoriController.js`,
- * `app/Services/KategoriService.js`).
- *
- * The index page is driven by `KategoriService.getKategoriList`, which — unlike
- * `TournamentService.getKategoriTypes` — lists **only** KONTINGEN and KELAS
- * (`kategoriSeniList` is rendered from a separate query). The JSON shape is
- * pinned by `legacy/fixtures/services/kategori-list.json`.
- *
- * `save`/`update`/`delete` pick the table from the posted `type`
- * (`KONTINGEN|KELAS|SENI|JABATAN`); an unknown type crashes in legacy
- * (`new undefined()`), which surfaces as the framework 500 — preserved.
- *
- * `manual-update` is a GET utility that rewrites every `kategori_seni.jenis`
- * from its name, across **all** tournaments (no tournament filter, audit 01
- * §10.4), and answers `{"success":true,"count":N}`.
- */
 import { eq } from 'drizzle-orm'
 import { db as appDb, type Db } from '../db/client'
 import {
@@ -63,7 +45,6 @@ import { ApiError } from '../http/errors'
 
 export type KategoriType = 'KONTINGEN' | 'KELAS' | 'SENI' | 'JABATAN'
 
-/** A master row from any of the four category tables. */
 type KategoriRow = Kontingen | Kelas | KategoriSeni | Jabatan
 
 export interface KategoriTypeGroup {
@@ -72,10 +53,6 @@ export interface KategoriTypeGroup {
   list?: KategoriRow[]
 }
 
-/**
- * `KategoriService.getKategoriList(tournament_id)` — the page's `typeList`
- * local, byte-compatible with `legacy/fixtures/services/kategori-list.json`.
- */
 export function getKategoriList(
   tournamentId: number,
   database: Db = appDb(),
@@ -83,12 +60,10 @@ export function getKategoriList(
   return listKategori(tournamentId, database)
 }
 
-/** `KategoriService.getKategoriSeniList` — raw rows (not JSON) in id order. */
 function getKategoriSeniList(tournamentId: number, database: Db = appDb()): KategoriSeni[] {
   return listKategoriSeni(tournamentId, database)
 }
 
-/** `KategoriService.getKategoriListByType` — rows of one master table. */
 export function getKategoriListByType(
   type: string | null | undefined,
   tournamentId: number,
@@ -104,13 +79,10 @@ export function getKategoriListByType(
     case 'JABATAN':
       return listJabatan(tournamentId, database)
     default:
-      // Legacy: factory returned undefined and `new Kategori()` threw a
-      // TypeError → framework 500. Keep the failure, not the exact wording.
       throw new Error(`unknown kategori type: ${String(type)}`)
   }
 }
 
-/** `KategoriService.getKelasList` / `getKontingenList` (raw `toJSON()` rows). */
 export function getKelasList(tournamentId: number, database: Db = appDb()): Kelas[] {
   return listKategori(tournamentId, database)[1].list
 }
@@ -119,21 +91,6 @@ export function getKontingenList(tournamentId: number, database: Db = appDb()): 
   return listKategori(tournamentId, database)[0].list
 }
 
-/* ------------------------------------------------------------------------- */
-/* create / update / delete (all four types)                                  */
-/* ------------------------------------------------------------------------- */
-
-/**
- * A category that other rows reference cannot be deleted.
- *
- * Why this exists: the clean schema declares `pesilat.kelas_id`,
- * `pesilat.kontingen_id`, `undian.kelas_id`, `pertandingan.kelas_id` and their
- * seni equivalents with `ON DELETE CASCADE`. Legacy ran with `foreign_keys=0`,
- * so deleting a category left dangling participant rows; the rewrite silently
- * deletes those participants (and, through `pertandingan`, their draws and
- * scores). That is destructive and not a rule anyone chose. The domain refuses
- * the delete instead; the HTTP layer maps this error to `409 CONFLICT`.
- */
 class KategoriInUseError extends Error {
   readonly type: KategoriType
   readonly id: number
@@ -148,7 +105,6 @@ class KategoriInUseError extends Error {
   }
 }
 
-/** Throw `KategoriInUseError` when a master row still has references. */
 function assertKategoriNotInUse(
   type: KategoriType,
   id: number,
@@ -207,18 +163,6 @@ function has(
   )
 }
 
-/* ------------------------------------------------------------------------- */
-/* create / update / delete (all four types)                                  */
-/* ------------------------------------------------------------------------- */
-
-/**
- * `KategoriService.createKategori({nama, type}, tournament_id)`.
- *
- * Legacy inserted no `jenis` for the SENI factory; the clean schema makes that
- * column `NOT NULL CHECK (jenis IN ('TUNGGAL','GANDA','REGU'))`, so the
- * impossible-through-the-UI SENI branch falls back to `TUNGGAL` (the seni
- * create/edit pages carry an explicit `jenis` select).
- */
 function createKategori(
   input: { nama?: string | null; type?: string | null },
   tournamentId: number,
@@ -239,10 +183,6 @@ function createKategori(
   }
 }
 
-/**
- * `KategoriService.updateKategori({id, nama, type})` — `findOrFail` + merge.
- * `undefined` means "not found" (the handler answers the legacy 404).
- */
 function updateKategori(
   input: { id?: string | number | null; nama?: string | null; type?: string | null },
   database: Db = appDb(),
@@ -265,7 +205,6 @@ function updateKategori(
   }
 }
 
-/** `KategoriService.deleteKategori({id, type})` — `findOrFail` + delete. */
 export function deleteKategori(
   input: { id?: string | number | null; type?: string | null },
   database: Db = appDb(),
@@ -290,11 +229,6 @@ export function deleteKategori(
   }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Kategori seni                                                              */
-/* ------------------------------------------------------------------------- */
-
-/** `KategoriController.saveSeni`: new KategoriSeni with the active tournament. */
 function createKategoriSeniRecord(
   input: { nama?: string | null; jenis?: string | null },
   tournamentId: number,
@@ -310,11 +244,6 @@ function createKategoriSeniRecord(
   )
 }
 
-/**
- * `KategoriController.updateSeni`: `KategoriSeni.find` (NOT findOrFail) then
- * mutate. A missing row dereferences `null` in legacy → 500; we throw so the
- * status stays the same instead of silently answering 404.
- */
 function updateKategoriSeniRecord(
   input: { id?: string | number | null; nama?: string | null; jenis?: string | null },
   database: Db = appDb(),
@@ -331,10 +260,6 @@ function updateKategoriSeniRecord(
     database,
   )!
 }
-
-/* ------------------------------------------------------------------------- */
-/* helpers                                                                    */
-/* ------------------------------------------------------------------------- */
 
 function findRowForType(type: KategoriType, id: number, database: Db): KategoriRow | undefined {
   switch (type) {
@@ -355,13 +280,8 @@ function toId(value: number | string | null | undefined): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null
 }
 
-/* ------------------------------------------------------------------------- */
-/* Category resource API (`/api/turnamen/:tid/categories`)                    */
-/* ------------------------------------------------------------------------- */
-
 const SAME_NAME = 'Nama kategori sudah dipakai pada turnamen ini.'
 
-/** Index payload: KONTINGEN/KELAS/JABATAN groups and the Seni categories. */
 export function listCategories(database: Db, tournament: Tournament): KategoriList {
   return kategoriListSchema.parse({
     tournament: {
@@ -388,7 +308,6 @@ export function listCategories(database: Db, tournament: Tournament): KategoriLi
   })
 }
 
-/** One row of this tournament, or `null`. */
 export function getCategory(database: Db, tournamentId: number, type: KategoriType, id: number): KategoriResource | null {
   const row = findOwnedRow(database, type, id, tournamentId)
   return row ? toResource(type, row.id, row.nama, row.jenis ?? null) : null
@@ -408,7 +327,6 @@ export function createCategory(database: Db, tournamentId: number, body: Kategor
   }
 }
 
-/** `null` when the row is missing or belongs to another tournament. */
 export function updateCategory(
   database: Db,
   tournamentId: number,
@@ -430,7 +348,6 @@ export function updateCategory(
   }
 }
 
-/** `false` when the row is missing or belongs to another tournament. */
 export function deleteCategory(database: Db, tournamentId: number, type: KategoriType, id: number): boolean {
   if (!findOwnedRow(database, type, id, tournamentId)) return false
   try {

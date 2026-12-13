@@ -1,13 +1,4 @@
 import { getRekapMedali } from '../../../src/service/recap'
-/**
- * Seni live engine tests (P5) — exact scoring formulas, publish and the
- * transaction/lost-update behaviour, driven through the real `seni_penilaian`
- * rows on a disposable copy of the golden seed.
- *
- * Fixtures from audit 04 §3.5/§9.6:
- * - tunggal card (J1=150, J2=154, J3=152, J4=154, J5=144) publishes **456**;
- * - ganda card (J1=60, J2=79, J3=71, J4=66, J5=82) publishes **216**.
- */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { openDatabase, type DatabaseHandle } from '../../../src/db/client'
 import {
@@ -76,7 +67,6 @@ describe('getTipeSeni — comma-operator bug fixed (audit 04 B1)', () => {
     expect(getTipeSeni({ nama: 'Regu Putri', jenis: null })).toBe('regu')
     expect(getTipeSeni({ nama: 'Ganda Putri', jenis: null })).toBe('ganda')
     expect(getTipeSeni({ nama: 'Tunggal Putri', jenis: null })).toBe('tunggal')
-    // Legacy collapsed everything unrecognised to ganda; kept as the fallback.
     expect(getTipeSeni({ nama: 'Bebas', jenis: null })).toBe('ganda')
     expect(getTipeSeni(null)).toBe('ganda')
   })
@@ -334,7 +324,6 @@ describe('publish idempotency and lost updates', () => {
     setSeniInitialised(4, true, handle.db)
     const payload = await seniPengumumanSkor(4, 'tunggal', handle.db)
     expect(payload?.skor_akhir?.totalNilai).toBe(300)
-    // Keep the helper import used (also verifies the repo flag round-trips).
     updateTournament(5, { jumlah_pool: 2 }, handle.db)
     expect(findPertandinganSeni(4, handle.db)?.is_initialised).toBe(1)
   })

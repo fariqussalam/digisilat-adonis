@@ -1,4 +1,3 @@
-/** Add independent fictional Tanding matches for realtime protocol tests. */
 import type { DatabaseHandle } from '../../src/db/client'
 
 export function addRealtimeMatches(handle: DatabaseHandle): void {

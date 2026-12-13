@@ -1,10 +1,3 @@
-/**
- * Draw mutations for the tournament in the URL: redraw, lock, export.
- *
- * Draw and lock invalidate the undian screens of this tournament and the
- * schedule screens. Export only writes a file and returns its name. Writes are
- * never retried automatically (React Query mutation default).
- */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { DrawBody } from '@shared/undian'
 import { api, unwrap } from '../../lib/eden'

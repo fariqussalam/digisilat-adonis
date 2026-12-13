@@ -23,12 +23,10 @@ import {
   useScheduleAction,
 } from './controls'
 
-/** The six printable cells shared by the appearance table and the pool cards. */
 function selValue(value: string | null | undefined): string {
   return value ?? ''
 }
 
-/** Legacy `.table` cells wrap; RDT truncates unless a column opts in. */
 function wrapColumns(columns: TableColumn<SeniMatchRow>[]): void {
   for (const column of columns) column.wrap = true
 }
@@ -45,16 +43,6 @@ function seniSearch(row: SeniMatchRow): string {
   ].join(' ')
 }
 
-/**
- * `/pertandingan/jadwal/seni` — port of `resources/views/jadwal/seni.edge`.
- *
- * Main appearance table (`datatables-pertandingan`, ordering disabled) plus one
- * `datatables-kategori` card per pool; the `Atur`/start/stop controls are the
- * same POSTs the legacy jQuery sent. The `Seluruh Kategori` selection bug of the
- * frozen template (it compared the nonexistent `kelas` local, so the default
- * option was never selected) is fixed by comparing `kategori`, as the port spec
- * recommends — the selected value sent to the server is unchanged.
- */
 export function JadwalSeni() {
   const confirm = useConfirm()
   const tid = useTid()
@@ -403,7 +391,6 @@ interface AppearanceTableProps {
   onAtur: (row: SeniMatchRow) => void
 }
 
-/** The main `datatables-pertandingan` appearance table (8 columns). */
 function AppearanceTable({ rows, busy, onAtur }: AppearanceTableProps) {
   const columns: TableColumn<SeniMatchRow>[] = [
     {
@@ -499,7 +486,6 @@ interface PoolTableProps {
   onStop: (row: SeniMatchRow, nomorPool: number) => void
 }
 
-/** One `datatables-kategori` pool card (7 columns including start/stop). */
 function PoolTable({ rows, busy, nomorPool, onStart, onStop }: PoolTableProps) {
   const columns: TableColumn<SeniMatchRow>[] = [
     {

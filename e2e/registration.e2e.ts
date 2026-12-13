@@ -1,9 +1,3 @@
-/**
- * Categories and registration from an empty database: individual and group
- * entries, a failed group save that keeps every row, edit/delete, and forms
- * opened under tournament A that save only into A, never into B.
- * Ported from tests/modules/registration-browser.test.ts (Puppeteer).
- */
 import { expect, test } from './fixtures'
 
 test.use({ appData: 'empty' })

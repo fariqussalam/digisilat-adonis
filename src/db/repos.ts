@@ -1,22 +1,3 @@
-/**
- * Typed repository layer — the write/read interface every other phase calls.
- *
- * This is deliberately *not* a full ORM abstraction: it is a thin, documented
- * wrapper over Drizzle + `bun:sqlite` for the queries the legacy services made
- * (`Pertandingan.query().where({tournament_id, kelas_id})`, `findBy('nama')`,
- * read-modify-write of the score JSON, …), with the legacy contract each
- * function serves noted next to it.
- *
- * Conventions
- *  - Rows are returned with the legacy snake_case column names, so callers can
- *    build JSON payloads/views without a mapping layer.
- *  - IDs are the legacy ids (preserved by the importer).
- *  - `created_at` / `updated_at` are written as `YYYY-MM-DD HH:mm:ss`.
- *  - Every multi-row mutation runs inside `transaction()` (imported from
- *    `./client`) so the legacy lost-update race cannot happen.
- *  - Functions take an optional `database` last argument; it defaults to the
- *    shared app connection. Tests/importer pass a disposable Drizzle handle.
- */
 import { and, asc, desc, eq } from 'drizzle-orm'
 import { config } from '../config'
 import { db as appDb, type Db } from './client'
@@ -54,15 +35,6 @@ import { nowStamp } from './time'
 
 export { nowStamp }
 
-/* ------------------------------------------------------------------------- */
-/* Composite row types (legacy `getPesilatTanding` / `getPesilatSeni` shapes) */
-/* ------------------------------------------------------------------------- */
-
-/* ------------------------------------------------------------------------- */
-/* Tournaments                                                                */
-/* ------------------------------------------------------------------------- */
-
-/** `TournamentService.getTournamentList` — every tournament, oldest id first. */
 export function listTournaments(database: Db = appDb()): Tournament[] {
   return database.select().from(tournament).orderBy(asc(tournament.id)).all()
 }
@@ -102,14 +74,9 @@ export function updateTournament(
     .get()
 }
 
-/** `TournamentController.delete` — children cascade in the clean schema. */
 export function deleteTournament(id: number, database: Db = appDb()): boolean {
   return database.delete(tournament).where(eq(tournament.id, id)).returning({ id: tournament.id }).get() !== undefined
 }
-
-/* ------------------------------------------------------------------------- */
-/* Kelas / kategori seni / kontingen / jabatan masters                        */
-/* ------------------------------------------------------------------------- */
 
 export function listKelas(tournamentId: number, database: Db = appDb()): Kelas[] {
   return database.select().from(kelas).where(eq(kelas.tournament_id, tournamentId)).orderBy(asc(kelas.id)).all()
@@ -119,7 +86,6 @@ export function findKelas(id: number, database: Db = appDb()): Kelas | undefined
   return database.select().from(kelas).where(eq(kelas.id, id)).get()
 }
 
-/** Legacy lookups were `where({tournament_id, nama})` (`findBy`). */
 export function createKelas(
   input: { tournament_id: number; nama: string } & Partial<typeof kelas.$inferInsert>,
   database: Db = appDb(),
@@ -241,11 +207,6 @@ export function deleteJabatan(id: number, database: Db = appDb()): boolean {
   return database.delete(jabatan).where(eq(jabatan.id, id)).returning({ id: jabatan.id }).get() !== undefined
 }
 
-/**
- * `KategoriService.getKategoriList` — the aggregated shape the legacy
- * `KategoriController.index` rendered (`legacy/fixtures/services/kategori-list.json`).
- * Only KONTINGEN + KELAS are included (seni is listed separately by the view).
- */
 export interface KategoriGroup<T> {
   type: 'KONTINGEN' | 'KELAS'
   name: string
@@ -261,10 +222,6 @@ export function listKategori(
     { type: 'KELAS', name: 'Kelas', list: listKelas(tournamentId, database) },
   ]
 }
-
-/* ------------------------------------------------------------------------- */
-/* Pesilat (tanding)                                                          */
-/* ------------------------------------------------------------------------- */
 
 export function listPesilat(
   filter: { tournamentId: number; kelasId?: number; kontingenId?: number },
@@ -285,12 +242,6 @@ export function findPesilat(id: number, database: Db = appDb()): Pesilat | undef
   return database.select().from(pesilat).where(eq(pesilat.id, id)).get()
 }
 
-/**
- * `PesilatService.getPesilatTandingList` (ungrouped rows + relations).
- *
- * Batched: the legacy list issued one kelas + one kontingen query per athlete
- * (the `/peserta/tanding` N+1), now one `IN (...)` per relation for the page.
- */
 export function listPesilatWithRelations(tournamentId: number, database: Db = appDb()) {
   return database.query.pesilat
     .findMany({ where: eq(pesilat.tournament_id, tournamentId), orderBy: asc(pesilat.id), with: { kelas: true, kontingen: true } })
@@ -322,10 +273,6 @@ export function deletePesilat(id: number, database: Db = appDb()): boolean {
   return database.delete(pesilat).where(eq(pesilat.id, id)).returning({ id: pesilat.id }).get() !== undefined
 }
 
-/* ------------------------------------------------------------------------- */
-/* Pesilat seni / anggota                                                     */
-/* ------------------------------------------------------------------------- */
-
 export function listPesilatSeni(
   filter: { tournamentId: number; kategoriSeniId?: number; kontingenId?: number },
   database: Db = appDb(),
@@ -345,7 +292,6 @@ export function findPesilatSeni(id: number, database: Db = appDb()): PesilatSeni
   return database.select().from(pesilatSeni).where(eq(pesilatSeni.id, id)).get()
 }
 
-/** `PesilatService.getPesilatSeni` — the seni payload `pesilat` object. */
 export function findPesilatSeniWithRelations(id: number, database: Db = appDb()) {
   return database.query.pesilatSeni.findFirst({ where: eq(pesilatSeni.id, id), with: { kategori_seni: true, kontingen: true } }).sync() ?? null
 }
@@ -375,18 +321,10 @@ export function deletePesilatSeni(id: number, database: Db = appDb()): boolean {
   return database.delete(pesilatSeni).where(eq(pesilatSeni.id, id)).returning({ id: pesilatSeni.id }).get() !== undefined
 }
 
-/* ------------------------------------------------------------------------- */
-/* Officials                                                                  */
-/* ------------------------------------------------------------------------- */
-
 export function findOfficial(id: number, database: Db = appDb()): Official | undefined {
   return database.select().from(officials).where(eq(officials.id, id)).get()
 }
 
-/**
- * `PesilatService.getOfficialList` — row + `jabatan` + `kontingen`, batched
- * (the legacy list issued two lookups per official).
- */
 export function listOfficialsWithRelations(tournamentId: number, database: Db = appDb()) {
   return database.query.officials
     .findMany({ where: eq(officials.tournament_id, tournamentId), orderBy: asc(officials.id), with: { jabatan: true, kontingen: true } })
@@ -423,10 +361,6 @@ export function deleteOfficial(id: number, database: Db = appDb()): boolean {
   return database.delete(officials).where(eq(officials.id, id)).returning({ id: officials.id }).get() !== undefined
 }
 
-/* ------------------------------------------------------------------------- */
-/* Undian + peserta undian                                                    */
-/* ------------------------------------------------------------------------- */
-
 export function listUndian(tournamentId: number, type?: 'tanding' | 'seni', database: Db = appDb()): Undian[] {
   const conditions = [eq(undian.tournament_id, tournamentId)]
   if (type) conditions.push(eq(undian.type, type))
@@ -442,7 +376,6 @@ export function findUndian(id: number, database: Db = appDb()): Undian | undefin
   return database.select().from(undian).where(eq(undian.id, id)).get()
 }
 
-/** `UndianService.tanding` used `findOrCreate({kelas_id, tournament_id})`. */
 export function findUndianTanding(tournamentId: number, kelasId: number, database: Db = appDb()): Undian | undefined {
   return database
     .select()
@@ -451,7 +384,6 @@ export function findUndianTanding(tournamentId: number, kelasId: number, databas
     .get()
 }
 
-/** `UndianService.seni` used `findOrCreate({kategori_seni_id, tournament_id})`. */
 export function findUndianSeni(
   tournamentId: number,
   kategoriSeniId: number,
@@ -525,7 +457,6 @@ export function updateUndian(
   return database.update(undian).set({ ...patch, updated_at: nowStamp() }).where(eq(undian.id, id)).returning().get()
 }
 
-/** `UndianController.kunciUndian`: lock/unlock protects nothing in legacy; here it is persisted. */
 export function setUndianLocked(id: number, locked: boolean, database: Db = appDb()): Undian | undefined {
   return updateUndian(id, { is_locked: locked ? 1 : 0 }, database)
 }
@@ -539,10 +470,6 @@ export function listPesertaUndian(undianId: number, database: Db = appDb()): Pes
     .all()
 }
 
-/**
- * `UndianService.tanding/seni` renumbered the same rows in place; this replaces
- * the draw atomically (delete all then insert the new permutation).
- */
 export function replacePesertaUndian(
   undianId: number,
   entries: { pesilat_id?: number | null; pesilat_seni_id?: number | null; nomor_undian: number }[],
@@ -567,10 +494,6 @@ export function replacePesertaUndian(
     )
   })
 }
-
-/* ------------------------------------------------------------------------- */
-/* Pertandingan (tanding)                                                     */
-/* ------------------------------------------------------------------------- */
 
 export interface PertandinganFilter {
   tournamentId: number
@@ -609,7 +532,6 @@ export function updatePertandingan(
     .get()
 }
 
-/** `TandingController.mulaiPertandingan` / status transitions. */
 export function setPertandinganStatus(
   id: number,
   status: 'BELUM_DIMULAI' | 'BERJALAN' | 'SELESAI',
@@ -618,15 +540,10 @@ export function setPertandinganStatus(
   return updatePertandingan(id, { status }, database)
 }
 
-/** `kontrol-ronde`: clamp to 1..3 like `TandingService.kontrolRonde`. */
 export function setScoringRound(id: number, ronde: number, database: Db = appDb()): Pertandingan | undefined {
   const clamped = Math.min(3, Math.max(1, Math.trunc(ronde)))
   return updatePertandingan(id, { skor_ronde: clamped }, database)
 }
-
-/* ------------------------------------------------------------------------- */
-/* Tanding scores (normalised replacement for the JSON blob write paths)      */
-/* ------------------------------------------------------------------------- */
 
 export function listTandingPenilaian(pertandinganId: number, juriNo?: number, database: Db = appDb()): TandingPenilaian[] {
   const conditions = [eq(tandingPenilaian.pertandingan_id, pertandinganId)]
@@ -639,11 +556,6 @@ export function listTandingPenilaian(pertandinganId: number, juriNo?: number, da
     .all()
 }
 
-/**
- * `input-skor`: append one score in a transaction. The legacy read-modify-write
- * of the whole JSON blob lost concurrent entries (audit 05 §7); a row insert
- * cannot.
- */
 export function addTandingPenilaian(
   input: {
     pertandingan_id: number
@@ -686,10 +598,6 @@ export function addTandingPenilaian(
   })
 }
 
-/**
- * `hapus-skor`: remove the newest entry matching (juri, sudut, ronde).
- * Legacy `findLastIndex` did exactly this on the JSON array.
- */
 export function deleteLastTandingPenilaian(
   pertandinganId: number,
   juriNo: number,
@@ -717,10 +625,6 @@ export function deleteLastTandingPenilaian(
     return row
   })
 }
-
-/* ------------------------------------------------------------------------- */
-/* Pertandingan seni + scores                                                 */
-/* ------------------------------------------------------------------------- */
 
 export function listPertandinganSeni(
   filter: { tournamentId: number; kategoriId?: number; nomorPool?: number },
@@ -783,10 +687,6 @@ export function updatePertandinganSeni(
     .get()
 }
 
-/**
- * `SeniController.mulaiPertandingan`: mark initialised and stamp status.
- * The score tree itself is written through `replaceSeniPenilaian` / mutators.
- */
 export function setSeniInitialised(
   id: number,
   initialised = true,
@@ -803,7 +703,6 @@ export function setPertandinganSeniStatus(
   return updatePertandinganSeni(id, { status }, database)
 }
 
-/** `setPengumumanSkor`: scalar + full legacy subtree + publish timestamp. */
 export function publishSeniScore(
   id: number,
   score: { totalNilai: number; detail: unknown },
@@ -835,7 +734,6 @@ export function listSeniPenilaian(
     .all()
 }
 
-/** Replace one judge's whole score tree (initialisation / reset / bulk edit). */
 export function replaceSeniPenilaian(
   pertandinganSeniId: number,
   juriNo: number,
@@ -870,7 +768,6 @@ export function replaceSeniPenilaian(
   })
 }
 
-/** `input-skor-kemantapan`: set (not append) the juror stability score. */
 export function setSeniKemantapan(
   pertandinganSeniId: number,
   juriNo: number,
@@ -895,7 +792,6 @@ export function setSeniKemantapan(
   })
 }
 
-/** `input-skor-hukuman`: append `{kategori,nilai}` (-5/-10). */
 export function addSeniHukuman(
   pertandinganSeniId: number,
   juriNo: number,
@@ -932,7 +828,6 @@ export function addSeniHukuman(
   })
 }
 
-/** `hapus-skor-hukuman`: clears all sanctions for one juror. */
 export function clearSeniHukuman(pertandinganSeniId: number, juriNo: number, database: Db = appDb()): void {
   database
     .delete(seniPenilaian)
@@ -946,7 +841,6 @@ export function clearSeniHukuman(pertandinganSeniId: number, juriNo: number, dat
     .run()
 }
 
-/** `input-skor-pengurangan`: append a -1 per jurus (legacy permits duplicates). */
 export function addSeniPengurangan(
   pertandinganSeniId: number,
   juriNo: number,
@@ -982,7 +876,6 @@ export function addSeniPengurangan(
   })
 }
 
-/** `input-skor-ganda`: set one of the three ganda component scores. */
 export function setSeniGandaNilai(
   pertandinganSeniId: number,
   juriNo: number,
@@ -1009,7 +902,6 @@ export function setSeniGandaNilai(
   })
 }
 
-/** `input-skor-hukuman-ganda`: increment a positive penalty counter. */
 export function incrementSeniGandaHukuman(
   pertandinganSeniId: number,
   juriNo: number,
@@ -1052,7 +944,6 @@ export function incrementSeniGandaHukuman(
   })
 }
 
-/** `hapus-skor-hukuman-ganda`: zero every ganda penalty counter for a juror. */
 export function clearSeniGandaHukuman(pertandinganSeniId: number, juriNo: number, database: Db = appDb()): void {
   database
     .update(seniPenilaian)
@@ -1067,7 +958,6 @@ export function clearSeniGandaHukuman(pertandinganSeniId: number, juriNo: number
     .run()
 }
 
-/** `set-diskualifikasi`: per-juror DIS flag (legacy kept it only in the JSON). */
 export function setSeniJuriDiskualifikasi(
   pertandinganSeniId: number,
   juriNo: number,
@@ -1099,27 +989,6 @@ export function setSeniJuriDiskualifikasi(
   })
 }
 
-/* ------------------------------------------------------------------------- */
-/* Recap: juara per kelas (`RekapService.getRekapJuara`)                      */
-/* ------------------------------------------------------------------------- */
-
-/* ------------------------------------------------------------------------- */
-/* Settings (global key/value; TEMPLATE_BAGAN / TEMPLATE_TANDING)             */
-/* ------------------------------------------------------------------------- */
-
-/* ------------------------------------------------------------------------- */
-/* Legacy reference salvage                                                   */
-/* ------------------------------------------------------------------------- */
-
-
-/* ------------------------------------------------------------------------- */
-/* Misc helpers used by services                                              */
-/* ------------------------------------------------------------------------- */
-
-/**
- * `PertandinganService.getPertandinganStatus`: legacy `{name,value}` dictionary,
- * with an explicit fallback instead of `undefined` (audit 02 §9.15 / 03 §1.4).
- */
 const PERTANDINGAN_STATUS_LABELS = {
   BELUM_DIMULAI: 'Belum Dimulai',
   BERJALAN: 'Sedang Berjalan',

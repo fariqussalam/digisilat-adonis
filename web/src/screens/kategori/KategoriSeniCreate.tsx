@@ -6,13 +6,6 @@ import { ApiError } from '../../api'
 import { useTid } from '../../lib/tournament'
 import { useCreateCategoryMutation } from '../../features/categories/mutations'
 
-/**
- * Port of `resources/views/kategori/create_seni.edge`.
- *
- * Same card/form markup and Indonesian copy. The submit path calls
- * `POST /api/turnamen/:tid/categories` with `type: 'SENI'`; the mutation invalidates the
- * category list and the screen navigates back to `/kategori`.
- */
 export function KategoriSeniCreate() {
   const navigate = useNavigate()
   const create = useCreateCategoryMutation()

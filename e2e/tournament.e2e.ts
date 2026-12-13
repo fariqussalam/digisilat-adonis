@@ -1,10 +1,4 @@
-/**
- * Admin workflow on the seeded example tournament: tournaments, categories,
- * participants, draws and schedules through the built React app.
- * Ported from tests/modules/tournament-browser.test.ts (Puppeteer).
- */
 import { expect, expectCall, rowOf, test } from './fixtures'
-
 
 test('creates, edits and deletes without a document reload', async ({ page, apiCalls }) => {
   await page.goto('/')

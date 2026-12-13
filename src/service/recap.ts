@@ -1,4 +1,3 @@
-/** Tournament placements and medal totals, grouped by kontingen. */
 import { db as appDb, type Db } from '../db/client'
 import {
   findKontingen,
@@ -21,11 +20,6 @@ import {
   type RekapMedaliScreen,
 } from '../../shared/jadwal'
 
-/* ------------------------------------------------------------------------- */
-/* Types                                                                      */
-/* ------------------------------------------------------------------------- */
-
-/** `RekapService.getKelasList` — distinct kelas ids that own at least one match. */
 type KelasIdList = number[]
 
 interface JuaraEntry {
@@ -81,10 +75,6 @@ export interface RekapMedali {
 
 type RekapErrorCode = 'TOURNAMENT_NOT_FOUND' | 'KONTINGEN_NOT_FOUND'
 
-/**
- * Kept for parity with the captured known-error fixture; the message mirrors
- * the legacy TypeError text so the server log is recognisable.
- */
 export class RekapMedaliError extends Error {
   readonly code: RekapErrorCode
 
@@ -95,15 +85,6 @@ export class RekapMedaliError extends Error {
   }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Helpers                                                                    */
-/* ------------------------------------------------------------------------- */
-
-/**
- * `RekapService.getKelasList`: `SELECT DISTINCT kelas_id FROM pertandingan
- * WHERE tournament_id = ?`. Insertion order (first match id), like the legacy
- * un-ordered DISTINCT.
- */
 export function getKelasList(tournamentId: number, database: Db = appDb()): KelasIdList {
   const rows = listPertandingan({ tournamentId }, database).sort((a, b) => a.id - b.id)
   const seen = new Set<number>()
@@ -116,10 +97,6 @@ export function getKelasList(tournamentId: number, database: Db = appDb()): Kela
   return kelasIds
 }
 
-/**
- * Placements of one class: the final's winner and loser take 1 and 2, each
- * semifinal loser takes 3. Empty until both finalists are real athletes.
- */
 function juaraOf(matches: readonly MatchRow[], sides: (match: MatchRow) => [PesertaRoot, PesertaRoot]): JuaraEntry[] {
   if (matches.length === 0) return []
   const finalRound = Math.max(...matches.map((match) => match.ronde))
@@ -140,7 +117,6 @@ function juaraOf(matches: readonly MatchRow[], sides: (match: MatchRow) => [Pese
   return list
 }
 
-/** Placements for every class of the tournament that has matches, from one query. */
 function rekapJuaraByKelas(tournament: Tournament, database: Db): Map<number, RekapJuaraView> {
   const matches = loadMatches(database, tournament.id)
   const { sides } = bracketResolver(matches)
@@ -167,11 +143,6 @@ export function getRekapJuara(kelasId: number, tournamentId: number, database: D
   return rekap
 }
 
-/* ------------------------------------------------------------------------- */
-/* rekap-medali                                                               */
-/* ------------------------------------------------------------------------- */
-
-/** Extract the athlete from a juara entry (`{isBye:true}` carries no medal). */
 function medalistOf(entry: JuaraEntry): PesilatSnapshot | null {
   return 'isBye' in entry.pesilat ? null : entry.pesilat
 }
@@ -181,10 +152,7 @@ interface KontingenRow {
   nama: string
 }
 
-/** `SELECT id, nama FROM kontingen WHERE tournament_id = ? ORDER BY nama ASC`. */
 function listKontingenForTournament(tournamentId: number, database: Db): KontingenRow[] {
-  // Use the repos list then re-order exactly like the legacy ORDER BY (the
-  // shared repos helper sorts by id for other screens).
   return listKontingen(tournamentId, database)
     .map((row) => ({ id: row.id, nama: row.nama }))
     .sort((a, b) => (a.nama === b.nama ? 0 : a.nama > b.nama ? 1 : -1))
@@ -199,9 +167,6 @@ function pushMedal(
 ): void {
   const entry = rekapList[String(kontingenId)]
   if (!entry) {
-    // Legacy: `rekapList[kontingen_id].medali.push(...)` -> TypeError -> 500.
-    // This happens in the seeded DB (gold medalist's kontingen belongs to the
-    // deleted tournament 3); the fixture records the 500, so keep failing loudly.
     const kontingen = findKontingenForError(kontingenId, database)
     throw new RekapMedaliError(
       'KONTINGEN_NOT_FOUND',
@@ -215,11 +180,6 @@ function findKontingenForError(kontingenId: number, database: Db): string | null
   return findKontingen(kontingenId, database)?.nama ?? null
 }
 
-/**
- * `RekapService.getRekapMedali` — see the module header for the one preserved
- * failure mode.
- */
-/** Negative column ids keep Seni categories distinct from Tanding classes. */
 function addSeniMedals(
   tournamentId: number, database: Db, columns: RekapMedaliKelasRow[],
   medals: Record<string, RekapMedaliEntry>,
@@ -330,9 +290,6 @@ export function getRekapMedali(tournamentId: number, database: Db = appDb(), sen
 
   const pending = addSeniMedals(tournamentId, database, kelasList, rekapList)
 
-  // Aggregate exactly like `RekapService.js:202-236`: `total` is the plain sum
-  // (no weighting), `jumlahPerKelas` always gets an entry per class (legacy
-  // `_.countBy([])` returns `{}`, which is truthy).
   for (const kontingen of kontingenList) {
     const entry = rekapList[String(kontingen.id)]!
     const group: Record<string, number> = {}
@@ -359,11 +316,6 @@ export function getRekapMedali(tournamentId: number, database: Db = appDb(), sen
   return { tournament, kelasList, kontingenList, rekapList, pending }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Screen payloads (`/api/turnamen/:tid/recaps/*`)                            */
-/* ------------------------------------------------------------------------- */
-
-/** The tournament header both recap screens use (same projection as jadwal). */
 function tournamentHeader(row: Tournament) {
   return {
     id: row.id,
@@ -375,10 +327,6 @@ function tournamentHeader(row: Tournament) {
   }
 }
 
-/**
- * A `JuaraEntry` -> the printable cell. The `{isBye}` sentinel carries no
- * athlete and prints as an empty cell; both map to `null` so the screen renders `-`.
- */
 function projectJuara(entry: JuaraEntry | undefined): JuaraAthlete | null {
   if (!entry) return null
   const peserta = entry.pesilat
@@ -389,7 +337,6 @@ function projectJuara(entry: JuaraEntry | undefined): JuaraAthlete | null {
   }
 }
 
-/** Juara screen: one block per class owning a match, in `getKelasList` (first-match) order. */
 export function rekapJuaraScreen(database: Db, tournament: Tournament): RekapJuaraScreen {
   const kelasList = getKelasList(tournament.id, database)
   const juaraByKelas = rekapJuaraByKelas(tournament, database)
@@ -413,10 +360,6 @@ export function rekapJuaraScreen(database: Db, tournament: Tournament): RekapJua
   })
 }
 
-/**
- * Medali screen. Missing per-class counters become `null`; every class always
- * gets a triple.
- */
 export function rekapMedaliScreen(database: Db, tournament: Tournament, seniOnly = false): RekapMedaliScreen {
   const rekap = getRekapMedali(tournament.id, database, seniOnly)
 

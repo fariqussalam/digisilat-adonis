@@ -1,13 +1,4 @@
 import { getTemplateBagan } from './bracket'
-/**
- * Draws (`undian`): shuffle the athletes of one class or seni category and
- * number them, lock the draw and export Excel workbooks in memory.
- *
- * Choices that differ from the old app:
- * - A redraw replaces the old draw rows, so no athlete is left behind from an
- *   earlier draw. A redraw is refused once the schedule is generated.
- * - A locked draw is not redrawn.
- */
 
 import { and, asc, eq } from 'drizzle-orm'
 
@@ -44,10 +35,6 @@ import {
   type UndianTournament,
 } from '../../shared/undian'
 
-/* ------------------------------------------------------------------------- */
-/* Errors                                                                     */
-/* ------------------------------------------------------------------------- */
-
 type UndianErrorCode = 'NOT_FOUND' | 'KELAS_NOT_FOUND' | 'KATEGORI_NOT_FOUND' | 'INVALID_PARAMS'
 
 export class UndianError extends Error {
@@ -60,18 +47,8 @@ export class UndianError extends Error {
   }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Deterministic RNG (tests / reproducible draws)                             */
-/* ------------------------------------------------------------------------- */
-
-/** Injectable random source: returns a float in `[0, 1)`. */
 export type Rng = () => number
 
-/**
- * Mulberry32 — tiny deterministic PRNG for tests. The production draw uses
- * `Math.random`; tests inject `createSeededRng(n)` so the
- * bracket matrix is reproducible.
- */
 export function createSeededRng(seed: number): Rng {
   let state = seed >>> 0
   return () => {
@@ -83,11 +60,6 @@ export function createSeededRng(seed: number): Rng {
   }
 }
 
-/**
- * Durstenfeld / Fisher–Yates shuffle, in place, exactly like
- * `UndianService.js:106-114` (iterate from the end, swap with
- * `floor(rng() * (i + 1))`).
- */
 export function shuffleArray<T>(array: T[], rng: Rng = Math.random): T[] {
   for (let i = array.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))
@@ -98,32 +70,20 @@ export function shuffleArray<T>(array: T[], rng: Rng = Math.random): T[] {
   return array
 }
 
-/* ------------------------------------------------------------------------- */
-/* Draw / redraw                                                              */
-/* ------------------------------------------------------------------------- */
-
 interface DrawParams {
-  /** `kelas.id` for tanding, `kategori_seni.id` for seni. */
   kategori: string | number | null
-  /** `"tanding"` selects the tanding path, anything else the seni path. */
   type: string | null
 }
 
 interface DrawOptions {
-  /** RNG injection; defaults to `Math.random`. */
   rng?: Rng
   database?: Db
 }
 
 interface DrawResult {
-  /** Success flag; the route redirects on its own. */
   success: true
 }
 
-/**
- * `UndianService.undi` — one random permutation, `nomor_undian = i+1`.
- * A locked draw is left untouched (deviation 2 in the header).
- */
 export function drawUndian(
   params: DrawParams,
   tournament: Pick<Tournament, 'id'>,
@@ -224,22 +184,15 @@ function drawSeni(
   )
 }
 
-/** `UndianController.kunciUndian` — lock + the redirect id the handler needs. */
 export function lockUndian(id: number, database: Db = appDb()): Undian {
   const undian = findUndian(id, database)
   if (!undian) throw new UndianError('NOT_FOUND', `undian ${id} not found`)
   return setUndianLocked(undian.id, true, database) ?? undian
 }
 
-/* ------------------------------------------------------------------------- */
-/* Page locals                                                                */
-/* ------------------------------------------------------------------------- */
-
-/** `PesilatService.getPesilatTanding` shape used by the draw table. */
 interface DrawPesilatRow extends Pesilat {
   kelas: Kelas | null
   kontingen: { id: number; created_at: string | null; updated_at: string | null; nama: string; tournament_id: number | null } | null
-  /** Draw number, or `'-'` when the athlete has no slot. */
   nomor_undian?: number | '-'
 }
 
@@ -273,13 +226,6 @@ function asId(value: string | number | null | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 
-/**
- * `UndianController.tanding` locals.
- *
- * - no `kelas` query -> `{kelasList}` only;
- * - class selected but without a draw -> `{kelasList, kelas, pesilatList,
- *   undian:null, pesilatNamaList, jumlahPeserta}. After a draw each athlete has a number.
- */
 export function getUndianTandingPage(
   tournamentId: number,
   kelasQuery: string | number | null | undefined,
@@ -323,7 +269,6 @@ export function getUndianTandingPage(
   return page
 }
 
-/** `UndianController.seni` locals — same branches as the tanding page. */
 export function getUndianSeniPage(
   tournamentId: number,
   kategoriQuery: string | number | null | undefined,
@@ -371,16 +316,6 @@ export function getUndianSeniPage(
   return page
 }
 
-/* ------------------------------------------------------------------------- */
-/* `collectPesertaUndian` (xlsx export + bracket-info)                        */
-/* ------------------------------------------------------------------------- */
-
-/**
- * Row shape for the xlsx and the bracket: `{pesilat_id, nomor_undian, nama,
- * kontingen}` where `kontingen` is the **name** string. For a seni draw,
- * `pesilat_id` carries the `pesilat_seni` id (the xlsx and bracket code only
- * read `nama`, `kontingen` and `nomor_undian`).
- */
 interface CollectedPeserta {
   pesilat_id: number
   nomor_undian: number
@@ -410,10 +345,6 @@ export function collectPesertaUndian(
     return [{ pesilat_id: pesilat.id, nomor_undian: peserta.nomor_undian, nama: pesilat.nama ?? '', kontingen: pesilat.kontingen?.nama ?? null }]
   })
 }
-
-/* ------------------------------------------------------------------------- */
-/* XLSX export                                                                */
-/* ------------------------------------------------------------------------- */
 
 interface UndianExport extends BracketXlsxResult {
   undian: Undian
@@ -459,17 +390,6 @@ export async function exportUndianXlsx(
   return { ...result, undian, kelas, tournament }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Undian resource API (`/turnamen/:tid/draws/*`)                             */
-/* ------------------------------------------------------------------------- */
-
-/*
- * Every function takes the tournament the URL names. The HTTP preconditions
- * live here: the class/category must belong to that tournament, and a draw
- * must belong to it before it is locked or exported (so ids cannot cross
- * tournaments).
- */
-
 function undianTournament(tournament: Tournament): UndianTournament {
   return { id: tournament.id, nama: tournament.nama }
 }
@@ -491,11 +411,6 @@ function projectUndian(row: Undian | null | undefined): UndianTandingScreen['und
   }
 }
 
-/**
- * `GET /draws/tanding?kelas=`. Every optional field is copied only when the
- * domain set it, so the React screen can tell "no class selected" (missing
- * `pesilatList`) from "class selected, zero athletes" (`pesilatList: []`).
- */
 export function undianTandingScreen(
   database: Db,
   tournament: Tournament,
@@ -524,7 +439,6 @@ export function undianTandingScreen(
   })
 }
 
-/** `GET /draws/seni?kategori=`: same branches as the tanding screen. */
 export function undianSeniScreen(
   database: Db,
   tournament: Tournament,
@@ -563,7 +477,6 @@ export function undianSeniScreen(
   })
 }
 
-/** `POST /draws`: randomise one class/category (redraw) and return its undian row. */
 export function runDraw(database: Db, tournament: Tournament, body: DrawBody): UndianResource {
   if (
     (body.type === 'tanding' && tournament.jadwal_generated) ||
@@ -603,7 +516,6 @@ export function runDraw(database: Db, tournament: Tournament, body: DrawBody): U
   return toResource(undian)
 }
 
-/** `POST /draws/:id/lock`: lock the draw and return it (idempotent). */
 export function lockDraw(database: Db, tournament: Tournament, id: number): UndianResource {
   const undian = requireOwnedUndian(database, id, tournament.id)
   try {
@@ -645,7 +557,6 @@ function toResource(undian: {
     is_locked: undian.is_locked,
   }
 }
-
 
 function mapUndianError(error: unknown): unknown {
   if (error instanceof UndianError) {

@@ -15,10 +15,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [pesertaOpen, setPesertaOpen] = useState(false)
 
-  /** Legacy `{{ url.includes(segment) ? 'active' : '' }}`. */
   const isActive = (segment: string) => pathname.includes(segment)
 
-  // Legacy sidebar conditionals: both schedule flags must be 1 for Rekap.
   const jadwalGenerated = tournament?.jadwal_generated === 1
   const jadwalSeniGenerated = tournament?.jadwal_seni_generated === 1
 
@@ -205,7 +203,6 @@ interface SidebarLinkProps {
   active: boolean
 }
 
-/** One `li.sidebar-item > a.sidebar-link` entry, exactly like the legacy list. */
 function SidebarLink({ to, icon, label, active }: SidebarLinkProps) {
   return (
     <li className={active ? 'sidebar-item active' : 'sidebar-item'}>

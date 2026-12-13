@@ -1,10 +1,3 @@
-/**
- * Test-only environment for the browser runner and its workers, mirroring
- * tests/setup.ts: a throwaway APP_KEY and private DB/export paths, so
- * importing app modules can never touch data/digisilat.sqlite. Each test's
- * server gets its own paths from tests/support/server.ts.
- * Import this before any app module.
- */
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

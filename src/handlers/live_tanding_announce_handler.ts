@@ -3,7 +3,6 @@ import { broadcastMatchState } from '../realtime/broadcast'
 import type { TournamentContext } from '../routes/context'
 import { pengumumanPemenangBaru, requireTandingInTournament } from '../service/tanding'
 
-/** POST /api/turnamen/:tid/live/tanding/announce — the dewan announces the winner of a match. */
 export function liveTandingAnnounceHandler({ db, tournament, body }: TournamentContext & {
   body: {
     pertandingan_id: number

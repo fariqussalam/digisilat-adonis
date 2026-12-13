@@ -5,17 +5,6 @@ import { LiveModal, SeniError, SeniLiveAlert, SeniLoading } from './parts'
 
 const TYPE_LABEL = { tunggal: 'Tunggal', ganda: 'Ganda', regu: 'Regu' } as const
 
-/**
- * `/turnamen/:tid/seni/pool/:nomor/timer` — the operator clock for all three types.
- *
- * Port of `seni/{tunggal,ganda,regu}/timer.edge` + `*-timer.js`: count-**up**
- * clock, START/PAUSE, RESET behind the "Konfirmasi Reset" dialog. Only
- * `timer-command` is emitted and nothing is listened to; seni `stop` carries the
- * elapsed whole seconds (`{command:'stop', countdown: elapsed}`), unlike tanding.
- *
- * The clock stays hidden in the markup exactly like the legacy page
- * (`*.timer.edge:17`); showing it is a separate product decision (spec §9.3).
- */
 export function SeniTimer() {
   const params = useParams({ strict: false }) as { nomor?: string }
   const nomorPool = params.nomor ?? ''

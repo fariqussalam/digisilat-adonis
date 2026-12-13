@@ -1,4 +1,3 @@
-/** Category mutations for the tournament in the URL. */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { KategoriType, KategoriWriteBody } from '@shared/kategori'
 import { api, unwrap } from '../../lib/eden'

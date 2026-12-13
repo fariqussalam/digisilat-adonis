@@ -1,13 +1,3 @@
-/**
- * Shared browser-test fixtures.
- *
- * `app` boots the real `src/native.ts` on a fresh disposable database for each
- * test: `seeded` uses the fictional example tournament (Piala Contoh, id 5),
- * `empty` starts from bare migrations. Choose with
- * `test.use({ appData: 'empty' })`. `baseURL` follows the app, so
- * `page.goto('/turnamen/5/kategori')` works. The tournament is always part of
- * the path: there is no "active" tournament to set up first.
- */
 import './env'
 import { test as base, expect, type Page } from '@playwright/test'
 import {
@@ -24,25 +14,18 @@ export interface ApiCall {
 
 export interface App {
   readonly baseUrl: string
-  /** Temp directory owned by this test (database, uploads, scratch files). */
   readonly dir: string
-  /** Direct API command: test setup, not UI. Paths include `/api/turnamen/:tid`. */
   command(method: string, path: string, body?: unknown): Promise<Response>
-  /** `command` that throws on a non-2xx answer and returns the JSON body. */
   json<T = any>(method: string, path: string, body?: unknown): Promise<T>
-  /** GET JSON from the API. */
   get<T = any>(path: string): Promise<T>
 }
 
 interface Fixtures {
   appData: 'seeded' | 'empty'
   app: App
-  /** Every `/api/` response the default page saw, in order. */
   apiCalls: ApiCall[]
-  /** Uncaught page errors on the default page; asserted empty after each test. */
   pageErrors: string[]
 }
-
 
 export const test = base.extend<Fixtures>({
   appData: ['seeded', { option: true }],
@@ -113,7 +96,6 @@ export const test = base.extend<Fixtures>({
 
 export { expect }
 
-/** Wait until a matching API call has been observed. */
 export async function expectCall(calls: ApiCall[], method: string, url: string | RegExp, status = 200) {
   await expect
     .poll(() =>
@@ -128,7 +110,6 @@ export async function expectCall(calls: ApiCall[], method: string, url: string |
     .toBe(true)
 }
 
-/** The DataTable row that holds the `Edit <name>` link. */
 export function rowOf(page: Page, name: string) {
   return page.getByRole('row').filter({ has: page.locator(`[aria-label="Edit ${name}"]`) })
 }

@@ -1,28 +1,3 @@
-/**
- * Seni (`data-pertandingan-seni`) payload composer.
- *
- * Same contract as the tanding composer: the legacy document is rebuilt from
- * normalised rows instead of being served from the stale `data_pertandingan`
- * blob. Legacy read path = `SeniService.getPertandinganData` (audit 04 §6):
- *
- *   - `pesilat` is the **full `pesilat_seni` row** plus `kategori_seni` and
- *     kontingen rows of the match's own tournament.
- *   - `kategori` is the full `kategori_seni` row (note: field name is
- *     `kategori`, not `kategori_seni`);
- *   - `nomor_pool` / `nomor_penampil` / `tanggal_pertandingan` are re-attached
- *     from the match row (the blob copies were stale);
- *   - `dewanJuri` is keyed by the strings `"1"`…`"5"`; TUNGGAL/REGU carry
- *     `daftarNilai`/`pengurangan`/`hukuman`/`kemantapan`, GANDA carries the
- *     seven positive `nilaiHukuman` counters plus the three component scores;
- *   - uninitialised matches (`data_pertandingan` was NULL / `""` / `{}`) emit
- *     **only** the five re-attached keys — this is the exact captured shape of
- *     `legacy/fixtures/services/seni-pertandingan-data-5.json`, a known-broken
- *     seeded match (audit 04 §9.3). Such rows are imported with
- *     `is_initialised = 0`; nothing pretends they have a score tree.
- *
- * The five-juror drop-high/drop-low aggregate (456 / 216 fixtures) is exported
- * as `hitungSkorSeni` so the seni live/publish phase shares one implementation.
- */
 import type { Db } from '../db/client'
 import { db as appDb } from '../db/client'
 import {
@@ -33,10 +8,6 @@ import {
 } from '../db/repos'
 import type { KategoriSeni, PertandinganSeni, SeniPenilaian } from '../db/schema'
 import type { KontingenSnapshot } from './tanding-payload'
-
-/* ------------------------------------------------------------------------- */
-/* Payload types                                                              */
-/* ------------------------------------------------------------------------- */
 
 interface KategoriSnapshot {
   id: number
@@ -74,7 +45,6 @@ interface HukumanEntry {
   nilai: number
 }
 
-/** The seven GANDA penalty counters, in the frozen template order. */
 export const GANDA_HUKUMAN_KEYS = [
   'keluar-garis',
   'senjata-jatuh',
@@ -128,10 +98,6 @@ export interface SeniPayload {
   dewanJuri?: Record<string, SeniJuri>
 }
 
-/* ------------------------------------------------------------------------- */
-/* Server templates (legacy `nilaiTunggalTemplate` / `nilaiReguTemplate`)     */
-/* ------------------------------------------------------------------------- */
-
 const TUNGGAL_NILAI = [7, 6, 5, 7, 6, 8, 11, 7, 6, 12, 6, 5, 5, 9] as const
 const REGU_NILAI = [9, 9, 10, 9, 7, 8, 9, 11, 9, 4, 8, 7] as const
 
@@ -142,10 +108,6 @@ export function daftarNilaiTunggal(): JurusNilai[] {
 export function daftarNilaiRegu(): JurusNilai[] {
   return REGU_NILAI.map((jumlahNilai, index) => ({ nomorJurus: index + 1, jumlahNilai }))
 }
-
-/* ------------------------------------------------------------------------- */
-/* Snapshot builders                                                          */
-/* ------------------------------------------------------------------------- */
 
 function kategoriSnapshot(row: KategoriSeni | null | undefined): KategoriSnapshot | null {
   if (!row) return null
@@ -188,11 +150,6 @@ function pesilatSeniSnapshot(
   }
 }
 
-/**
- * Legacy `getTipeSeni`: exact uppercase `jenis` is authoritative; otherwise the
- * name is sniffed and everything except "tunggal" collapses to ganda (the
- * comma-operator bug). Kept as a fallback only — the clean schema forbids NULL.
- */
 function tipeSeni(
   kategori: { jenis?: string | null; nama?: string | null } | null | undefined,
 ): 'tunggal' | 'ganda' | 'regu' {
@@ -206,15 +163,10 @@ function tipeSeni(
   return 'ganda'
 }
 
-/* ------------------------------------------------------------------------- */
-/* Score rows -> dewanJuri                                                    */
-/* ------------------------------------------------------------------------- */
-
 function byPosisi<T extends { posisi: number }>(rows: T[]): T[] {
   return [...rows].sort((a, b) => a.posisi - b.posisi)
 }
 
-/** Build the legacy `dewanJuri` tree from normalised `seni_penilaian` rows. */
 function buildSeniDewanJuri(
   rows: SeniPenilaian[],
   jenis: 'tunggal' | 'ganda' | 'regu',
@@ -271,10 +223,6 @@ function buildSeniDewanJuri(
   return out
 }
 
-/* ------------------------------------------------------------------------- */
-/* Drop-high / drop-low aggregation (legacy `getSkorSeni` / `getSkorGanda`)   */
-/* ------------------------------------------------------------------------- */
-
 export function totalNilaiJuri(juri: SeniJuri, jenis?: 'tunggal' | 'ganda' | 'regu'): number {
   if ('daftarNilai' in juri) {
     // base + pengurangan per jurus, summed; then sanctions + kemantapan.
@@ -323,10 +271,6 @@ function juriMin(
   throw new Error('seni payload has fewer than two jurors')
 }
 
-/**
- * Legacy aggregate: drop the single highest and single lowest juror total, no
- * averaging/rounding (audit 04 §3.5). Tunggal fixture = 456, ganda = 216.
- */
 export function hitungSkorSeni(
   dewanJuri: Record<string, SeniJuri>,
   jenis: 'tunggal' | 'ganda' | 'regu',
@@ -346,10 +290,6 @@ export function hitungSkorSeni(
   }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Composer                                                                   */
-/* ------------------------------------------------------------------------- */
-
 export function seniPayload(pertandinganSeniId: number, database: Db = appDb()): SeniPayload | null {
   const match = findPertandinganSeni(pertandinganSeniId, database)
   if (!match) return null
@@ -361,8 +301,6 @@ export function seniPayloadForMatch(match: PertandinganSeni, database: Db = appD
   const pesilat = pesilatSeniSnapshot(match.pesilat_seni_id, database)
   const kategori = kategoriSnapshot(kategoriRow)
 
-  // Uninitialised match: the legacy payload is only the re-attached fields.
-  // (captured: legacy/fixtures/services/seni-pertandingan-data-5.json)
   if (!match.is_initialised) {
     return {
       pesilat,
@@ -391,7 +329,6 @@ export function seniPayloadForMatch(match: PertandinganSeni, database: Db = appD
     skorAkhir = hitungSkorSeni(dewanJuri, jenis)
   }
 
-  // Key order mirrors the legacy init/read path (audit 04 §6/§9.5).
   return {
     id: match.id,
     nomor_pool: match.nomor_pool,

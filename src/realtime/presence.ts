@@ -1,12 +1,3 @@
-/**
- * Realtime v2 presence — who is connected to a match right now.
- *
- * A dewan screen needs to know whether all five judge tablets (or only four)
- * are on the match (docs/REALTIME_V2.md §1/§4). Presence is derived from the
- * namespace's live sockets, deduplicated by `(role, judgeNo)` so two tabs of the
- * same judge or three display screens count once, and emitted to the match room
- * whenever a socket joins or leaves.
- */
 import type {
   LivePresence,
   LivePresenceEntry,
@@ -14,10 +5,8 @@ import type {
   LiveSocketData,
 } from '../../shared/realtime'
 
-/** Order roles the way an operator reads them (dewan first, displays last). */
 const ROLE_ORDER: readonly LiveRole[] = ['admin', 'dewan', 'juri', 'timer', 'display']
 
-/** Anything with `socket.data` — keeps this module free of the socket.io types. */
 export interface PresenceSocket {
   readonly data: Pick<LiveSocketData, 'matchId' | 'role' | 'judgeNo'>
 }
@@ -28,10 +17,6 @@ function compareEntries(left: LivePresenceEntry, right: LivePresenceEntry): numb
   return (left.judgeNo ?? 0) - (right.judgeNo ?? 0)
 }
 
-/**
- * Connected roles/judges of one match. Stable order (role, then judge number),
- * no duplicates for the same role+judge pair.
- */
 export function collectLivePresence(
   matchId: number,
   sockets: Iterable<PresenceSocket>,

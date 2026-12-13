@@ -21,16 +21,6 @@ const COUNTED_PENALTIES = [
 
 type ComponentState = 'no-state' | 'teknik-serang-bela' | 'kekompakan' | 'penghayatan'
 
-/**
- * Ganda judge pad, port of `ganda/juri.edge` + `ganda-juri.js`.
- *
- * The three components are typed into a selected state column and emitted on
- * ENT (`input-skor-ganda {nilai, kategoriNilai}`). Every penalty click emits
- * `input-skor-hukuman-ganda {kategori}`; the payload's positive counters drive
- * the display, so repeated events no longer need the legacy DOM bookkeeping.
- * `w-5`/`w-10` have no counter cell on this page (only the `faktor-waktu` label),
- * exactly like the frozen template.
- */
 export function SeniJuriGanda({
   pertandinganId,
   nomorJuri,
@@ -57,8 +47,6 @@ export function SeniJuriGanda({
     if (disqualified) setDisOpen(true)
   }, [disqualified])
 
-  // Legacy `renderHukuman` labels `faktor-waktu` with the first positive time
-  // category it meets in payload order (w-5 before w-10); derive it, no shadow.
   const penaltyLabel: 'w-5' | 'w-10' | 0 =
     (data?.nilaiHukuman['w-5'] ?? 0) > 0
       ? 'w-5'

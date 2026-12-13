@@ -2,20 +2,15 @@ import Modal from 'react-bootstrap/Modal'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 
-/** Shared controls for the schedule screens. */
-
-/** First value of a query-string parameter, or `null`. */
 export function queryValue(name: string): string | null {
   if (typeof window === 'undefined') return null
   return new URLSearchParams(window.location.search).get(name)
 }
 
-/** Legacy `{{ value ? value : "-" }}` for the schedule cells. */
 export function orDash(value: string | number | null | undefined): string {
   return value === null || value === undefined || value === '' ? '-' : String(value)
 }
 
-/** `Memuat…` line used while the screen payload is in flight. */
 export function ScreenLoading() {
   return <p className="mb-0">Memuat…</p>
 }
@@ -26,7 +21,6 @@ interface ScreenErrorProps {
   retrying: boolean
 }
 
-/** Error card with the retry action used by every screen in this area. */
 export function ScreenError({ message, onRetry, retrying }: ScreenErrorProps) {
   return (
     <div className="alert alert-danger" role="alert">
@@ -46,7 +40,6 @@ export function ScreenError({ message, onRetry, retrying }: ScreenErrorProps) {
   )
 }
 
-/** Compact inline action error (start/stop/assign failures). */
 export function ActionError({ message }: { message: string | null }) {
   if (!message) return null
   return (
@@ -59,12 +52,10 @@ export function ActionError({ message }: { message: string | null }) {
 interface ScheduleAction {
   busy: boolean
   error: string | null
-  /** Resolves `true` when the POST succeeded (the page then reloads). */
   run: (send: () => Promise<unknown>) => Promise<boolean>
   clearError: () => void
 }
 
-/** Start or stop a match and reload its schedule after success. */
 export function useScheduleAction(): ScheduleAction {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -95,12 +86,6 @@ interface ScheduleDialogProps {
   onSubmit: (values: Record<string, string>) => void
 }
 
-/**
- * Bootstrap modal replacing `vex.dialog.open`. The legacy dialogs used the
- * default vex buttons (`OK`/`Cancel`) and a small custom field wrapper; the
- * markup below keeps the form field names and labels, which are the contract
- * with the handlers.
- */
 export function ScheduleDialog({
   title,
   children,

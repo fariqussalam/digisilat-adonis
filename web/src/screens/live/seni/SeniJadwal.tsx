@@ -3,22 +3,6 @@ import type { SeniJadwalRow } from '@shared/jadwal'
 import { DataTable, type TableColumn } from '../../../components/DataTable'
 import { useSeniJadwalQuery } from '../../../features/schedules/queries'
 
-/**
- * Read-only seni pool schedule — the React port of `seni/jadwal.edge`.
- *
- * Two routes share it:
- *
- * - `/turnamen/$tid/pertandingan/lihat-jadwal/pool/$nomorPool` (print view): the
- *   pool number comes from the route param and the table is exactly the legacy
- *   `Kategori | Nama | Kontingen | Nomor Penampil` table;
- * - `/turnamen/$tid/seni/jadwal` (arena layout, no pool segment): the server
- *   returns the unfiltered list; `?pool=2` narrows it without adding a route.
- *
- * No socket: the rows are already sorted by the domain builder (category id,
- * then the *string* `nomor_penampil`). The grid uses the shared `DataTable`
- * (legacy `ordering:false` / `lengthChange:false` ⇒ non-sortable columns and no
- * rows-per-page selector); the score grids elsewhere stay plain tables.
- */
 export function SeniJadwal() {
   const params = useParams({ strict: false }) as { nomorPool?: string }
   const search = useSearch({ strict: false }) as { pool?: unknown }

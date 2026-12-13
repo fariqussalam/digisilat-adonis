@@ -1,7 +1,3 @@
-/**
- * Temporary page used by the migration scaffold. Every route exists before its
- * screen is ported; an agent replaces the stub with the real implementation.
- */
 export function Placeholder({ title, note }: { title: string; note?: string }) {
   return (
     <div className="container-fluid p-0">

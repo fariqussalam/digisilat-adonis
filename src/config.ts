@@ -26,15 +26,12 @@ export const config = {
   port: int('PORT', 3333),
   appKey: required('APP_KEY'),
 
-  /** Timestamps are written as `YYYY-MM-DD HH:mm:ss` in this zone, exactly like legacy. */
   timezone: 'Asia/Jakarta',
-
 
   limits: {
     bodyMaxBytes: 20 * 1024 * 1024,
   },
 
-  /** Legacy scoring constants (audit 03 §1.2, audit 04 §3). */
   scoring: {
     tandingRounds: 3,
     judges: 5,

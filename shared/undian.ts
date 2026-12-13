@@ -1,27 +1,7 @@
-/**
- * Undian (`/turnamen/:tid/undian/tanding`, `.../undian/seni`, `.../undian/bagan`)
- * contracts shared by the API routes and the React screens.
- *
- * The DTOs are the page locals the screens render, with three
- * deliberate projections:
- * - the selected filter is the raw query string (compared with the option ids
- *   as strings);
- * - athlete rows only expose the fields the table and the bracket use
- *   (`nomor_undian` is normalised to a draw number or `'-'`, and relation rows
- *   shrink to `{id, nama}` / `{id, nama, jenis}`);
- * - the optional fields are *branch-dependent*, so the React screen can tell
- *   "class not picked" (`pesilatList` missing) from "class picked but empty"
- *   (`pesilatList: []`).
- */
 import { z } from 'zod'
 import { apiResponseSchema } from './http'
 import { kategoriSeniJenisSchema } from './kategori'
 
-/* ------------------------------------------------------------------------- */
-/* Shared projections                                                         */
-/* ------------------------------------------------------------------------- */
-
-/** The tournament in the URL, as far as these screens render it. */
 const undianTournamentSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -29,32 +9,24 @@ const undianTournamentSchema = z.strictObject({
 
 export type UndianTournament = z.infer<typeof undianTournamentSchema>
 
-/** One `kelas` dropdown option (`value=k.id`, label `k.nama`). */
 const undianKelasOptionSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
 })
 
-/** One `kategori_seni` dropdown option (`jenis` is kept for parity). */
 const undianKategoriSeniOptionSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
   jenis: kategoriSeniJenisSchema,
 })
 
-/** The `kelas`/`kategori_seni` relation a table row prints. */
 const undianRelationSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
 })
 
-/**
- * `peserta.nomor_undian`: the draw number, or `'-'` when the athlete has no
- * slot or no draw row exists.
- */
 const undianNomorSchema = z.union([z.number().int(), z.literal('-')])
 
-/** The draw row projection (no timestamps). */
 const undianRowSchema = z.strictObject({
   id: z.number().int(),
   type: z.enum(['tanding', 'seni']),
@@ -65,14 +37,6 @@ const undianRowSchema = z.strictObject({
   is_locked: z.number().int().min(0).max(1),
 })
 
-/* ------------------------------------------------------------------------- */
-/* Tanding draw page                                                        */
-/* ------------------------------------------------------------------------- */
-
-/**
- * One row of the `Daftar Pesilat` table. `kelas`/`kontingen` are nullable
- * because a relation can dangle in seeded data.
- */
 const undianTandingPesilatSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -83,15 +47,6 @@ const undianTandingPesilatSchema = z.strictObject({
 
 export type UndianTandingPesilat = z.infer<typeof undianTandingPesilatSchema>
 
-/**
- * Page locals of `UndianController.tanding`.
- *
- * Branch contract (mirrors `getUndianTandingPage`):
- * - no `kelas`: `{ tournament, kelasList }`;
- * - `kelas` picked: adds `kelas`, `pesilatList`, `undian` (null when there is
- *   no draw row), `pesilatNamaList`, `jumlahPeserta`;
- * - after a draw, each athlete has a draw number.
- */
 export const undianTandingPageSchema = z.strictObject({
   tournament: undianTournamentSchema,
   kelasList: z.array(undianKelasOptionSchema),
@@ -104,11 +59,6 @@ export const undianTandingPageSchema = z.strictObject({
 
 export type UndianTandingPage = z.infer<typeof undianTandingPageSchema>
 
-/* ------------------------------------------------------------------------- */
-/* Seni draw page                                                          */
-/* ------------------------------------------------------------------------- */
-
-/** One row of the seni draw table (`nama` is nullable in the schema). */
 const undianSeniPesilatSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string().nullable(),
@@ -119,7 +69,6 @@ const undianSeniPesilatSchema = z.strictObject({
 
 export type UndianSeniPesilat = z.infer<typeof undianSeniPesilatSchema>
 
-/** Page locals of `UndianController.seni` (same branches as tanding). */
 export const undianSeniPageSchema = z.strictObject({
   tournament: undianTournamentSchema,
   kategoriSeniList: z.array(undianKategoriSeniOptionSchema),
@@ -132,13 +81,8 @@ export const undianSeniPageSchema = z.strictObject({
 
 export type UndianSeniPage = z.infer<typeof undianSeniPageSchema>
 
-/* ------------------------------------------------------------------------- */
-/* Typed draw API (`/api/turnamen/:tid/draws`)                                */
-/* ------------------------------------------------------------------------- */
-
 const undianTypeSchema = z.enum(['tanding', 'seni'])
 
-/** `POST .../draws` — randomise one class/category of the tournament in the URL. */
 export const drawBodySchema = z.strictObject({
   type: undianTypeSchema,
   kategori_id: z.number().int().positive(),
@@ -146,7 +90,6 @@ export const drawBodySchema = z.strictObject({
 
 export type DrawBody = z.infer<typeof drawBodySchema>
 
-/** One undian row, enough for the screen to navigate after locking. */
 const undianResourceSchema = z.strictObject({
   id: z.number().int(),
   type: undianTypeSchema,

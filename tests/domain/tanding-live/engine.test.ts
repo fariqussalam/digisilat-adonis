@@ -1,18 +1,4 @@
 import { addTandingBracket } from '../../db/helpers'
-/**
- * Tanding live engine tests (P4) — scoring math, last-entry deletion, round
- * clamping, match lifecycle, winner announcements and the lost-update fix,
- * exercised against the normalised `tanding_penilaian` rows of a disposable copy
- * of the golden seed.
- *
- * Domain vectors from `docs/audit/03-tanding-engine.md` §9:
- *  - entries are one `nilai` object (a 1+3 combo is a single 4-point entry),
- *  - per-round/grand totals are plain signed sums (penalties negative),
- *  - `hapus-skor` removes the *last* `(juri, ronde, sudut)` entry, twice removes
- *    two,
- *  - `kontrol-ronde` 0 → 1 and 4 → 3,
- *  - winner announcement feeds the next bracket round through `pemenang`.
- */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { openDatabase, type DatabaseHandle } from '../../../src/db/client'
 import {
@@ -57,7 +43,6 @@ function db(): DatabaseHandle['db'] {
   return handle.db
 }
 
-/** Per-judge per-round signed totals (penalties negative) — the client math. */
 function roundTotal(payload: TandingPayload, juri: number, ronde: number, sudut: 'merah' | 'biru'): number {
   return payload.dewanJuri[String(juri)]!.penilaian
     .filter((nilai) => nilai.ronde === ronde && nilai.sudut === sudut)
@@ -69,10 +54,6 @@ function grandTotal(payload: TandingPayload, juri: number, sudut: 'merah' | 'bir
     .filter((nilai) => nilai.sudut === sudut)
     .reduce((total, nilai) => total + nilai.nilai, 0)
 }
-
-/* ------------------------------------------------------------------------- */
-/* input-skor                                                                 */
-/* ------------------------------------------------------------------------- */
 
 describe('inputSkor — append semantics and scoring math', () => {
   it('appends one Nilai entry per call and keeps insertion order', () => {
@@ -169,10 +150,6 @@ describe('inputSkor — append semantics and scoring math', () => {
   })
 })
 
-/* ------------------------------------------------------------------------- */
-/* hapus-skor                                                                 */
-/* ------------------------------------------------------------------------- */
-
 describe('hapusSkor — removes the LAST matching entry only', () => {
   it('deletes the newest (juri, ronde, sudut) entry, one per call', () => {
     inputSkor(13, 2, { sudut: 'merah', ronde: 1, nilai: 1 }, db())
@@ -206,10 +183,6 @@ describe('hapusSkor — removes the LAST matching entry only', () => {
   })
 })
 
-/* ------------------------------------------------------------------------- */
-/* kontrol-ronde                                                              */
-/* ------------------------------------------------------------------------- */
-
 describe('kontrolRonde — clamp 1..3 and persist the scoring round', () => {
   it('clamps 0 → 1, 4 → 3, keeps 2', () => {
     expect(kontrolRonde(13, 0, db())).toBe(1)
@@ -229,10 +202,6 @@ describe('kontrolRonde — clamp 1..3 and persist the scoring round', () => {
   })
 })
 
-/* ------------------------------------------------------------------------- */
-/* mulai-pertandingan                                                         */
-/* ------------------------------------------------------------------------- */
-
 describe('mulaiPertandingan — arena lifecycle', () => {
   it('starts a match and resets the other BERJALAN match of the arena', () => {
     expect(getPertandinganAktif(1, 5, db())!.id).toBe(18)
@@ -250,7 +219,6 @@ describe('mulaiPertandingan — arena lifecycle', () => {
     setPertandinganStatus(18, 'BERJALAN', db())
     const result = mulaiPertandingan(14, '1', 'BELUM_DIMULAI', db())
     expect(result!.status).toBe('BELUM_DIMULAI')
-    // "Hentikan" only touches the posted match (legacy :34).
     expect(findPertandingan(18, db())!.status).toBe('BERJALAN')
     expect(findPertandingan(14, db())!.status).toBe('BELUM_DIMULAI')
   })
@@ -265,7 +233,6 @@ describe('mulaiPertandingan — arena lifecycle', () => {
     expect(Object.keys(initialised.dewanJuri)).toEqual(['1', '2', '3', '4', '5'])
     expect(initialised.dewanJuri['1']!.penilaian).toEqual([])
 
-    // `isBlank` parity: whitespace and the broken legacy `'{}'` re-initialise.
     updatePertandingan(19, { data_pertandingan: '   ' }, db())
     expect(mulaiPertandingan(19, '1', null, db())!.initialised).toBe(true)
 
@@ -274,7 +241,6 @@ describe('mulaiPertandingan — arena lifecycle', () => {
     const repaired = JSON.parse(findPertandingan(20, db())!.data_pertandingan!) as TandingPayload
     expect(repaired.id).toBe(20)
 
-    // An existing valid blob is left untouched (legacy only initialised blanks).
     const before = findPertandingan(13, db())!.data_pertandingan
     expect(mulaiPertandingan(13, '1', null, db())!.initialised).toBe(false)
     expect(findPertandingan(13, db())!.data_pertandingan).toBe(before)
@@ -289,14 +255,10 @@ describe('mulaiPertandingan — arena lifecycle', () => {
     expect(isBlankPertandinganData(undefined)).toBe(true)
     expect(isBlankPertandinganData('')).toBe(true)
     expect(isBlankPertandinganData('  \n ')).toBe(true)
-    expect(isBlankPertandinganData('{}')).toBe(true) // plan §6 #9 fix
+    expect(isBlankPertandinganData('{}')).toBe(true)
     expect(isBlankPertandinganData('{"id":1}')).toBe(false)
   })
 })
-
-/* ------------------------------------------------------------------------- */
-/* pengumuman-pemenang (legacy JSON API)                                      */
-/* ------------------------------------------------------------------------- */
 
 describe('pengumumanPemenangBaru — live announcement + winner propagation', () => {
   beforeEach(() => {
@@ -432,10 +394,6 @@ describe('pengumumanPemenangBaru — live announcement + winner propagation', ()
   })
 })
 
-/* ------------------------------------------------------------------------- */
-/* Reason canonicalisation                                                    */
-/* ------------------------------------------------------------------------- */
-
 describe('normaliseReason — canonical enum + raw label (audit 03 §8.3.5)', () => {
   it('maps labels case-insensitively and keeps the label verbatim', () => {
     expect(normaliseReason('Menang Angka')).toEqual({
@@ -464,19 +422,11 @@ describe('normaliseReason — canonical enum + raw label (audit 03 §8.3.5)', ()
   })
 })
 
-/* ------------------------------------------------------------------------- */
-/* Reads                                                                      */
-/* ------------------------------------------------------------------------- */
-
 describe('getTandingMatchData', () => {
   it('returns null for an unknown match', () => {
     expect(getTandingMatchData(9999, db())).toBeNull()
   })
 })
-
-/* ------------------------------------------------------------------------- */
-/* Concurrency (lost-update fix)                                              */
-/* ------------------------------------------------------------------------- */
 
 describe('concurrent input-skor — no lost entries (audit 05 §7.2 fix)', () => {
   it('keeps all 10 parallel entries for one match/judge', async () => {

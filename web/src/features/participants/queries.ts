@@ -1,9 +1,3 @@
-/**
- * Participant queries for the tournament in the URL (`/turnamen/$tid/...`).
- *
- * Keys start with the tournament id, so two tournaments never share a cache
- * entry. Each type (`tanding`, `seni`, `official`) has its own subtree.
- */
 import { useQuery } from '@tanstack/react-query'
 import type {
   PesertaOfficialListResponse,
@@ -54,10 +48,6 @@ export function usePesertaOfficialQuery() {
   })
 }
 
-/**
- * Create (`id: null` → `/options`) or edit (`/:id`) payload. The server answers
- * 404 for an edit row that is not in this tournament.
- */
 export function usePesertaFormQuery(type: PesertaType, id: string | null) {
   const tid = useTid()
   return useQuery({
@@ -73,7 +63,6 @@ export function usePesertaFormQuery(type: PesertaType, id: string | null) {
   })
 }
 
-/** Bulk-add options: `tanding` (kelas rows) or `seni` (kategori rows). */
 export function usePesertaGroupFormQuery(type: 'tanding' | 'seni') {
   const tid = useTid()
   return useQuery({

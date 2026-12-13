@@ -1,28 +1,13 @@
-/**
- * Realtime v2 token provider — `GET /api/turnamen/:tid/live/token` plus a per-key cache.
- *
- * The token endpoint mints a capability token for one `(type, matchId, role,
- * judgeNo)` tuple. Tokens live 8 h; the provider keeps one cached entry per key
- * and refetches when less than 5 minutes remain (or when `force` is set, which
- * the socket uses when a reconnect handshake is rejected).
- *
- * No React, no socket.io: the cache is a plain module-level Map so every screen
- * on the page shares it. The clock injection (`now`) keeps it testable.
- */
 import { liveTokenPath, type LiveMatchType, type LiveRole, type LiveTokenResponse } from '@shared/realtime'
 import { api } from '../eden'
 
-/** Refresh the cached token when fewer than this many seconds remain. */
 const LIVE_TOKEN_REFRESH_MARGIN_SECONDS = 5 * 60
 
-/** Cache key parts for one live screen capability. */
 export interface LiveTokenKey {
-  /** Tournament the match belongs to (the token route is scoped to it). */
   tournamentId: number
   type: LiveMatchType
   matchId: number
   role: LiveRole
-  /** 1..5 for `juri`; omitted for every other role. */
   judgeNo?: number
 }
 
@@ -31,33 +16,23 @@ interface LiveTokenProviderOptions {
 }
 
 interface GetLiveTokenOptions {
-  /** Ignore the cached token and mint a fresh one. */
   force?: boolean
 }
 
 interface LiveTokenProvider {
   get: (key: LiveTokenKey, options?: GetLiveTokenOptions) => Promise<LiveTokenResponse>
-  /** Cached response (possibly inside the refresh margin), or `null`. */
   peek: (key: LiveTokenKey) => LiveTokenResponse | null
-  /** Drop one key's cached token, or every key when omitted. */
   invalidate: (key?: LiveTokenKey) => void
 }
 
-/** Stable cache key; `judgeNo` is part of identity for judges. */
 function liveTokenCacheKey(key: LiveTokenKey): string {
   return `${key.tournamentId}:${key.type}:${key.matchId}:${key.role}:${key.judgeNo ?? ''}`
 }
 
-/** `expiresAt` is epoch seconds in the contract; tolerate epoch ms too. */
 function expiresAtMs(response: LiveTokenResponse): number {
   return response.expiresAt > 1e12 ? response.expiresAt : response.expiresAt * 1000
 }
 
-/**
- * `GET /api/turnamen/:tid/live/token`. `judgeNo` is left out for non-juri roles
- * (Eden drops undefined query values). The failure text stays as it was: the
- * socket hook shows it in the live screen's alert.
- */
 async function fetchToken(key: LiveTokenKey): Promise<LiveTokenResponse> {
   const { data, error, status } = await api.turnamen({ tid: key.tournamentId }).live.token.get({
     query: {
@@ -71,7 +46,6 @@ async function fetchToken(key: LiveTokenKey): Promise<LiveTokenResponse> {
   return data.data
 }
 
-/** Build an isolated token cache (the app shares one via `liveTokenProvider`). */
 function createLiveTokenProvider(options: LiveTokenProviderOptions = {}): LiveTokenProvider {
   const now = options.now ?? (() => Date.now())
   const refreshMarginMs = LIVE_TOKEN_REFRESH_MARGIN_SECONDS * 1000
@@ -130,10 +104,8 @@ function createLiveTokenProvider(options: LiveTokenProviderOptions = {}): LiveTo
   }
 }
 
-/** Shared provider used by the hooks (module-level cache per page). */
 const liveTokenProvider: LiveTokenProvider = createLiveTokenProvider()
 
-/** Convenience wrapper around the shared provider. */
 export function getLiveToken(
   key: LiveTokenKey,
   options?: GetLiveTokenOptions,

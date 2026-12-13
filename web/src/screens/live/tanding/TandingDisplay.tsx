@@ -1,21 +1,3 @@
-/**
- * `/turnamen/:tid/tanding/gelanggang/:n/display` — the arena scoreboard.
- *
- * Port of `resources/views/tanding/display.edge` + `tanding-display.js`
- * (spec §3.3). Every `.js-tanding-display-*` class, `data-*` attribute and
- * inline colour is preserved; values are projections of the last server state
- * payload and the server-authoritative count-down clock.
- *
- * Spec fixes: the winner branch only fires for `MERAH`/`BIRU` (Q1), `skor_*`
- * falls back to 0 (Q2) and null/bye participants render safely (Q3). The vote
- * counts are still overwritten by `skor_*` after a winner exists (Q4, parity).
- * The winner glow used to come from `glow-css@0.2.0` on unpkg; it is
- * reimplemented inline here so offline venues keep the effect (Q37).
- *
- * Realtime v2: the scoreboard is a pure projection of the server state frame
- * (`useLiveMatch({ role:'display' })`) and the server-authoritative timer
- * (`timer.display` re-anchored and ticked by the hook). It never emits.
- */
 import type { ReactNode } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { NilaiWire, TandingPayloadWire } from '@shared/live'
@@ -78,8 +60,6 @@ function scoreTotalCellClass(
     classes.add('sisi-total')
     return [...classes].join(' ')
   }
-  // Legacy first resets every total cell to `sisi-total`, then paints the
-  // judges that voted for a side, then applies `hasil_seri` on top.
   if (sudut === 'merah' && votersMerah.includes(juri)) {
     classes.add('sisi-merah')
     classes.add('glow-img-danger')
@@ -111,9 +91,6 @@ export function TandingDisplay() {
   const pertandinganId = data?.pertandingan.id ?? null
   const initialPayload = (data?.initialPayload ?? null) as TandingPayloadWire | null
 
-  // Display is read-only in v2: `role:'display'` may only `sync`. The timer is
-  // server-authoritative; `timer.display` is recomputed every 100 ms while the
-  // server says the clock runs and re-anchored on every `timer:state`/`state`.
   const { payload, timer, error, clearError } = useLiveMatch<TandingPayloadWire>({
     type: 'tanding',
     matchId: pertandinganId,

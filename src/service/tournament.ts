@@ -1,14 +1,3 @@
-/**
- * Tournament rules and the `/api/turnamen` resource API.
- *
- * The route loads the tournament from `:tid` (see `routes/context.ts`); the
- * functions here take that row or its id. Rules:
- *  - create inserts `nama/tempat/waktu` only,
- *  - update changes only the text fields; a blank string stores NULL,
- *  - delete removes child rows first, then the tournament,
- *  - seed inserts fictional samples atomically; clear removes child data and
- *    resets the schedule setup in one transaction.
- */
 import { eq } from 'drizzle-orm'
 import { db as appDb, type Db } from '../db/client'
 import {
@@ -43,11 +32,6 @@ import {
   type TournamentWrite,
 } from '../../shared/tournament'
 
-/* ------------------------------------------------------------------------- */
-/* CRUD                                                                       */
-/* ------------------------------------------------------------------------- */
-
-/** `TournamentService.getTournamentList` (`Tournament.all().toJSON()`). */
 export function getTournamentList(database: Db = appDb()): Tournament[] {
   return repoListTournaments(database)
 }
@@ -58,7 +42,6 @@ interface CreateTournamentInput {
   waktu?: string | null
 }
 
-/** `TournamentService.createTournament`: insert `nama/tempat/waktu` only. */
 export function createTournament(input: CreateTournamentInput, database: Db = appDb()): Tournament {
   return repoCreateTournament(
     {
@@ -72,15 +55,10 @@ export function createTournament(input: CreateTournamentInput, database: Db = ap
 
 interface UpdateTournamentInput extends CreateTournamentInput {
   id: number | string
-  /**
-   * `undefined` keeps the current logo (legacy Lucid skipped undefined
-   * attributes); `null` clears it; a string replaces it.
-   */
   logo_1?: string | null
   logo_2?: string | null
 }
 
-/** `TournamentService.updateTournament`. `undefined` when the row is missing. */
 export function updateTournament(input: UpdateTournamentInput, database: Db = appDb()): Tournament | undefined {
   const id = toId(input.id)
   if (id === null) return undefined
@@ -102,16 +80,6 @@ export function updateTournament(input: UpdateTournamentInput, database: Db = ap
   return repoUpdateTournament(id, patch, database)
 }
 
-/* ------------------------------------------------------------------------- */
-/* delete / delete-data                                                       */
-/* ------------------------------------------------------------------------- */
-
-/**
- * `TournamentService.deleteTournamentData` — removes the tournament's children
- * (matches, draws, participants, officials, masters) and keeps the tournament
- * row. The legacy table order is preserved; the clean schema's cascades make it
- * safe either way, and the whole batch runs in one transaction.
- */
 export function deleteTournamentData(tournamentId: number | string, database: Db = appDb()): void {
   const id = toId(tournamentId)
   if (id === null) return
@@ -126,7 +94,6 @@ export function deleteTournamentData(tournamentId: number | string, database: Db
   })
 }
 
-/** Legacy table order (`pertandingan` … `kategori_seni`), inside the caller's tx. */
 function deleteTournamentChildren(tx: Db, id: number): void {
   tx.delete(pertandinganSeni).where(eq(pertandinganSeni.tournament_id, id)).run()
   tx.delete(pertandingan).where(eq(pertandingan.tournament_id, id)).run()
@@ -140,11 +107,6 @@ function deleteTournamentChildren(tx: Db, id: number): void {
   tx.delete(kategoriSeni).where(eq(kategoriSeni.tournament_id, id)).run()
 }
 
-/**
- * `deleteTournamentData` + `deleteTournament` (legacy `delete` action). The
- * controller catches failures and still redirects; `false` means "no such
- * tournament" (also swallowed by the controller).
- */
 function deleteTournamentAndData(id: number | string, database: Db = appDb()): boolean {
   const numeric = toId(id)
   if (numeric === null || !findTournament(numeric, database)) return false
@@ -155,10 +117,6 @@ function deleteTournamentAndData(id: number | string, database: Db = appDb()): b
   })
   return true
 }
-
-/* ------------------------------------------------------------------------- */
-/* seed                                                                       */
-/* ------------------------------------------------------------------------- */
 
 interface SeedPeserta {
   nama: string
@@ -201,7 +159,6 @@ function loadSeedData(): SeedData {
   return SAMPLE_DATA
 }
 
-/** Assign the matching discipline to each fictional Seni category. */
 function seniJenis(nama: string): 'TUNGGAL' | 'GANDA' | 'REGU' | undefined {
   const lower = nama.toLowerCase()
   if (lower.includes('tunggal')) return 'TUNGGAL'
@@ -211,7 +168,6 @@ function seniJenis(nama: string): 'TUNGGAL' | 'GANDA' | 'REGU' | undefined {
 }
 
 interface SeedTournamentResult {
-  /** `false` when the tournament does not exist. */
   found: boolean
   success: boolean
 }
@@ -223,7 +179,6 @@ class TournamentHasDataError extends Error {
   }
 }
 
-/** Insert a complete fictional sample, or roll every insert back on failure. */
 function seedTournament(
   tournamentId: number | string,
   database: Db = appDb(),
@@ -263,11 +218,6 @@ function seedTournament(
   return { found: true, success: true }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Tournament resource API (`/api/turnamen`)                                  */
-/* ------------------------------------------------------------------------- */
-
-/** List DTO: exactly the fields the tournament table renders. */
 export function toTournamentRow(row: Tournament): TournamentRow {
   return {
     id: row.id,
@@ -279,7 +229,6 @@ export function toTournamentRow(row: Tournament): TournamentRow {
   }
 }
 
-/** Detail DTO: the list fields plus logos and scheduling counters. */
 function toTournamentDetail(row: Tournament): TournamentDetail {
   return {
     ...toTournamentRow(row),
@@ -290,19 +239,16 @@ function toTournamentDetail(row: Tournament): TournamentDetail {
   }
 }
 
-/** `GET /api/turnamen`, oldest `id` first. */
 export function listTournaments(database: Db = appDb()): TournamentList {
   return tournamentListSchema.parse({
     tournaments: getTournamentList(database).map(toTournamentRow),
   })
 }
 
-/** `GET /api/turnamen/:tid` (the route has already loaded the row). */
 export function tournamentDetail(tournament: Tournament): TournamentDetail {
   return tournamentDetailSchema.parse(toTournamentDetail(tournament))
 }
 
-/** `POST /api/turnamen`: same insert as the legacy `TournamentController.save`. */
 export function createTournamentRecord(input: TournamentWrite, database: Db = appDb()): TournamentDetail {
   const row = createTournament({ nama: input.nama, tempat: input.tempat, waktu: input.waktu }, database)
   return tournamentDetailSchema.parse(toTournamentDetail(row))
@@ -314,10 +260,6 @@ interface UpdateTournamentRecordInput {
   waktu?: string | null
 }
 
-/**
- * `PATCH /api/turnamen/:tid`, text fields only. An omitted field keeps its
- * value; a blank string clears it to NULL. Logos are not changed here.
- */
 export function updateTournamentRecord(
   id: number,
   input: UpdateTournamentRecordInput,
@@ -332,12 +274,10 @@ export function updateTournamentRecord(
   return row ? tournamentDetailSchema.parse(toTournamentDetail(row)) : null
 }
 
-/** `DELETE /api/turnamen/:tid`: children first, then the row. */
 export function deleteTournamentRecord(tournament: Tournament, database: Db = appDb()): void {
   deleteTournamentAndData(tournament.id, database)
 }
 
-/** `POST /api/turnamen/:tid/seed`: a tournament that already has data is a 409. */
 export function seedTournamentRecord(id: number, database: Db = appDb()): void {
   let result: SeedTournamentResult
   try {
@@ -348,10 +288,6 @@ export function seedTournamentRecord(id: number, database: Db = appDb()): void {
   }
   if (!result.success) throw new ApiError('INTERNAL', 'Data contoh tidak tersedia.')
 }
-
-/* ------------------------------------------------------------------------- */
-/* helpers                                                                    */
-/* ------------------------------------------------------------------------- */
 
 function toId(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null

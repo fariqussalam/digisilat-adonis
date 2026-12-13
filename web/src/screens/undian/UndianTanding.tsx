@@ -1,9 +1,3 @@
-/**
- * `/turnamen/$tid/undian/tanding`: draw table and bracket for one class.
- *
- * Redraw, lock and export are typed POSTs; the screen query is refetched after
- * a redraw or lock. Kunci and Export appear only once a draw row exists.
- */
 import { useState } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import type { UndianTandingPesilat } from '@shared/undian'
@@ -19,7 +13,6 @@ import { UndianDrawDialog } from './UndianDrawDialog'
 import { UndianScreenState } from './UndianScreenState'
 import { useUndianTandingQuery } from './queries'
 
-/** `?kelas=<id>` from the URL. */
 function useKelasParam(): string | undefined {
   const search = useSearch({ strict: false }) as Record<string, unknown>
   return typeof search.kelas === 'string' && search.kelas !== '' ? search.kelas : undefined

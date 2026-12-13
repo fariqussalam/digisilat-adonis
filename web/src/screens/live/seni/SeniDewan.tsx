@@ -18,16 +18,6 @@ const DEWAN_NAME: Record<SeniHalamanScreen['tipe'], string> = {
   regu: 'Regu Dewan',
 }
 
-/**
- * `/turnamen/:tid/seni/pool/:nomor/dewan` — one screen for tunggal, ganda and regu.
- *
- * The legacy server resolved `seni.<tipe>.dewan` from the running match's
- * category; the React screen reads `tipe` from the loader and renders the same
- * sheet. The socket is opened with the **match type** as `type` (the room is
- * `<tipe>-<pid>`), re-emits `get-data-pertandingan-seni` on connect, and only
- * listens to `data-pertandingan-seni` (+ the global `refresh`). Publishing is a
- * direct `seni-pengumuman-skor {pertandinganId}` emit.
- */
 export function SeniDewan() {
   const params = useParams({ strict: false }) as { nomor?: string }
   const search = useSearch({ strict: false }) as Record<string, unknown>

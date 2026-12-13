@@ -1,7 +1,3 @@
-/**
- * Loading and error block shared by the undian screens. The error wording
- * matches the other admin lists.
- */
 interface UndianScreenStateProps {
   isPending: boolean
   isError: boolean

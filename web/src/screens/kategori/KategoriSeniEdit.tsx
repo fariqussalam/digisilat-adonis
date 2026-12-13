@@ -7,12 +7,6 @@ import { useCategoryQuery } from '../../features/categories/queries'
 import { useTid } from '../../lib/tournament'
 import { useUpdateCategoryMutation } from '../../features/categories/mutations'
 
-/**
- * Port of `resources/views/kategori/edit_seni.edge`.
- *
- * Current values come from `GET /api/turnamen/:tid/categories/SENI/:id`;
- * the form PATCHes the same resource and returns to the category list.
- */
 export function KategoriSeniEdit() {
   const params = useParams({ strict: false })
   const id = typeof params.id === 'string' ? params.id : ''
@@ -45,7 +39,6 @@ export function KategoriSeniEdit() {
   )
 }
 
-/** Page heading block from `kategori/edit_seni.edge`. */
 function EditShell({ children }: { children: ReactNode }) {
   return (
     <div className="container-fluid p-0">

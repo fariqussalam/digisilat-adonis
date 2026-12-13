@@ -1,4 +1,3 @@
-/** Tanding scoring and lifecycle. Announced winners are resolved by feeder id. */
 import { and, eq, ne, or } from 'drizzle-orm'
 import { config } from '../config'
 import { db as appDb, type Db } from '../db/client'
@@ -24,20 +23,14 @@ import { ApiError } from '../http/errors'
 import { getPertandinganAktif, getPertandinganGelanggang, type PertandinganListItem } from './schedule-tanding'
 import { tandingPayload, tandingPayloadForMatch, type TandingPayload } from './tanding-payload'
 
-/* ------------------------------------------------------------------------- */
-/* Constants and public types                                                 */
-/* ------------------------------------------------------------------------- */
-
 const TANDING_JUDGE_MIN = 1
 const TANDING_JUDGE_MAX = config.scoring.judges
 const TANDING_RONDE_MIN = 1
 const TANDING_RONDE_MAX = config.scoring.tandingRounds
 
-/** Values accepted for `pertandingan.status` (schema CHECK). */
 const STATUSES = ['BELUM_DIMULAI', 'BERJALAN', 'SELESAI'] as const
 type TandingStatus = (typeof STATUSES)[number]
 
-/** `TandingHalaman` enum (`legacy/app/Enums/TandingHalaman.js`), insertion order preserved. */
 const TANDING_HALAMAN_LIST = [
   { name: 'DEWAN', label: 'Dewan Pertandingan' },
   { name: 'DISPLAY', label: 'Display Pertandingan' },
@@ -47,7 +40,6 @@ const TANDING_HALAMAN_LIST = [
 
 export type TandingHalamanName = 'dewan' | 'display' | 'juri' | 'timer'
 
-/** Lower-case whitelist of renderable live screens (plan §6 #7). */
 export const TANDING_HALAMAN_NAMES: ReadonlySet<string> = new Set<TandingHalamanName>([
   'dewan',
   'display',
@@ -55,7 +47,6 @@ export const TANDING_HALAMAN_NAMES: ReadonlySet<string> = new Set<TandingHalaman
   'timer',
 ])
 
-/** One raw score entry as the juri client sends it (`DigiSilat.Nilai`). */
 interface NilaiInput {
   sudut?: unknown
   ronde?: unknown
@@ -64,7 +55,6 @@ interface NilaiInput {
   nilaiString?: unknown
 }
 
-/** A validated score entry ready for the repo layer. */
 interface NormalisedNilai {
   sudut: 'merah' | 'biru'
   ronde: number
@@ -73,11 +63,6 @@ interface NormalisedNilai {
   nilaiString?: number | string
 }
 
-/* ------------------------------------------------------------------------- */
-/* Small coercion helpers                                                     */
-/* ------------------------------------------------------------------------- */
-
-/** Local copy of the legacy loose numeric coercion (`number | numeric string`). */
 function toNumber(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null
   if (typeof value === 'string' && value.trim() !== '') {
@@ -92,14 +77,12 @@ function toInteger(value: unknown): number | null {
   return parsed === null ? null : Math.trunc(parsed)
 }
 
-/** `parseInt(string)` with `NaN` mapped to `null` (legacy `parseInt(undefined)`). */
 function toIntOrNull(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null
   const parsed = Number.parseInt(String(value), 10)
   return Number.isFinite(parsed) ? parsed : null
 }
 
-/** Legacy `TandingService.kontrolRonde`: bound to 1..3 (integers only, schema CHECK). */
 function clampRonde(ronde: number): number {
   const whole = Math.trunc(ronde)
   if (whole > TANDING_RONDE_MAX) return TANDING_RONDE_MAX
@@ -107,14 +90,12 @@ function clampRonde(ronde: number): number {
   return whole
 }
 
-/** Lower-case corner of the arena, or `null` when invalid. */
 function parseSudut(value: unknown): 'merah' | 'biru' | null {
   if (typeof value !== 'string') return null
   const text = value.trim().toLowerCase()
   return text === 'merah' || text === 'biru' ? text : null
 }
 
-/** Validate + normalise the `nilai` object of `input-skor` (audit 05 §7.4). */
 function normaliseNilai(value: NilaiInput): NormalisedNilai | null {
   if (value === null || typeof value !== 'object') return null
   const sudut = parseSudut(value.sudut)
@@ -133,8 +114,6 @@ function normaliseNilai(value: NilaiInput): NormalisedNilai | null {
     indikator,
     nilai: Math.trunc(points),
   }
-  // `nilaiString` keeps the legacy union (number for plain points, string for
-  // combos). `undefined` means the legacy entry had no such key at all.
   if (typeof value.nilaiString === 'number' && Number.isFinite(value.nilaiString)) {
     normalised.nilaiString = value.nilaiString
   } else if (typeof value.nilaiString === 'string') {
@@ -143,7 +122,6 @@ function normaliseNilai(value: NilaiInput): NormalisedNilai | null {
   return normalised
 }
 
-/** Normalise a posted status; `null` means "no status ⇒ start the match". */
 function normaliseStatusInput(value: unknown): TandingStatus | null {
   if (value === null || value === undefined) return null
   if (typeof value !== 'string') {
@@ -155,21 +133,11 @@ function normaliseStatusInput(value: unknown): TandingStatus | null {
   return (STATUSES as readonly string[]).includes(text) ? (text as TandingStatus) : 'BELUM_DIMULAI'
 }
 
-/**
- * `underscore.string.isBlank` semantics plus the `'{}'` fix (plan §6 #9): the
- * legacy blob initialiser ran for `null`/whitespace only, leaving the broken
- * `'{}'` seni/tanding rows to crash the clients. The rewrite treats `'{}'` as
- * uninitialised too.
- */
 export function isBlankPertandinganData(raw: string | null | undefined): boolean {
   if (raw === null || raw === undefined) return true
   const text = raw.trim()
   return text === '' || text === '{}'
 }
-
-/* ------------------------------------------------------------------------- */
-/* Winner-reason canonicalisation (mirrors src/db/import.ts)                  */
-/* ------------------------------------------------------------------------- */
 
 type TandingReasonCanonical = NonNullable<Pertandingan['alasan_kemenangan']>
 
@@ -200,15 +168,9 @@ const CANONICAL_REASONS: ReadonlySet<string> = new Set<TandingReasonCanonical>([
 
 interface NormalisedReason {
   canonical: TandingReasonCanonical | null
-  /** The raw label legacy stored (`"Menang Teknk"`), shown by the views. */
   label: string | null
 }
 
-/**
- * Map a posted reason to the schema enum + keep the raw label (audit 03 §8.3.5).
- * Empty/missing input yields `{null, null}` instead of legacy's
- * `alasan.toLowerCase()` null-dereference.
- */
 export function normaliseReason(raw: unknown): NormalisedReason {
   if (raw === null || raw === undefined) return { canonical: null, label: null }
   const label = String(raw)
@@ -221,15 +183,6 @@ export function normaliseReason(raw: unknown): NormalisedReason {
   return { canonical: REASON_BY_NORMALISED[probe] ?? 'LAINNYA', label }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Reads                                                                      */
-/* ------------------------------------------------------------------------- */
-
-/**
- * Fresh frozen `data-pertandingan` payload for a match (legacy
- * `TandingService.getPertandinganData`), rebuilt from normalised rows.
- * Returns `null` for an unknown id (no broadcast / 404).
- */
 export function getTandingMatchData(
   pertandinganId: number,
   database: Db = appDb(),
@@ -239,22 +192,10 @@ export function getTandingMatchData(
   return tandingPayload(id, database)
 }
 
-/* ------------------------------------------------------------------------- */
-/* Score writes (socket events)                                               */
-/* ------------------------------------------------------------------------- */
-
-/** Touch the match row exactly like legacy `Pertandingan.save()` did. */
 function touchPertandingan(pertandinganId: number, database: Db): void {
   updatePertandingan(pertandinganId, {}, database)
 }
 
-/**
- * `input-skor` — append one judge entry (legacy `TandingService.inputSkor`).
- *
- * A row insert cannot lose a concurrent judge's entry (audit 05 §7.2); the
- * payload is re-read after the write so the caller broadcasts fresh state.
- * Returns `null` (no broadcast) for an unknown match or an invalid entry.
- */
 export function inputSkor(
   pertandinganId: number,
   nomorJuri: number,
@@ -284,11 +225,6 @@ export function inputSkor(
   return getTandingMatchData(id, database)
 }
 
-/**
- * `hapus-skor` — remove the **last** entry matching `(juri, ronde, sudut)`
- * (legacy `findLastIndex` semantics). Returns `null` when nothing matched, which
- * suppresses the broadcast exactly like legacy's `return null` guard.
- */
 export function hapusSkor(
   pertandinganId: number,
   nomorJuri: number,
@@ -305,18 +241,12 @@ export function hapusSkor(
   const round = toInteger(ronde)
   if (round === null) return null
 
-  // NB: no clamping here — legacy compared the raw round with strict equality.
   const removed = deleteLastTandingPenilaian(id, judge, corner, round, database)
   if (!removed) return null
   touchPertandingan(id, database)
   return getTandingMatchData(id, database)
 }
 
-/**
- * `kontrol-ronde` — clamp to 1..3 and persist the scoring round (legacy
- * `TandingService.kontrolRonde`). Returns the persisted (bare) round, which the
- * realtime layer broadcasts as a number.
- */
 export function kontrolRonde(
   pertandinganId: number,
   ronde: number,
@@ -325,39 +255,18 @@ export function kontrolRonde(
   const id = toInteger(pertandinganId)
   const requested = toNumber(ronde)
   const clamped = clampRonde(requested ?? TANDING_RONDE_MIN)
-  // Legacy threw on a missing row; the rewrite keeps the caller alive and
-  // simply skips the write (the realtime handler still broadcasts the round).
   if (id !== null && findPertandingan(id, database)) {
     setScoringRound(id, clamped, database)
   }
   return clamped
 }
 
-/* ------------------------------------------------------------------------- */
-/* Match lifecycle (`mulai-pertandingan`)                                     */
-/* ------------------------------------------------------------------------- */
-
 interface MulaiPertandinganResult {
   pertandingan: Pertandingan
   status: TandingStatus
-  /** True when the legacy lazy `data_pertandingan` initialiser ran. */
   initialised: boolean
 }
 
-/**
- * `TandingController.mulaiPertandingan` (`legacy/.../TandingController.js:17-46`).
- *
- * ```text
- * {id, nomor_gelanggang, status}
- * if (!status): reset every BERJALAN match of the venue to BELUM_DIMULAI,
- *               set this match BERJALAN
- * else:        set this match to the posted status
- * if (data_pertandingan blank): initialise it
- * ```
- *
- * Transactional (status reset + target update + init are one write unit).
- * Returns `null` for an unknown id (legacy null-dereferenced → 500).
- */
 export function mulaiPertandingan(
   pertandinganId: number,
   nomorGelanggang: number | string | null | undefined = null,
@@ -375,7 +284,6 @@ export function mulaiPertandingan(
   let initialised = false
   const updated = database.transaction((tx) => {
     if (requestedStatus === null && venue !== null) {
-      // Legacy `where({nomor_gelanggang, status:"BERJALAN"})` reset (audit 03 §4.2).
       tx.update(pertandinganTable)
         .set({ status: 'BELUM_DIMULAI', updated_at: nowStamp() })
         .where(
@@ -396,9 +304,6 @@ export function mulaiPertandingan(
     )
 
     let row = findPertandingan(id, tx) as Pertandingan
-    // Legacy lazy init: `if (data_pertandingan == null || isBlank(...))`.
-    // The deprecated column is inert (the app recomposes the payload from rows)
-    // but is still written for legacy-DB/export compatibility.
     if (isBlankPertandinganData(row.data_pertandingan)) {
       const init = tandingPayloadForMatch(row, tx)
       row = updatePertandingan(
@@ -414,10 +319,6 @@ export function mulaiPertandingan(
   return { pertandingan: updated, status: updated.status as TandingStatus, initialised }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Winner announcements                                                       */
-/* ------------------------------------------------------------------------- */
-
 type AnnouncementResult<T> =
   | ({ ok: true } & T)
   | { ok: false; status: 400 | 404; error: string }
@@ -425,12 +326,10 @@ type AnnouncementResult<T> =
 interface PengumumanPemenangInput {
   pertandingan_id: unknown
   sudut: unknown
-  /** Injectable clock for deterministic tests. */
   now?: Date
   alasan_kemenangan?: unknown
   poin_merah?: unknown
   poin_biru?: unknown
-  /** Merged query+body (`request.all()`), used for `pemenang_juri_<n>`. */
   values?: Record<string, unknown>
 }
 
@@ -439,7 +338,6 @@ interface HasilSeriEntry {
   pemenang: string
 }
 
-/** Collect the posted `pemenang_juri_<n>` radios into the legacy `hasil_seri`. */
 function collectHasilSeri(values: Record<string, unknown> | undefined): HasilSeriEntry[] {
   if (!values) return []
   const entries: HasilSeriEntry[] = []
@@ -454,15 +352,6 @@ function collectHasilSeri(values: Record<string, unknown> | undefined): HasilSer
   return entries.sort((left, right) => Number(left.nomor_juri) - Number(right.nomor_juri))
 }
 
-/**
- * `TandingController.pengumumanPemenangBaru` (`:103-151`) — the live dewan form.
- *
- * - reason comparison is `alasanKemenangan == 'menang angka'` (lower-cased,
- *   canonicalised here);
- * - `menang angka` stores the real `poin_merah`/`poin_biru` **and** the
- *   per-judge tie-break list;
- * - every other reason stores the `1/0 | 0/1` win flag (audit 03 §8.3.6);
- */
 export function pengumumanPemenangBaru(
   input: PengumumanPemenangInput,
   database: Db = appDb(),
@@ -501,8 +390,6 @@ export function pengumumanPemenangBaru(
   if (isMenangAngka) {
     patch.skor_merah = toIntOrNull(input.poin_merah)
     patch.skor_biru = toIntOrNull(input.poin_biru)
-    // Legacy always wrote `hasil_seri` for "menang angka" (an empty list when
-    // no radio was posted); it is only used by the display glow (audit 05 §6.4).
     patch.hasil_seri = JSON.stringify(collectHasilSeri(input.values))
   } else if (sudut === 'merah') {
     patch.skor_merah = 1
@@ -519,10 +406,6 @@ export function pengumumanPemenangBaru(
   }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Live page data (gelanggang operator page + the four screens)               */
-/* ------------------------------------------------------------------------- */
-
 interface TandingGelanggangPage {
   nomor_gelanggang: string
   halaman: typeof TANDING_HALAMAN_LIST
@@ -530,10 +413,6 @@ interface TandingGelanggangPage {
   pertandinganAktif: PertandinganListItem | null
 }
 
-/**
- * `TandingController.gelanggang` (`:48-63`) locals:
- * `{nomor_gelanggang, halaman: Halaman.list, pertandinganList, pertandinganAktif}`.
- */
 function getTandingGelanggangPage(
   nomorGelanggang: string | number,
   tournamentId: number,
@@ -549,12 +428,6 @@ function getTandingGelanggangPage(
   }
 }
 
-/**
- * `TandingController.halaman` (`:65-78`): resolve the **running** match of the
- * arena (legacy `getPertandinganAktif`). Returns `null` when nothing runs — the
- * HTTP layer answers 404 instead of legacy's template null-dereference 500
- * (plan §6 #7).
- */
 function getTandingHalamanData(
   nomorGelanggang: string | number,
   tournamentId: number,
@@ -565,7 +438,6 @@ function getTandingHalamanData(
   return getPertandinganAktif(venue, tournamentId, database)
 }
 
-/** The match, or 404 when it is missing or belongs to another tournament. */
 export function requireTandingInTournament(database: Db, tournamentId: number, id: number): Pertandingan {
   const match = findPertandingan(id, database)
   if (!match || match.tournament_id !== tournamentId) {
@@ -574,7 +446,6 @@ export function requireTandingInTournament(database: Db, tournamentId: number, i
   return match
 }
 
-/** Tournament header as the live screens show it. */
 function liveHeader(tournament: Tournament): LiveTournamentHeader {
   return {
     id: tournament.id,
@@ -592,13 +463,11 @@ function requireNomor(nomor: string): string {
   return value
 }
 
-/** Same-origin SPA page path of an arena screen (the dewan PDF form appends `?for_printed=1`). */
 function arenaPagePath(tournamentId: number, nomor: string, halaman?: TandingHalamanName): string {
   const base = `/turnamen/${tournamentId}/tanding/gelanggang/${encodeURIComponent(nomor)}`
   return halaman ? `${base}/${halaman}` : base
 }
 
-/** The operator (gelanggang) screen payload for `GET .../live/tanding/arenas/:nomor`. */
 export function loadTandingGelanggangScreen(
   database: Db,
   tournament: Tournament,
@@ -624,7 +493,6 @@ export function loadTandingGelanggangScreen(
   })
 }
 
-/** One of the four arena role screens for `GET .../live/tanding/arenas/:nomor/:halaman`. */
 export function loadTandingHalamanScreen(
   database: Db,
   tournament: Tournament,
@@ -647,8 +515,6 @@ export function loadTandingHalamanScreen(
     )
   }
 
-  // `for_printed` is truthy in the Edge template for any non-empty value
-  // (`@if(!request_params.for_printed)`), so `"0"` also hides the actions.
   const forPrinted = Boolean(requestParams.for_printed)
 
   return tandingHalamanScreenSchema.parse({

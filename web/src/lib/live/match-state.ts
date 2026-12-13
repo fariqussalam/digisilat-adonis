@@ -6,22 +6,18 @@ import type {
   TandingPayloadWire,
 } from '@shared/live'
 
-/** Legacy `DigiSilat.getSudutList()` / `getRondeList()`. */
 export const TANDING_SUDUT: readonly Sudut[] = ['merah', 'biru']
 export const TANDING_RONDE: readonly number[] = [1, 2, 3]
 
 interface NilaiBuckets {
-  /** Positive entries' `nilaiString` values (undefined values join as ""). */
   poin: (number | string | undefined)[]
   minus: (number | string | undefined)[]
   jatuhan: (number | string | undefined)[]
-  /** Non-jatuhan entries, including the negative ones (legacy quirk). */
   nilaiPoin: (number | string | undefined)[]
   totalRonde: number
   total: number
 }
 
-/** `isJatuhan` with the legacy loose `==` semantics preserved. */
 function isJatuhan(nilai: number, nilaiString: number | string | undefined): boolean {
   return nilai > 0 && (nilaiString === '1+3' || nilaiString === '3' || nilaiString === 3)
 }
@@ -71,7 +67,6 @@ function getJatuhan(
   )
 }
 
-/** Legacy `getNilaiPoin`: everything that is not a jatuhan (penalties included). */
 function getNilaiPoin(
   penilaian: readonly NilaiWire[],
   sudut: Sudut,
@@ -85,7 +80,6 @@ function getNilaiPoin(
   )
 }
 
-/** Sum of all entries of one corner, optionally limited to one round. */
 export function getTotal(
   penilaian: readonly NilaiWire[],
   sudut: Sudut,
@@ -96,7 +90,6 @@ export function getTotal(
     .reduce((total, entry) => total + entry.nilai, 0)
 }
 
-/** The four dewan/juri buckets for one judge/corner/round. */
 export function getNilai(
   penilaian: readonly NilaiWire[],
   sudut: Sudut,
@@ -115,11 +108,9 @@ export function getNilai(
 interface RingkasanNilai {
   merah: number
   biru: number
-  /** Legacy always reports `"total"` (the hukuman tie-break is commented out). */
   justifikasi: string
 }
 
-/** `DigiSilat.Juri.getRingkasanNilai`: one vote per judge, ties give 0/0. */
 export function getRingkasanNilai(penilaian: readonly NilaiWire[]): RingkasanNilai {
   const totalMerah = getTotal(penilaian, 'merah')
   const totalBiru = getTotal(penilaian, 'biru')
@@ -130,7 +121,6 @@ export function getRingkasanNilai(penilaian: readonly NilaiWire[]): RingkasanNil
   }
 }
 
-/** The five judges in numeric order, with a defensive empty fallback. */
 export function getJudges(
   payload: TandingPayloadWire | null,
 ): { nomorJuri: number; nama: string; penilaian: NilaiWire[] }[] {
@@ -146,7 +136,6 @@ export function getJudges(
     .sort((a, b) => a.nomorJuri - b.nomorJuri)
 }
 
-/** `hasil_seri` is stored as parsed JSON; normalise the known array shape. */
 export function parseHasilSeri(value: unknown): HasilSeriWireEntry[] {
   if (!Array.isArray(value)) return []
   return value

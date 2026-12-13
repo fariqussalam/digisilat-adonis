@@ -1,22 +1,8 @@
-/**
- * Post-process drizzle-kit's generated SQL to make every table `STRICT`.
- *
- * drizzle-orm 0.45 has no STRICT table option, but audit 02 §10.1/§10.2 requires
- * STRICT tables (declared affinity actually enforced). `drizzle-kit generate`
- * therefore produces normal tables; run this once after generating:
- *
- *   bunx drizzle-kit generate
- *   bun src/db/strictify.ts
- *
- * The migrations are immutable once committed; this only rewrites newly
- * generated `CREATE TABLE …);` statements that are missing `STRICT`.
- */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const DEFAULT_MIGRATIONS_DIR = join(import.meta.dir, '..', '..', 'drizzle')
 
-/** Append STRICT to every plain CREATE TABLE statement in `sql`. */
 function strictifySql(sql: string): { sql: string; patched: number } {
   let patched = 0
   // drizzle-kit separates statements with `--> statement-breakpoint`; table

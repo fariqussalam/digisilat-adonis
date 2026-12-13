@@ -1,31 +1,3 @@
-/**
- * DigiSilat data model — CLEANED rewrite schema (audit 02 §10.2).
- *
- * Design rules that the rest of the app can rely on:
- *
- *  - **Real FKs** (`PRAGMA foreign_keys = ON` is set by `src/db/client.ts`), every
- *    one with an explicit ON DELETE action. Tournament-owned rows cascade, so the
- *    legacy "delete tournament leaves brackets behind" hazard is impossible.
- *  - **STRICT tables.** The generated migration SQL is post-processed to append
- *    `STRICT` to every `CREATE TABLE` (drizzle-kit 0.31 / drizzle-orm 0.45 have no
- *    STRICT option). SQLite is then forced to enforce the declared affinity.
- *  - **Enums are CHECKed.** status / jenis / pemenang / alasan_kemenangan /
- *    undian.type / seni jenis / score buckets are closed sets.
- *  - **Booleans are INTEGER 0/1** (`CHECK (x IN (0,1))`), exactly like the legacy
- *    sqlite file, so JS bindings cannot smuggle `true`/`false` into a query.
- *  - **Datetimes stay TEXT `YYYY-MM-DD HH:mm:ss`** in Asia/Jakarta — the seni
- *    admin screen prints `tanggal_pertandingan` verbatim and exported DOCX/XLSX
- *    embed the same strings (audit 02 §10.5).
- *  - **Legacy ids are preserved verbatim** (`id INTEGER PRIMARY KEY AUTOINCREMENT`
- *    + importer inserts explicit ids), gaps included.
- *  - Scores that used to live in `pertandingan.data_pertandingan` are normalised
- *    into `tanding_penilaian` / `seni_penilaian`. The legacy JSON is rebuilt on
- *    read by `src/domain/payloads/{tanding,seni}.ts`; the old JSON column is kept
- *    as an inert forensic cache (never served).
- *    `tournament_id: 3`, a tournament deleted from the seed years ago). It keeps
- *    the FK graph valid while the payload composer can reproduce the legacy
- *    value verbatim.
- */
 import { relations, sql } from 'drizzle-orm'
 import {
   check,
@@ -37,14 +9,6 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 
-/* ------------------------------------------------------------------------- */
-/* Shared fragments                                                           */
-/* ------------------------------------------------------------------------- */
-
-/**
- * Legacy datetime wire format: `YYYY-MM-DD HH:mm:ss` (local time, no zone).
- * SQLite GLOB wildcards are `?` (one char) and `*` — NOT LIKE's `_`/`%`.
- */
 const TS_FORMAT = "'????-??-?? ??:??:??'"
 
 function tsCheck(name: string, column: unknown) {
@@ -56,15 +20,10 @@ function boolCheck(name: string, column: unknown) {
   return check(name, sql`${column} IN (0, 1)`)
 }
 
-/** Closed-set CHECK for a TEXT enum column (drizzle's `enum` is typing only). */
 function enumCheck(name: string, column: unknown, values: readonly string[]) {
   const list = values.map((v) => `'${v.replaceAll("'", "''")}'`).join(', ')
   return check(name, sql`${column} IN (${sql.raw(list)})`)
 }
-
-/* ------------------------------------------------------------------------- */
-/* Master / tournament-owned tables                                           */
-/* ------------------------------------------------------------------------- */
 
 export const tournament = sqliteTable(
   'tournament',
@@ -230,7 +189,6 @@ export const anggotaSeni = sqliteTable(
     pesilat_seni_id: integer('pesilat_seni_id')
       .notNull()
       .references(() => pesilatSeni.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    /** 1-based position in a ganda/regu team (legacy table had no order column). */
     urutan: integer('urutan').notNull().default(1),
   },
   (t) => [
@@ -240,7 +198,6 @@ export const anggotaSeni = sqliteTable(
   ],
 )
 
-/** Legacy table name is plural (`officials`); kept for compatibility. */
 export const officials = sqliteTable(
   'officials',
   {
@@ -267,10 +224,6 @@ export const officials = sqliteTable(
   ],
 )
 
-/* ------------------------------------------------------------------------- */
-/* Draws                                                                      */
-/* ------------------------------------------------------------------------- */
-
 export const undian = sqliteTable(
   'undian',
   {
@@ -290,7 +243,6 @@ export const undian = sqliteTable(
       onUpdate: 'cascade',
     }),
     draw_count: integer('draw_count').notNull().default(0),
-    /** Migration 1624810777842 existed on disk but was never applied to the seed. */
     is_locked: integer('is_locked').notNull().default(0),
   },
   (t) => [
@@ -344,28 +296,17 @@ export const pesertaUndian = sqliteTable(
   ],
 )
 
-/* ------------------------------------------------------------------------- */
-/* Tanding matches + bracket                                                  */
-/* ------------------------------------------------------------------------- */
-
 export const pertandingan = sqliteTable(
   'pertandingan',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     created_at: text('created_at'),
     updated_at: text('updated_at'),
-    /**
-     * Realtime v2 state version (docs/REALTIME_V2.md §5). Monotonically bumped
-     * in the same transaction as every accepted mutation; 0 for rows that
-     * predate v2. Clients drop frames with `version <= known` and `sync` on a
-     * gap. Integer because the wire contract carries a JS number.
-     */
     version: integer('version').notNull().default(0),
     tanggal_pertandingan: text('tanggal_pertandingan'),
     skor_merah: integer('skor_merah'),
     skor_biru: integer('skor_biru'),
     pemenang: text('pemenang', { enum: ['MERAH', 'BIRU', '-'] }),
-    /** Canonical enum; the raw label is kept in `alasan_kemenangan_label`. */
     alasan_kemenangan: text('alasan_kemenangan', {
       enum: [
         'MENANG_ANGKA',
@@ -388,22 +329,16 @@ export const pertandingan = sqliteTable(
     kelas_id: integer('kelas_id')
       .notNull()
       .references(() => kelas.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    /** Bracket round: 1 = kualifikasi, 2 = semifinal, … (NOT the scoring round). */
     ronde: integer('ronde').notNull(),
-    /** Scoring round (babak) 1..3 — the JSON payload's `ronde`. */
     skor_ronde: integer('skor_ronde').notNull().default(1),
     jenis: text('jenis', { enum: ['KUALIFIKASI', 'ELIMINASI'] }).notNull(),
     nomor_gelanggang: integer('nomor_gelanggang'),
-    /** TEXT on purpose: printed/sorted verbatim as text by legacy (`"10" < "2"`). */
     nomor_partai: text('nomor_partai'),
-    /** Optional draw history: the undian this bracket row came from. */
     undian_id: integer('undian_id').references(() => undian.id, {
       onDelete: 'set null',
       onUpdate: 'cascade',
     }),
-    /** Bracket grid position within `ronde` (1-based, left to right). */
     slot: integer('slot'),
-    /** ELIMINASI feeder matches (legacy `eliminasi.pemenang_a_id/_b_id`). */
     feeder_a_id: integer('feeder_a_id').references((): any => pertandingan.id, {
       onDelete: 'set null',
       onUpdate: 'cascade',
@@ -412,7 +347,6 @@ export const pertandingan = sqliteTable(
       onDelete: 'set null',
       onUpdate: 'cascade',
     }),
-    /** Denormalised participants: kualifikasi red/blue for round 1. */
     peserta_merah_id: integer('peserta_merah_id').references(() => pesilat.id, {
       onDelete: 'set null',
       onUpdate: 'cascade',
@@ -421,20 +355,11 @@ export const pertandingan = sqliteTable(
       onDelete: 'set null',
       onUpdate: 'cascade',
     }),
-    /** Optional published tie-break list (`[{nomor_juri,pemenang}]` JSON). */
     hasil_seri: text('hasil_seri'),
-    /** DEPRECATED legacy render cache — never read by the app; composers rebuild. */
     data_pertandingan: text('data_pertandingan'),
   },
   (t) => [
     index('ix_pertandingan_tournament_kelas_ronde').on(t.tournament_id, t.kelas_id, t.ronde),
-    /**
-     * Venue list (`WHERE tournament_id = ? AND nomor_gelanggang = ?
-     * ORDER BY kelas_id, ronde, id`) — `/tanding/gelanggang/:n` and the live
-     * screens. The trailing `kelas_id, ronde` columns let SQLite satisfy the
-     * list's ORDER BY from the index instead of a temp B-tree (the old
-     * `(tournament_id, nomor_gelanggang)` index could not).
-     */
     index('ix_pertandingan_tournament_gelanggang').on(
       t.tournament_id,
       t.nomor_gelanggang,
@@ -466,22 +391,15 @@ export const pertandingan = sqliteTable(
   ],
 )
 
-/* ------------------------------------------------------------------------- */
-/* Seni matches                                                               */
-/* ------------------------------------------------------------------------- */
-
 export const pertandinganSeni = sqliteTable(
   'pertandingan_seni',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     created_at: text('created_at'),
     updated_at: text('updated_at'),
-    /** Realtime v2 state version — see `pertandingan.version`. */
     version: integer('version').notNull().default(0),
     tanggal_pertandingan: text('tanggal_pertandingan'),
-    /** Scalar published total (legacy wrote a number into a varchar). */
     skor_akhir: integer('skor_akhir'),
-    /** Full published `skor_akhir` object (`{juriTeratas,…}`) as legacy emitted it. */
     skor_akhir_detail: text('skor_akhir_detail'),
     diskualifikasi: integer('diskualifikasi').notNull().default(0),
     status: text('status', { enum: ['BELUM_DIMULAI', 'BERJALAN', 'SELESAI'] })
@@ -490,7 +408,6 @@ export const pertandinganSeni = sqliteTable(
     tournament_id: integer('tournament_id')
       .notNull()
       .references(() => tournament.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    /** Legacy column name is `kategori_id` (it points at `kategori_seni.id`). */
     kategori_id: integer('kategori_id')
       .notNull()
       .references(() => kategoriSeni.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
@@ -499,14 +416,11 @@ export const pertandinganSeni = sqliteTable(
       onDelete: 'set null',
       onUpdate: 'cascade',
     }),
-    /** TEXT on purpose: legacy printed/sorted it verbatim. */
     nomor_penampil: text('nomor_penampil'),
     pesilat_seni_id: integer('pesilat_seni_id')
       .notNull()
       .references(() => pesilatSeni.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    /** Legacy initialised `data_pertandingan` lazily on "Mulai". */
     is_initialised: integer('is_initialised').notNull().default(0),
-    /** DEPRECATED legacy render cache — never read by the app; composers rebuild. */
     data_pertandingan: text('data_pertandingan'),
   },
   (t) => [
@@ -516,12 +430,6 @@ export const pertandinganSeni = sqliteTable(
       t.kategori_id,
       t.nomor_pool,
     ),
-    /**
-     * Pool-wide lookups that do not filter a category: `GET /seni/pool/:n`
-     * (`WHERE tournament_id = ? AND nomor_pool = ?`) and
-     * `findPertandinganSeniAktif` (adds `status = 'BERJALAN'`). The
-     * category-first index above cannot serve a `nomor_pool` predicate.
-     */
     index('ix_pertandingan_seni_tournament_pool').on(t.tournament_id, t.nomor_pool),
     enumCheck('ck_pertandingan_seni_status', t.status, ['BELUM_DIMULAI', 'BERJALAN', 'SELESAI']),
     boolCheck('ck_pertandingan_seni_diskualifikasi', t.diskualifikasi),
@@ -532,19 +440,6 @@ export const pertandinganSeni = sqliteTable(
   ],
 )
 
-/* ------------------------------------------------------------------------- */
-/* Normalised scores                                                          */
-/* ------------------------------------------------------------------------- */
-
-/**
- * One tanding score entry, exactly the legacy `Nilai` object:
- * `{sudut,ronde,indikator,nilai,nilaiString?}` pushed by a judge.
- *
- * `nilai_string` keeps the **JSON-encoded** original scalar because the legacy
- * column is a union (`3` number vs `"1+3"` string) and the juri display prints
- * it verbatim. It is NULL when the legacy entry had no `nilaiString` key at all
- * (a real capture quirk: socket `input-skor` sends `{sudut,nilai,ronde}`).
- */
 export const tandingPenilaian = sqliteTable(
   'tanding_penilaian',
   {
@@ -555,12 +450,9 @@ export const tandingPenilaian = sqliteTable(
     juri_no: integer('juri_no').notNull(),
     sudut: text('sudut', { enum: ['merah', 'biru'] }).notNull(),
     ronde: integer('ronde').notNull(),
-    /** NULL = the legacy entry had no `indikator` key (socket capture quirk). */
     indikator: text('indikator', { enum: ['+', '-'] }),
     nilai: integer('nilai').notNull(),
-    /** JSON-encoded number|string (see column comment). */
     nilai_string: text('nilai_string'),
-    /** Insertion order within `dewanJuri[juri_no].penilaian` (0-based). */
     posisi: integer('posisi').notNull(),
   },
   (t) => [
@@ -572,17 +464,6 @@ export const tandingPenilaian = sqliteTable(
   ],
 )
 
-/**
- * Normalised seni score components. `kind` discriminates the legacy juror tree:
- *
- *  - `daftar_nilai`   tunggal/regu jurus base value   component=`<nomorJurus>`, value=jumlahNilai
- *  - `pengurangan`    tunggal/regu penalty per jurus  component=`<nomorJurus>`, value=-1
- *  - `hukuman`        tunggal/regu sanction           component=`<kategori>`, value=-5|-10
- *  - `kemantapan`     tunggal/regu stability          component=NULL, value=number
- *  - `ganda_hukuman`  ganda penalty counter           component=`<key>`, value=count
- *  - `ganda_nilai`    ganda component score           component=serang_bela|kemantapan|penghayatan
- *  - `diskualifikasi` juror DIS flag                  component=NULL, value=1
- */
 export const seniPenilaian = sqliteTable(
   'seni_penilaian',
   {
@@ -604,7 +485,6 @@ export const seniPenilaian = sqliteTable(
     }).notNull(),
     component: text('component'),
     value: integer('value').notNull(),
-    /** Insertion order for repeated entries (pengurangan/hukuman). */
     posisi: integer('posisi').notNull().default(0),
   },
   (t) => [
@@ -622,40 +502,14 @@ export const seniPenilaian = sqliteTable(
   ],
 )
 
-/* ------------------------------------------------------------------------- */
-/* Realtime v2 — server-authoritative timer                                   */
-/* ------------------------------------------------------------------------- */
-
-/**
- * Persisted live timer (docs/REALTIME_V2.md §6). One row per match at most.
- *
- * `match_type` is part of the primary key because `pertandingan` and
- * `pertandingan_seni` have independent AUTOINCREMENT id sequences: match 13
- * can exist in both tables and they are unrelated matches.
- *
- * Deliberately **FK-free**: the row points at one of two different match
- * tables (a polymorphic reference), which SQLite cannot express as a single
- * FOREIGN KEY, and a trigger-maintained copy would add a write to every match
- * mutation. The trade-off is that deleting/regenerating a match must call
- * `clearMatchTimer()` (`src/db/live-repos.ts`); a stale row is otherwise
- * harmless because reads are always keyed by `(match_type, pertandingan_id)`
- * and ids are AUTOINCREMENT (never reused in practice).
- *
- * `updated_at` is the opaque timestamp of the last write (part of
- * `LiveTimer`); it intentionally has no format CHECK so the protocol layer can
- * store whatever clock the timer command produced.
- */
 export const matchTimer = sqliteTable(
   'match_timer',
   {
-    /** Which match table `pertandingan_id` points into: 'tanding' | 'seni'. */
     match_type: text('match_type', { enum: ['tanding', 'seni'] }).notNull(),
     pertandingan_id: integer('pertandingan_id').notNull(),
     mode: text('mode', { enum: ['countdown', 'countup'] }).notNull(),
     running: integer('running').notNull().default(0),
-    /** Epoch ms when the current run started; 0 when stopped. */
     started_at: integer('started_at').notNull().default(0),
-    /** Countdown length (tanding) or accumulated elapsed seconds (seni). */
     duration_seconds: integer('duration_seconds').notNull().default(0),
     updated_at: text('updated_at').notNull(),
   },
@@ -668,15 +522,6 @@ export const matchTimer = sqliteTable(
     check('ck_match_timer_duration', sql`${t.duration_seconds} >= 0`),
   ],
 )
-
-/* ------------------------------------------------------------------------- */
-/* Legacy reference salvage                                                   */
-/* ------------------------------------------------------------------------- */
-
-
-/* ------------------------------------------------------------------------- */
-/* Inferred row types                                                         */
-/* ------------------------------------------------------------------------- */
 
 export type Tournament = typeof tournament.$inferSelect
 export type Kelas = typeof kelas.$inferSelect
@@ -724,7 +569,6 @@ const pertandinganRelations = relations(pertandingan, ({ one }) => ({
   biru: one(pesilat, { fields: [pertandingan.peserta_biru_id], references: [pesilat.id], relationName: 'biru' }),
 }))
 
-/** Full schema object for `drizzle(client, { schema })`. */
 export const schema = {
   tournament,
   kelas,

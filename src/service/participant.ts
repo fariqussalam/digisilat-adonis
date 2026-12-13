@@ -1,14 +1,3 @@
-/**
- * Participant rules (tanding, seni, official) and the
- * `/api/turnamen/:tid/participants` resource API.
- *
- * Every write checks that the kontingen, kelas, kategori and jabatan it refers
- * to belong to the tournament in the URL. Bulk group insert runs in one
- * transaction and reports the member index on a validation failure.
- *
- * Unchanged rules: an empty select stores NULL, never 0 or ''; a missing row is
- * a 404; deleting a row that is still referenced is a 409 (`PesertaInUseError`).
- */
 import { asc, eq } from 'drizzle-orm'
 import {
   pesertaFormSchema,
@@ -67,29 +56,15 @@ import {
   type PesilatSeni,
 } from '../db/schema'
 
-/**
- * Legacy `PesilatService.getPesilatSeniList` attaches the relation under the
- * camelCase key `kategoriSeni` (the view reads `pesilat.kategoriSeni.nama`).
- */
 interface PesilatSeniListRow extends PesilatSeni {
   kategoriSeni: KategoriSeni | null
   kontingen: Kontingen | null
 }
 
-
-/* ------------------------------------------------------------------------- */
-/* Lists                                                                      */
-/* ------------------------------------------------------------------------- */
-
-/** `PesilatService.getPesilatTandingList`. */
 export function getPesilatTandingList(tournamentId: number, database: Db = appDb()): ReturnType<typeof listPesilatWithRelations> {
   return listPesilatWithRelations(tournamentId, database)
 }
 
-/**
- * `PesilatService.getPesilatSeniList` (relation key is `kategoriSeni`).
- * Batched (was one kategori + one kontingen query per athlete).
- */
 export function getPesilatSeniList(tournamentId: number, database: Db = appDb()): PesilatSeniListRow[] {
   return database.query.pesilatSeni
     .findMany({ where: eq(pesilatSeni.tournament_id, tournamentId), orderBy: asc(pesilatSeni.id), with: { kategori_seni: true, kontingen: true } })
@@ -97,18 +72,12 @@ export function getPesilatSeniList(tournamentId: number, database: Db = appDb())
     .map(({ kategori_seni, ...row }) => ({ ...row, kategoriSeni: kategori_seni }))
 }
 
-/** `PesilatService.getOfficialList`. */
 export function getOfficialList(tournamentId: number, database: Db = appDb()): ReturnType<typeof listOfficialsWithRelations> {
   return listOfficialsWithRelations(tournamentId, database)
 }
 
-/* ------------------------------------------------------------------------- */
-/* Single row lookups (create/edit/update/delete)                             */
-/* ------------------------------------------------------------------------- */
-
 type PesertaRow = Pesilat | PesilatSeni | Official
 
-/** Legacy `Pesilat.find` / `PesilatSeni.find` / `Official.find` (else branch). */
 function findPeserta(
   type: string | null | undefined,
   id: number | string,
@@ -129,11 +98,6 @@ interface PesertaInput {
   kontingen?: string | number | null
 }
 
-/**
- * `PesertaController.save`. Unknown/absent types fall into the `else`
- * (official) branch exactly like legacy; an absent `nama` then violates the
- * `NOT NULL` column and surfaces as the legacy 500.
- */
 function createPeserta(
   type: string | null | undefined,
   input: PesertaInput,
@@ -173,11 +137,6 @@ function createPeserta(
   )
 }
 
-/**
- * `PesertaController.update` — legacy `find` (not findOrFail) then mutate, so a
- * missing id dereferences `null` → 500. Returning `undefined` lets the handler
- * reproduce that status.
- */
 function updatePeserta(
   type: string | null | undefined,
   id: number | string,
@@ -227,15 +186,6 @@ function updatePeserta(
   )
 }
 
-/**
- * A participant already placed in a draw cannot be deleted.
- *
- * Why: `peserta_undian` rows cascade on delete, and bracket matches reference
- * those rows by id (`pertandingan.peserta_undian_id`). Deleting a drawn athlete
- * silently removes their draw slot and leaves the generated bracket incomplete.
- * Legacy ran with `foreign_keys=0`, so it left dangling rows instead. The domain
- * refuses the delete; the HTTP layer maps this to `409 CONFLICT`.
- */
 class PesertaInUseError extends Error {
   readonly type: PesertaType
   readonly id: number
@@ -250,7 +200,6 @@ class PesertaInUseError extends Error {
   }
 }
 
-/** Throw `PesertaInUseError` when the participant is already in a draw. */
 function assertPesertaNotInUse(
   type: PesertaType,
   id: number,
@@ -294,7 +243,6 @@ function hasDrawSlot(
   )
 }
 
-/** `PesertaController.delete` — legacy `find` + delete (missing id → 500). */
 function deletePeserta(
   type: string | null | undefined,
   id: number | string,
@@ -315,19 +263,6 @@ function deletePeserta(
   return findOfficial(numeric, database) ? deleteOfficial(numeric, database) : false
 }
 
-/* ------------------------------------------------------------------------- */
-/* Bulk groups                                                                */
-/* ------------------------------------------------------------------------- */
-
-/* ------------------------------------------------------------------------- */
-/* helpers                                                                    */
-/* ------------------------------------------------------------------------- */
-
-/* ------------------------------------------------------------------------- */
-/* Participant resource API (`/api/turnamen/:tid/participants`)               */
-/* ------------------------------------------------------------------------- */
-
-/** The three list payloads, picked by the `:type` path segment. */
 type PesertaList = PesertaTandingList | PesertaSeniList | PesertaOfficialList
 
 function toId(value: number | string | null | undefined): number | null {
@@ -353,7 +288,6 @@ function formOptions(database: Db, tournamentId: number) {
   }
 }
 
-/** `GET /participants/:type` */
 export function listParticipants(database: Db, tournament: Tournament, type: PesertaType): PesertaList {
   const tournamentRow = toTournamentRow(tournament)
   switch (type) {
@@ -390,7 +324,6 @@ export function listParticipants(database: Db, tournament: Tournament, type: Pes
   }
 }
 
-/** `GET /participants/:type/options`: the create-form payload (`pesilat: null`). */
 export function participantOptions(database: Db, tournament: Tournament, type: PesertaType): PesertaForm {
   return pesertaFormSchema.parse({
     tournament: toTournamentRow(tournament),
@@ -400,7 +333,6 @@ export function participantOptions(database: Db, tournament: Tournament, type: P
   })
 }
 
-/** `GET /participants/:type/:id`: the edit-form payload. `null` row is a 404. */
 export function participantForm(database: Db, tournament: Tournament, type: PesertaType, id: number): PesertaForm {
   const row = findPeserta(type, id, database)
   if (!row || row.tournament_id !== tournament.id) {
@@ -414,7 +346,6 @@ export function participantForm(database: Db, tournament: Tournament, type: Pese
   })
 }
 
-/** `GET /participants/groups/:type/options` */
 export function participantGroupOptions(
   database: Db,
   tournament: Tournament,
@@ -438,7 +369,6 @@ export function participantGroupOptions(
   })
 }
 
-/** `POST /participants/:type` */
 export function createParticipant(
   database: Db,
   tournament: Tournament,
@@ -450,7 +380,6 @@ export function createParticipant(
   return toResource(type, row)
 }
 
-/** `PATCH /participants/:type/:id`. `null` when the row is missing or in another tournament. */
 export function updateParticipant(
   database: Db,
   tournament: Tournament,
@@ -486,7 +415,6 @@ export function updateParticipant(
   return row ? toResource(type, row) : null
 }
 
-/** `DELETE /participants/:type/:id`. `false` when the row is missing or in another tournament. */
 export function deleteParticipant(database: Db, tournament: Tournament, type: PesertaType, id: number): boolean {
   const existing = findPeserta(type, id, database)
   if (!existing || existing.tournament_id !== tournament.id) return false
@@ -500,13 +428,6 @@ export function deleteParticipant(database: Db, tournament: Tournament, type: Pe
   }
 }
 
-/**
- * `POST /participants/groups/:type`: one kontingen's members in one transaction.
- *
- * All validation happens before the transaction, so a bad member never leaves a
- * half-inserted group. The error names the member index:
- * `fields['members/2/kelas_id']`.
- */
 export function createParticipantGroup(
   database: Db,
   tournament: Tournament,
@@ -546,7 +467,6 @@ export function createParticipantGroup(
   }
 }
 
-/** The edit-form projection of any of the three row types. */
 function editRow(row: PesertaRow): PesertaEditRow {
   return {
     id: row.id,
@@ -635,7 +555,6 @@ function findMaster(
   }
 }
 
-
 function toResource(type: PesertaType, row: PesertaRow): PesertaResource {
   return {
     id: row.id,
@@ -648,6 +567,4 @@ function toResource(type: PesertaType, row: PesertaRow): PesertaResource {
   }
 }
 
-// Silence "declared but never used" for the row-type aliases re-exported above:
-// they are the public shape consumers (handlers/tests) rely on.
 export type { Jabatan, Kelas, Kontingen, Official, Pesilat, PesilatSeni, KategoriSeni }

@@ -24,15 +24,6 @@ const PENALTY_BUTTONS = [
   { kategori: 'w-10', label: 'W-10', waktu: true },
 ] as const
 
-/**
- * Tunggal judge pad, port of `tunggal/juri.edge` + `tunggal-juri.js`.
- *
- * Local guards preserved: one `salah-pakaian` and one time penalty per
- * performance (the server validates too, audit 04 B13/B14). The minus emits the
- * numeric jurus; kemantapan is a two-digit pad (`length < 2`); ENTER emits the
- * parsed integer. `FINISH` has no handler on tunggal (Q33), so the button is
- * rendered inert exactly like the legacy template.
- */
 export function SeniJuriTunggal({
   pertandinganId,
   nomorJuri,

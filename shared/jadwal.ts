@@ -1,31 +1,6 @@
-/**
- * Jadwal + rekap contracts shared by the API read routes and the
- * React screens that consume them.
- *
- * The DTOs are *projections* of the domain rows: only the columns the legacy
- * Edge templates actually rendered reach the client, in the legacy snake_case
- * spelling (`nomor_partai`, `nomor_gelanggang`, `alasan_kemenangan`, …). All
- * nested relations are flattened to `{ id, nama }` references so a stray
- * timestamp/FK can never leak into the React tables.
- *
- * The three screen families are:
- * - `jadwal-tanding` — the two schedule tables (`rondePertandinganList` for the
- *   round cards, `gelanggangMap` for the per-venue cards) plus the class filter,
- * - `jadwal-seni` — the appearance table and the per-pool tables,
- * - `seni-jadwal` — the read-only pool print table behind
- *   `/pertandingan/lihat-jadwal/pool/:nomor_pool` (the screen itself lives in
- *   `web/src/screens/live/seni/SeniJadwal.tsx`, owned by the live workstream),
- * - `rekap-juara` / `rekap-medali` / `rekap-medali-seni` — static summaries.
- *
- */
 import { z } from 'zod'
 import { apiResponseSchema } from './http'
 
-/* ------------------------------------------------------------------------- */
-/* Shared references                                                          */
-/* ------------------------------------------------------------------------- */
-
-/** The active tournament header both schedule screens need (`jumlah_*`). */
 const scheduleTournamentSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -37,7 +12,6 @@ const scheduleTournamentSchema = z.strictObject({
 
 export type ScheduleTournament = z.infer<typeof scheduleTournamentSchema>
 
-/** `{kelas | kontingen | pesilat}` reference — exactly what a cell prints. */
 const namedRefSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -45,28 +19,17 @@ const namedRefSchema = z.strictObject({
 
 const seniJenisSchema = z.enum(['TUNGGAL', 'GANDA', 'REGU'])
 
-/** `kategori_seni` row: the jadwal/seni tables print `nama` (the action uses `jenis`). */
 const kategoriSeniRefSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
   jenis: seniJenisSchema,
 })
 
-/** `getPertandinganStatus` dictionary (`{name, value}`), never the raw column. */
 const pertandinganStatusSchema = z.strictObject({
   name: z.string(),
   value: z.string(),
 })
 
-/* ------------------------------------------------------------------------- */
-/* `/pertandingan/jadwal/tanding`                                             */
-/* ------------------------------------------------------------------------- */
-
-/**
- * One corner of a match: the projected `PesilatSnapshot`, the `{isBye:true}`
- * sentinel, or `null` (an unresolved feeder). The screens print `BYE` for the
- * sentinel/null sides and `nama (kontingen)` for a real athlete.
- */
 const tandingPesertaSchema = z.union([
   z.strictObject({ isBye: z.literal(true) }),
   z.strictObject({
@@ -79,10 +42,8 @@ const tandingPesertaSchema = z.union([
 
 export type TandingPeserta = z.infer<typeof tandingPesertaSchema>
 
-/** One `PertandinganListItem` projection: the exact round/venue table row. */
 const tandingMatchRowSchema = z.strictObject({
   id: z.number().int(),
-  /** Realtime v2 state version (optimistic schedule edits). */
   version: z.number().int(),
   nomor_partai: z.string().nullable(),
   nomor_gelanggang: z.number().int().nullable(),
@@ -98,36 +59,26 @@ const tandingMatchRowSchema = z.strictObject({
 
 export type TandingMatchRow = z.infer<typeof tandingMatchRowSchema>
 
-/** One round card (`<h4>Ronde n</h4>` + its `datatables-pertandingan`). */
 const jadwalTandingRondeSchema = z.strictObject({
   ronde: z.number().int(),
   pertandinganList: z.array(tandingMatchRowSchema),
 })
 
-/** `GET /api/schedules/tanding` data payload. */
 export const jadwalTandingScreenSchema = z.strictObject({
   tournament: scheduleTournamentSchema,
   kelasList: z.array(namedRefSchema),
-  /** The selected `kelas` query value; `null` when the URL has none. */
   kelas: z.string().nullable(),
   rondePertandinganList: z.array(jadwalTandingRondeSchema),
-  /** `{"1": rows, "2": rows, …}` for every venue of the active tournament. */
   gelanggangMap: z.record(z.string(), z.array(tandingMatchRowSchema)),
 })
 
 export type JadwalTandingScreen = z.infer<typeof jadwalTandingScreenSchema>
 
-/* ------------------------------------------------------------------------- */
-/* `/pertandingan/jadwal/seni`                                                */
-/* ------------------------------------------------------------------------- */
-
-/** `pesilat_seni` has a nullable `nama` (legacy rendered it verbatim). */
 const seniPesilatRefSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string().nullable(),
 })
 
-/** One `SeniScheduleRow` projection: the exact appearance/per-pool table row. */
 const seniMatchRowSchema = z.strictObject({
   id: z.number().int(),
   version: z.number().int(),
@@ -142,28 +93,16 @@ const seniMatchRowSchema = z.strictObject({
 
 export type SeniMatchRow = z.infer<typeof seniMatchRowSchema>
 
-/** `GET /api/schedules/seni` data payload. */
 export const jadwalSeniScreenSchema = z.strictObject({
   tournament: scheduleTournamentSchema,
   kategoriList: z.array(kategoriSeniRefSchema),
   pertandinganList: z.array(seniMatchRowSchema),
-  /** The selected `kategori` query value; `null` when the URL has none. */
   kategori: z.string().nullable(),
-  /** `{"1": rows, "2": rows, …}` only when `jumlah_pool > 0` (legacy `{}`). */
   poolMap: z.record(z.string(), z.array(seniMatchRowSchema)),
 })
 
 export type JadwalSeniScreen = z.infer<typeof jadwalSeniScreenSchema>
 
-/* ------------------------------------------------------------------------- */
-/* `/pertandingan/lihat-jadwal/pool/:nomor_pool` (+ `/seni/jadwal`)            */
-/* ------------------------------------------------------------------------- */
-
-/**
- * One `seni.jadwal` row. The Edge view prints the already-stringified
- * `buildSeniPrintList` mapping (`kategori`, `pesilat`, `kontingen`,
- * `nomor_penampil`), so the DTO keeps exactly those four strings plus the id.
- */
 const seniJadwalRowSchema = z.strictObject({
   id: z.number().int(),
   kategori: z.string(),
@@ -174,20 +113,13 @@ const seniJadwalRowSchema = z.strictObject({
 
 export type SeniJadwalRow = z.infer<typeof seniJadwalRowSchema>
 
-/** `GET /api/schedules/seni/pools/:nomor_pool` data payload. */
 export const seniJadwalScreenSchema = z.strictObject({
-  /** The `:nomor_pool` route param as a string; `null` for `/seni/jadwal`. */
   nomor_pool: z.string().nullable(),
   pertandinganList: z.array(seniJadwalRowSchema),
 })
 
 export type SeniJadwalScreen = z.infer<typeof seniJadwalScreenSchema>
 
-/* ------------------------------------------------------------------------- */
-/* `/pertandingan/rekap-juara`                                                */
-/* ------------------------------------------------------------------------- */
-
-/** A winner cell: only the two printable strings (`-` when the entry is empty). */
 const juaraAthleteSchema = z.strictObject({
   nama: z.string(),
   kontingen: z.string().nullable(),
@@ -195,18 +127,15 @@ const juaraAthleteSchema = z.strictObject({
 
 export type JuaraAthlete = z.infer<typeof juaraAthleteSchema>
 
-/** One class block: `rowspan=4` kelas cell + the four juara rows. */
 const rekapJuaraRowSchema = z.strictObject({
   kelas: namedRefSchema,
   juara1: juaraAthleteSchema.nullable(),
   juara2: juaraAthleteSchema.nullable(),
-  /** Always two slots; the view indexes `juara3[0]` and `juara3[1]`. */
   juara3: z.tuple([juaraAthleteSchema.nullable(), juaraAthleteSchema.nullable()]),
 })
 
 export type RekapJuaraRow = z.infer<typeof rekapJuaraRowSchema>
 
-/** `GET /api/recaps/juara` data payload. */
 export const rekapJuaraScreenSchema = z.strictObject({
   tournament: scheduleTournamentSchema,
   juaraList: z.array(rekapJuaraRowSchema),
@@ -216,11 +145,6 @@ export type RekapJuaraScreen = z.infer<typeof rekapJuaraScreenSchema>
 
 export const rekapJuaraResponseSchema = apiResponseSchema(rekapJuaraScreenSchema)
 
-/* ------------------------------------------------------------------------- */
-/* `/pertandingan/rekap-medali`                                               */
-/* ------------------------------------------------------------------------- */
-
-/** Total column set (`E`/`P`/`PG`/`Total`). */
 const medalTotalSchema = z.strictObject({
   emas: z.number().int(),
   perak: z.number().int(),
@@ -228,11 +152,6 @@ const medalTotalSchema = z.strictObject({
   total: z.number().int(),
 })
 
-/**
- * One class cell triple. `null` = no medal in that class: the Edge template
- * printed an empty string for the missing counter (plan §11 decision 3), which
- * is what the screen reproduces.
- */
 const medalPerKelasSchema = z.strictObject({
   emas: z.number().int().nullable(),
   perak: z.number().int().nullable(),
@@ -246,7 +165,6 @@ const rekapMedaliKelasSchema = z.strictObject({
 
 export type RekapMedaliKelas = z.infer<typeof rekapMedaliKelasSchema>
 
-/** One kontingen row of the medal matrix. */
 const rekapMedaliRowSchema = z.strictObject({
   kontingen: namedRefSchema,
   jumlah: medalTotalSchema,
@@ -255,7 +173,6 @@ const rekapMedaliRowSchema = z.strictObject({
 
 export type RekapMedaliRow = z.infer<typeof rekapMedaliRowSchema>
 
-/** `GET /api/recaps/medali` data payload. */
 export const rekapMedaliScreenSchema = z.strictObject({
   pending: z.array(z.string()),
   tournament: scheduleTournamentSchema,
@@ -268,14 +185,9 @@ export type RekapMedaliScreen = z.infer<typeof rekapMedaliScreenSchema>
 
 export const rekapMedaliResponseSchema = apiResponseSchema(rekapMedaliScreenSchema)
 
-/* ------------------------------------------------------------------------- */
-/* Typed schedule API (`/api/turnamen/:tid/schedules`)                        */
-/* ------------------------------------------------------------------------- */
-
 export const scheduleGenerateResponseSchema = apiResponseSchema(
   z.strictObject({
     generated: z.boolean(),
-    /** `already-generated` keeps the legacy "do nothing" outcome observable. */
     reason: z.enum(['already-generated']).nullable(),
     matches: z.number().int().min(0),
   }),
@@ -294,7 +206,6 @@ export type TandingSettingsBody = z.infer<typeof tandingSettingsBodySchema>
 export const tandingMatchBodySchema = z.strictObject({
   nomor_gelanggang: z.number().int().positive().nullable().optional(),
   nomor_partai: z.string().trim().max(32).nullable().optional(),
-  /** Current version from the row; a mismatch is `409 CONFLICT`. */
   version: z.number().int().optional(),
 })
 

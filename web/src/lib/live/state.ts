@@ -1,18 +1,3 @@
-/**
- * Realtime v2 frame reducer — the client half of the version/dedupe protocol.
- *
- * Rules (docs/REALTIME_V2.md §5):
- * - drop a frame whose `version` is <= the known version (out-of-order / replay);
- * - a gap (`version > known + 1`) is applied (every frame is a full snapshot)
- *   but reports `requestSync` for the caller to emit `sync`;
- * - a frame for a different match is dropped defensively (late broadcast around
- *   a match change);
- * - the server timer is re-anchored on every frame: `timerSeconds()` derives the
- *   display from `startedAt`/`durationSeconds`/`running`, so client clock drift
- *   never accumulates.
- *
- * Pure functions only — the hook dispatches these and paints the result.
- */
 import {
   formatLiveClock,
   timerSeconds,
@@ -24,7 +9,6 @@ import {
 export interface LiveStore<TPayload = unknown> {
   matchId: number | null
   type: LiveMatchType | null
-  /** True once at least one state frame (or sync ack) was applied. */
   initialized: boolean
   version: number
   payload: TPayload | null
@@ -35,9 +19,7 @@ export interface LiveStore<TPayload = unknown> {
 
 interface LiveReduceResult<TPayload = unknown> {
   store: LiveStore<TPayload>
-  /** True when the caller must emit `sync` (a version gap was detected). */
   requestSync: boolean
-  /** Last known version to pass as `sync.sinceVersion`. */
   syncSinceVersion?: number
 }
 
@@ -54,17 +36,12 @@ export function initialLiveStore<TPayload = unknown>(): LiveStore<TPayload> {
   }
 }
 
-/** Server timer + the display values derived from it at `now`. */
 interface AnchoredLiveTimer {
   timer: LiveTimer
   seconds: number
   display: string
 }
 
-/**
- * Re-anchor a server timer. The stored fields are server truth; only a
- * non-negative integer `durationSeconds` is normalised defensively.
- */
 function anchorLiveTimer(timer: LiveTimer, now: number = Date.now()): AnchoredLiveTimer {
   const normalized: LiveTimer = {
     ...timer,
@@ -81,7 +58,6 @@ function dropFrame<TPayload>(store: LiveStore<TPayload>): LiveReduceResult<TPayl
   }
 }
 
-/** Apply one full `state` frame (also used for the `sync` ack's state). */
 export function applyLiveStateFrame<TPayload>(
   store: LiveStore<TPayload>,
   frame: LiveState<LiveMatchType, TPayload>,
@@ -113,10 +89,6 @@ export function applyLiveStateFrame<TPayload>(
     : { store: next, requestSync: false }
 }
 
-/**
- * Apply a `timer:state` frame. Timers have no version of their own; they are
- * server-authoritative and simply re-anchor the stored timer.
- */
 export function applyLiveTimerFrame<TPayload>(
   store: LiveStore<TPayload>,
   timer: LiveTimer,
@@ -133,7 +105,6 @@ export function applyLiveTimerFrame<TPayload>(
   }
 }
 
-/** Full state envelope for consumers, or `null` before the first frame. */
 export function selectLiveState<TPayload>(
   store: LiveStore<TPayload>,
 ): LiveState<LiveMatchType, TPayload> | null {
@@ -154,12 +125,9 @@ export function selectLiveState<TPayload>(
   }
 }
 
-/** Display-facing timer view (recomputed every render/tick). */
 export interface LiveTimerView {
-  /** Raw server timer; `null` before the first frame. */
   timer: LiveTimer | null
   seconds: number
-  /** `mm:ss`; `''` before the first frame (legacy parity). */
   display: string
   running: boolean
   mode: LiveTimer['mode'] | null
@@ -173,7 +141,6 @@ const EMPTY_LIVE_TIMER: LiveTimerView = {
   mode: null,
 }
 
-/** Derive the display timer at wall clock `now` (`timerSeconds` re-anchor). */
 export function selectLiveTimer(
   store: LiveStore<unknown>,
   now: number = Date.now(),

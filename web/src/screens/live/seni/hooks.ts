@@ -1,41 +1,3 @@
-/**
- * Live hooks for the seni screens, now on realtime v2.
- *
- * The screens keep the legacy `{ payload, connected, emit }` surface
- * (`useSeniLive` / `useSeniSocket`); inside, the v2 client
- * (`web/src/lib/live/v2`) owns the connection:
- *
- * - `io('/live', { auth: { token } })`, where the token is scoped to
- *   `(type, matchId, role, judgeNo)`; the juri screens therefore reconnect and
- *   re-token when the selected judge slot changes and stay offline while no
- *   slot is chosen (legacy slot-selection UX, no accidental scoring);
- * - every legacy emit is translated to a v2 mutation and goes through the
- *   outbox (eventId + ack + retry), never a bare socket emit:
- *
- *   | legacy emit                  | v2 event(s)                                  |
- *   |-------------------------------|----------------------------------------------|
- *   | `get-data-pertandingan-seni`  | `sync`                                       |
- *   | `input-skor-pengurangan`      | `seni:command` kind `pengurangan`            |
- *   | `input-skor-kemantapan`       | `seni:command` kind `kemantapan`             |
- *   | `input-skor-hukuman`          | `seni:command` kind `hukuman`                |
- *   | `hapus-skor-hukuman`          | `seni:command` kind `remove-hukuman`         |
- *   | `input-skor-ganda`            | `seni:command` kind `ganda`                  |
- *   | `input-skor-hukuman-ganda`    | `seni:command` kind `hukuman-ganda` (gap)    |
- *   | `hapus-skor-hukuman-ganda`    | `seni:command` kind `remove-ganda`           |
- *   | `set-diskualifikasi`          | `seni:command` kind `disqualify`             |
- *   | `seni-pengumuman-skor`        | `seni:command` kind `publish`                |
- *   | `timer-command`               | `timer:set/start/stop/reset`                 |
- *   | `refresh-pertandingan`        | none (v2 broadcasts state to the room)       |
- *
- * The `data` of a `seni:command` keeps the legacy payload shape (the server
- * reads `nomorJurus`/`nilai`/`kategori`/`kategoriNilai`); the judge number comes
- * from the signed token, so only `hukuman-ganda` still forwards `kategori` as
- * the router's `inputSkorHukumanGanda(kategori)` argument.
- *
- * The payload the screens render is still the frozen `data-pertandingan-seni`
- * document (`state.payload`, validated by `seniLivePayloadSchema`); the loader's
- * `initialPayload` paints the first frame exactly as before.
- */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -49,10 +11,6 @@ import type { LiveRole } from '@shared/realtime'
 import { useLiveMatch, type LiveClientError, type LiveTimerView } from '../../../lib/live'
 import { api, unwrap } from '../../../lib/eden'
 import { useTid } from '../../../lib/tournament'
-
-/* ------------------------------------------------------------------------- */
-/* Socket event maps (kept in sync with src/realtime/contract.ts by hand)     */
-/* ------------------------------------------------------------------------- */
 
 interface SeniClientToServerEvents {
   'get-data-pertandingan-seni': (payload: { pertandinganId: number | string }) => void
@@ -93,7 +51,6 @@ interface SeniClientToServerEvents {
   'refresh-pertandingan': (payload: number | string) => void
 }
 
-/** One legacy emit, typed by its original wire payload. */
 type SeniPayloadOf<E extends keyof SeniClientToServerEvents> = Parameters<
   SeniClientToServerEvents[E]
 >[0]
@@ -102,10 +59,6 @@ export type SeniEmit = <E extends keyof SeniClientToServerEvents>(
   event: E,
   payload: Parameters<SeniClientToServerEvents[E]>[0],
 ) => void
-
-/* ------------------------------------------------------------------------- */
-/* Screen loader queries                                                      */
-/* ------------------------------------------------------------------------- */
 
 export function useSeniPoolQuery(nomorPool: string) {
   const tid = useTid()
@@ -136,14 +89,8 @@ export function useSeniHalamanQuery(
   })
 }
 
-/* ------------------------------------------------------------------------- */
-/* Socket (realtime v2)                                                       */
-/* ------------------------------------------------------------------------- */
-
-/** Handshake room types this workstream opens (`seni` is the admin page room). */
 type SeniRoomType = SeniTipe | 'seni'
 
-/** Coerce a judge slot into the v2 1..5 range (`undefined` = not chosen yet). */
 function normalizeJudgeNo(value: number | null | undefined): number | undefined {
   if (typeof value !== 'number' || !Number.isInteger(value)) return undefined
   return value >= 1 && value <= 5 ? value : undefined
@@ -153,15 +100,9 @@ interface UseSeniSocketOptions {
   tipe: SeniRoomType
   pertandinganId: number | null
   name: string
-  /** v2 capability role bound into the signed token (server-enforced). */
   role: LiveRole
-  /** Selected judge slot 1..5; required for `role: 'juri'`. */
   judgeNo?: number | null
   enabled?: boolean
-  /**
-   * Legacy knob (emit `get-data-pertandingan-seni` on connect). v2 always syncs
-   * on every (re)connect, so the flag is accepted for signature parity only.
-   */
   requestData?: boolean
   onPayload?: (payload: SeniLivePayload) => void
 }
@@ -169,28 +110,11 @@ interface UseSeniSocketOptions {
 interface UseSeniSocketResult {
   emit: SeniEmit
   connected: boolean
-  /** Server-authoritative timer, re-anchored every 100 ms while running. */
   timer: LiveTimerView
-  /** Last ack/outbox/token/socket failure, for an inline Bootstrap alert. */
   error: LiveClientError | null
   clearError: () => void
 }
 
-/**
- * One realtime v2 connection per screen, scoped by the signed `/live` token to
- * `(type, matchId, role, judgeNo)`.
- *
- * A juri pad only connects once a judge slot is selected: the token and the
- * `score:*`/`seni:command` rights are judge-scoped, so a slot-less pad stays on
- * the loader payload and drops emits (legacy slot-selection UX). Changing the
- * slot changes the identity, so `useLiveMatch` tears the socket down, mints a
- * fresh token and re-syncs.
- *
- * The emit surface is still the legacy event names the screens call; every
- * mutation is translated to a v2 event and queued through the client outbox
- * (`eventId`, ack timeout, retry, reconnect replay). Ack failures land in
- * `error` instead of being dropped.
- */
 export function useSeniSocket(options: UseSeniSocketOptions): UseSeniSocketResult {
   const { tipe, pertandinganId, name, role, enabled = true } = options
   const judgeNo = role === 'juri' ? normalizeJudgeNo(options.judgeNo) : undefined
@@ -222,7 +146,6 @@ export function useSeniSocket(options: UseSeniSocketOptions): UseSeniSocketResul
       if (!active) return
       switch (event) {
         case 'get-data-pertandingan-seni':
-          // v2 `sync`: the ack carries the full state frame.
           sync()
           return
         case 'seni-pengumuman-skor':
@@ -278,8 +201,6 @@ export function useSeniSocket(options: UseSeniSocketOptions): UseSeniSocketResul
               void actions.timerStart()
               return
             case 'stop':
-              // The server freezes `durationSeconds` from its own `startedAt`;
-              // the legacy `countdown` (elapsed) is informational only.
               void actions.timerStop()
               return
             case 'reset':
@@ -296,8 +217,6 @@ export function useSeniSocket(options: UseSeniSocketOptions): UseSeniSocketResul
           }
         }
         case 'refresh-pertandingan':
-          // v2 has no client-driven room refresh: every accepted mutation
-          // broadcasts `state` to `v2:match:<id>` already.
           return
       }
     },
@@ -317,9 +236,7 @@ interface UseSeniLiveOptions {
   tipe: SeniRoomType
   pertandinganId: number | null
   name: string
-  /** v2 capability role bound into the signed token (server-enforced). */
   role: LiveRole
-  /** Selected judge slot 1..5; required for `role: 'juri'`. */
   judgeNo?: number | null
   initialPayload?: unknown
   enabled?: boolean
@@ -330,17 +247,11 @@ interface UseSeniLiveResult {
   payload: SeniLivePayload | null
   connected: boolean
   emit: SeniEmit
-  /** Server-authoritative timer (count-up for seni). */
   timer: LiveTimerView
   error: LiveClientError | null
   clearError: () => void
 }
 
-/**
- * Socket-driven payload state. The loader's `initialPayload` paints the first
- * frame (essential for `?for_printed=1`); later frames come from the v2
- * `state.payload` (`data-pertandingan-seni`), validated exactly as before.
- */
 export function useSeniLive(options: UseSeniLiveOptions): UseSeniLiveResult {
   const initial = useMemo(() => {
     const parsed = seniLivePayloadSchema.safeParse(options.initialPayload)
@@ -366,25 +277,16 @@ export function useSeniLive(options: UseSeniLiveOptions): UseSeniLiveResult {
   return { payload, connected, emit, timer, error, clearError }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Count-up clock (easytimer `countdown:false` replacement)                  */
-/* ------------------------------------------------------------------------- */
-
 interface SeniClock {
   seconds: number
   formatted: string
   running: boolean
-  /** Resume from the displayed value. */
   start: () => void
-  /** Freeze and return the elapsed whole seconds. */
   pause: () => number
-  /** Zero and stop. */
   reset: () => void
-  /** Jump to a value and stop (remote `stop`/`set`). */
   setSeconds: (seconds: number) => void
 }
 
-/** `mm:ss`, the exact substring(3) shape of `easytimer.getTimeValues()`. */
 function formatClock(totalSeconds: number): string {
   const safe = Number.isFinite(totalSeconds) && totalSeconds > 0 ? Math.floor(totalSeconds) : 0
   const minutes = Math.floor(safe / 60)
@@ -392,18 +294,6 @@ function formatClock(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-/**
- * Count-up clock for the seni screens (easytimer `countdown:false` replacement).
- *
- * Pass the live hook's `timer` as the second argument: when a server timer
- * frame exists it is authoritative (`startedAt`/`durationSeconds`/`running`,
- * count-up mode) and `seconds`/`formatted`/`running` derive from it, re-anchored
- * on every frame while the v2 hook ticks at 100 ms. Before the first frame — or
- * on a screen without a socket — the local `performance.now` stopwatch keeps
- * the legacy behaviour, and the control methods act on that fallback only
- * (with a server timer the emitted command + broadcast is the source of truth,
- * never an optimistic local jump).
- */
 export function useSeniClock(
   initialSeconds = 0,
   timer: LiveTimerView | null = null,
@@ -415,7 +305,6 @@ export function useSeniClock(
   const runningRef = useRef(false)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  /** A server timer frame exists: it wins over the local fallback. */
   const anchored = timer !== null && timer.timer !== null
 
   const clear = useCallback(() => {
@@ -430,8 +319,6 @@ export function useSeniClock(
     setSeconds(baseRef.current + Math.max(0, elapsed))
   }, [])
 
-  // The server clock is authoritative: stop the fallback ticker as soon as the
-  // first timer frame lands (the v2 hook re-anchors it every 100 ms).
   useEffect(() => {
     if (!anchored) return
     clear()
@@ -507,13 +394,8 @@ export function useSeniClock(
   }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Juri slot                                                                  */
-/* ------------------------------------------------------------------------- */
-
 const JURI_SLOT_PREFIX = 'digisilat.seni.juri-slot'
 
-/** Selected juri number 1..5, persisted per match (legacy lost it on refresh). */
 export function useJuriSlot(pertandinganId: number | null): {
   nomorJuri: number | null
   setNomorJuri: (value: number | null) => void
@@ -555,11 +437,6 @@ export function useJuriSlot(pertandinganId: number | null): {
   return { nomorJuri, setNomorJuri }
 }
 
-/* ------------------------------------------------------------------------- */
-/* Mutations / actions                                                        */
-/* ------------------------------------------------------------------------- */
-
-/** `SeniController.mulaiPertandingan` — start (`status` absent) or stop. */
 export async function mulaiPertandinganSeni(
   tournamentId: number,
   fields: { id: number; nomor_pool: string; status?: 'BELUM_DIMULAI' },
@@ -573,40 +450,22 @@ export async function mulaiPertandinganSeni(
   )
 }
 
-/**
- * Publish "Pengumuman Skor": a direct socket emit, exactly like
- * `globals.js:214-219`. The server computes from the DB category, so the
- * handshake type is not part of the payload.
- */
 export function publishSeniScore(emit: SeniEmit, pertandinganId: number | null): void {
   if (pertandinganId === null) return
   emit('seni-pengumuman-skor', { pertandinganId })
 }
 
-/** Truthy legacy `for_printed` query flag. */
 export function isForPrinted(search: Record<string, unknown>): boolean {
   const value = search.for_printed
   if (Array.isArray(value)) return value.length > 0
   return typeof value === 'string' && value.length > 0
 }
 
-/**
- * `?for_printed=1` read straight from `location.search`.
- *
- * TanStack Router only exposes search params a route declares via
- * `validateSearch`; the live routes declare none, and the print URL is a plain
- * HTTP query added by the PDF exporter (`printed_url = url?for_printed=1`), so
- * `useSearch` alone would miss it and leave the action buttons/socket on.
- */
 export function isForPrintedLocation(): boolean {
   if (typeof window === 'undefined') return false
   const value = new URLSearchParams(window.location.search).get('for_printed')
   return typeof value === 'string' && value.length > 0
 }
-
-/* ------------------------------------------------------------------------- */
-/* Pure scoring projections (mirror src/domain/payloads/seni.ts)              */
-/* ------------------------------------------------------------------------- */
 
 import {
   isGandaJuri,
@@ -618,7 +477,6 @@ import {
 
 export { isGandaJuri, isTunggalReguJuri }
 
-/** `base + Σ pengurangan` for one jurus. */
 export function nilaiJurus(juri: SeniJuriTunggalRegu, nomorJurus: number | string): number {
   const base = juri.daftarNilai.find(
     (entry) => String(entry.nomorJurus) === String(nomorJurus),
@@ -638,7 +496,6 @@ export function totalNilaiHukuman(juri: SeniJuriTunggalRegu): number {
   return (juri.hukuman ?? []).reduce((sum, entry) => sum + Number(entry.nilai), 0)
 }
 
-/** Tunggal/regu total: kebenaran + hukuman + kemantapan. */
 export function totalNilaiTunggalRegu(juri: SeniJuriTunggalRegu): number {
   return totalNilaiJurus(juri) + totalNilaiHukuman(juri) + (juri.kemantapan ?? 0)
 }
@@ -653,7 +510,6 @@ const GANDA_PENALTY_KEYS = [
   'w-10',
 ] as const
 
-/** Weighted ganda penalties: every counter ×5, `w-10` ×10. */
 export function hitungNilaiHukumanGanda(juri: SeniJuriGanda): number {
   return GANDA_PENALTY_KEYS.reduce((sum, key) => {
     const count = juri.nilaiHukuman?.[key] ?? 0
@@ -661,13 +517,11 @@ export function hitungNilaiHukumanGanda(juri: SeniJuriGanda): number {
   }, 0)
 }
 
-/** Ganda display string: `"-"+sum` or `0` (legacy display-only negative). */
 export function nilaiHukumanGandaLabel(juri: SeniJuriGanda): string {
   const total = hitungNilaiHukumanGanda(juri)
   return total === 0 ? '0' : `-${total}`
 }
 
-/** Ganda total: serang + kemantapan + penghayatan − weighted penalties. */
 export function totalNilaiGanda(juri: SeniJuriGanda): number {
   return (
     juri.nilaiSerangBela +
@@ -677,20 +531,17 @@ export function totalNilaiGanda(juri: SeniJuriGanda): number {
   )
 }
 
-/** Total for either juror tree. */
 export function totalNilaiJuri(juri: SeniJuri): number {
   if (isTunggalReguJuri(juri)) return totalNilaiTunggalRegu(juri)
   if (isGandaJuri(juri)) return totalNilaiGanda(juri)
   return 0
 }
 
-/** One judge's tree, or `null`. */
 export function getJuri(payload: SeniLivePayload | null, nomorJuri: number | null): SeniJuri | null {
   if (!payload?.dewanJuri || nomorJuri === null) return null
   return payload.dewanJuri[String(nomorJuri)] ?? null
 }
 
-/** Is any judge disqualified? (tunggal/regu displays blank every column.) */
 export function anyDiskualifikasi(payload: SeniLivePayload | null): boolean {
   if (payload?.diskualifikasi) return true
   if (!payload?.dewanJuri) return false

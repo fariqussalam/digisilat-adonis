@@ -1,7 +1,3 @@
-/**
- * Match lifecycle state machine — every status × action pair is pinned here.
- * Realtime v2 refuses illegal transitions with `INVALID_TRANSITION`.
- */
 import { describe, expect, it } from 'bun:test'
 import {
   canRunTimer,

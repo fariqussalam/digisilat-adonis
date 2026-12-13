@@ -20,26 +20,10 @@ import {
   useUpdateCategoryMutation,
 } from '../../features/categories/mutations'
 
-/**
- * Port of `resources/views/kategori/index.edge`.
- *
- * Three tables, same card/header/column order and labels:
- * - Kontingen and Kelas (from `typeList`) with Ajax add/edit/delete,
- * - Kategori Seni with plain edit/delete links, exactly like the Edge page.
- *
- * DataTables becomes the shared `DataTable`; the vex dialogs become the React
- * `KategoriDialog`. Mutations reuse the legacy endpoints through
- * `postLegacyJson` (`/kategori/save|update|delete`) and then invalidate the
- * screen query, which is the React equivalent of the legacy
- * `window.location.reload()` after each Ajax call.
- */
 interface KategoriDialogState {
   mode: 'create' | 'edit'
-  /** Master table the dialog belongs to (`data-type` in the legacy markup). */
   type: KategoriTypeGroup['type']
-  /** Display name from the payload (`Kontingen` / `Kelas`). */
   name: string
-  /** Row id for `POST /kategori/update`; absent for create. */
   id?: number
   initialNama: string
 }
@@ -98,7 +82,6 @@ export function KategoriList() {
   }
 
   async function deleteKategori(type: KategoriType, row: KategoriMasterRow | KategoriSeniRow) {
-    // Same copy as the legacy `vex.dialog.confirm`.
     if (!activeTournament || !await confirm('Yakin ingin menghapus data ?')) return
     setError(null)
     try {
@@ -204,7 +187,6 @@ interface KategoriTablesProps {
   onDeleteSeni: (row: KategoriSeniRow) => void
 }
 
-/** The three legacy cards: Kontingen, Kelas, Kategori Seni. */
 function KategoriTables({ data, onCreate, onEdit, onDelete, onDeleteSeni }: KategoriTablesProps) {
   const tid = useTid()
   return (
@@ -254,7 +236,6 @@ interface MasterTableProps {
   onDelete: (type: KategoriTypeGroup['type'], row: KategoriMasterRow) => void
 }
 
-/** One `typeList` card (Kontingen / Kelas) with the legacy columns and actions. */
 function MasterTable({ group, onCreate, onEdit, onDelete }: MasterTableProps) {
   const columns: TableColumn<KategoriMasterRow>[] = [
     {
@@ -337,7 +318,6 @@ function MasterTable({ group, onCreate, onEdit, onDelete }: MasterTableProps) {
   )
 }
 
-/** Kategori seni columns: typed edit/delete actions (no state-changing GET). */
 function seniColumns(tid: number, onDelete: (row: KategoriSeniRow) => void): TableColumn<KategoriSeniRow>[] {
   return [
   {
@@ -401,11 +381,6 @@ interface KategoriDialogProps {
   onSubmit: (nama: string) => void
 }
 
-/**
- * Bootstrap modal markup (no Bootstrap JS): same purpose as the legacy
- * `vex.dialog.open` add/edit prompt, with the same Indonesian buttons
- * ("Simpan" / "Kembali") and the "Tambah/Edit <Jenis>" title.
- */
 function KategoriDialog({ state, busy, error, onClose, onSubmit }: KategoriDialogProps) {
   const [nama, setNama] = useState(state.initialNama)
   const title = `${state.mode === 'edit' ? 'Edit' : 'Tambah'} ${state.name}`

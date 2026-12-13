@@ -1,15 +1,7 @@
-/**
- * Screen queries for the undian pages of the tournament in the URL.
- *
- * The zod contracts live in `shared/undian.ts`, so the server loader and the
- * React client cannot drift. Filter values stay in the URL query string
- * (`?kelas=` / `?kategori=`). Keys include the tournament id.
- */
 import { useQuery } from '@tanstack/react-query'
 import { api, unwrap } from '../../lib/eden'
 import { useTid } from '../../lib/tournament'
 
-/** Send the filter only when one is actually selected (an empty value means none). */
 function filterQuery<K extends string>(name: K, value: string | undefined): Record<K, string> | undefined {
   return value ? ({ [name]: value } as Record<K, string>) : undefined
 }

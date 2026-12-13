@@ -1,7 +1,6 @@
 import { pengumumanPemenangBaru, mulaiPertandingan } from '../../../src/service/tanding'
 import { resetGelanggang } from '../../../src/service/schedule-tanding'
 import { findPertandingan } from '../../../src/db/repos'
-/** Placements and medals from a synthetic six-athlete bracket. */
 import { describe, expect, it } from 'bun:test'
 import { createKontingen, createTournament, updatePertandingan, updatePesilat } from '../../../src/db/repos'
 import { getKelasList, getRekapJuara, getRekapMedali, RekapMedaliError } from '../../../src/service/recap'

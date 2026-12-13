@@ -1,46 +1,10 @@
-/**
- * Live-screen contracts shared by the API read routes (Bun) and the React
- * arena screens (browser).
- *
- * Two independent contracts live here on purpose:
- *
- * 1. **Loader DTOs** (`tandingGelanggangScreenSchema`, `tandingHalamanScreenSchema`)
- *    — zod schemas for the `/api/turnamen/:tid/live/tanding/...` responses, validated on
- *    both sides of the seam.
- * 2. **Socket wire types** — a faithful *copy* of the frozen realtime contract
- *    (`src/realtime/contract.ts`) for the tanding screen. The browser must not
- *    import `src/realtime/contract.ts` (it pulls in `socket.io` server types), so
- *    the event names, rooms and payload shapes are duplicated here verbatim.
- *
- * Nothing in this module may import the database, the server or socket.io.
- */
 import { z } from 'zod'
 
-/* ------------------------------------------------------------------------- */
-/* URL contract                                                               */
-/* ------------------------------------------------------------------------- */
-
-/**
- * Live API read routes, scoped to one tournament. `:nomor` is the
- * `nomor_gelanggang` URL segment; `:halaman` is whitelisted to the four role
- * screens (`dewan|display|juri|timer`).
- */
-
-/* ------------------------------------------------------------------------- */
-/* Screen vocabulary                                                          */
-/* ------------------------------------------------------------------------- */
-
-/** The four role screens under `/turnamen/:tid/tanding/gelanggang/:nomor/:halaman`. */
 export const tandingHalamanNameSchema = z.enum(['dewan', 'display', 'juri', 'timer'])
 export type TandingHalamanName = z.infer<typeof tandingHalamanNameSchema>
 
 export const TANDING_HALAMAN_NAMES: readonly TandingHalamanName[] = tandingHalamanNameSchema.options
 
-/**
- * The `window.sudut` / `window.alasanKemenangan` globals of
- * `layouts/pertandingan.edge:42-53`, moved into constants (spec §1.6). The
- * values are the exact `option` labels the announcement modal submits.
- */
 export const TANDING_SUDUT_LIST = ['Merah', 'Biru'] as const
 
 export const TANDING_ALASAN_KEMENANGAN_LIST = [
@@ -54,7 +18,6 @@ export const TANDING_ALASAN_KEMENANGAN_LIST = [
 
 const timestampSchema = z.string().nullable()
 
-/** `Kelas.toJSON()` snapshot (also the `kelas` cell of a schedule row). */
 const kelasSnapshotSchema = z.strictObject({
   id: z.number().int(),
   created_at: timestampSchema,
@@ -64,7 +27,6 @@ const kelasSnapshotSchema = z.strictObject({
 })
 export type KelasSnapshot = z.infer<typeof kelasSnapshotSchema>
 
-/** `Kontingen.toJSON()` snapshot embedded in a peserta row. */
 const kontingenSnapshotSchema = z.strictObject({
   id: z.number().int(),
   created_at: timestampSchema,
@@ -74,7 +36,6 @@ const kontingenSnapshotSchema = z.strictObject({
 })
 export type KontingenSnapshot = z.infer<typeof kontingenSnapshotSchema>
 
-/** `PesilatService.getPesilatTanding` snapshot (`merah`/`biru`). */
 const pesilatSnapshotSchema = z.strictObject({
   id: z.number().int(),
   created_at: timestampSchema,
@@ -88,13 +49,11 @@ const pesilatSnapshotSchema = z.strictObject({
 })
 export type PesilatSnapshot = z.infer<typeof pesilatSnapshotSchema>
 
-/** Bracket-bye sentinel (`{ isBye: true }`) — never dereference `.nama`. */
 const perMatchPesertaSchema = z
   .union([pesilatSnapshotSchema, z.strictObject({ isBye: z.literal(true) })])
   .nullable()
 export type PerMatchPeserta = z.infer<typeof perMatchPesertaSchema>
 
-/** One schedule row (`PertandinganService.prosesPertandingan`). */
 const tandingScheduleRowSchema = z.strictObject({
   id: z.number().int(),
   created_at: timestampSchema,
@@ -108,7 +67,6 @@ const tandingScheduleRowSchema = z.strictObject({
   tournament_id: z.number().int(),
   kelas_id: z.number().int(),
   ronde: z.number().int(),
-  /** The composer always overwrites the stale cached blob with `null`. */
   data_pertandingan: z.null(),
   jenis: z.string(),
   nomor_gelanggang: z.number().int().nullable(),
@@ -119,7 +77,6 @@ const tandingScheduleRowSchema = z.strictObject({
 })
 export type TandingScheduleRow = z.infer<typeof tandingScheduleRowSchema>
 
-/** Tournament header cells the five screens render. */
 const liveTournamentHeaderSchema = z.strictObject({
   id: z.number().int(),
   nama: z.string(),
@@ -130,48 +87,36 @@ const liveTournamentHeaderSchema = z.strictObject({
 })
 export type LiveTournamentHeader = z.infer<typeof liveTournamentHeaderSchema>
 
-/** One row of the "Halaman" table on the admin page. */
 const tandingHalamanLinkSchema = z.strictObject({
   name: z.string(),
   label: z.string(),
   slug: tandingHalamanNameSchema,
 })
 
-/* ------------------------------------------------------------------------- */
-/* Socket wire shapes (frozen contract — copied verbatim, do not reshape)     */
-/* ------------------------------------------------------------------------- */
-
-/** Match ids are numeric in the DB, but the wire carries `number | string`. */
 export type PertandinganId = number | string
 
-/** Lowercase corner values on the wire. */
 export type Sudut = 'merah' | 'biru'
 type Indikator = '+' | '-'
 
-/** One `DigiSilat.Nilai` entry as sent by the juri keypad. */
 export interface NilaiWire {
   sudut: Sudut
   ronde: number
   indikator?: Indikator
   nilai: number
-  /** Legacy union: bare number for plain points, `"1+1"`-style combo string. */
   nilaiString?: number | string
 }
 
-/** One judge slice of `data-pertandingan.dewanJuri`. */
 export interface DewanJuriWireEntry {
   nama: string
   nomorJuri: number
   penilaian: NilaiWire[]
 }
 
-/** `hasil_seri` entry the display paints after a Menang Angka announcement. */
 export interface HasilSeriWireEntry {
   nomor_juri: number | string
   pemenang?: 'merah' | 'biru' | string
 }
 
-/** Exact `data-pertandingan` S→C payload (`contract.ts:221-235`). */
 export interface TandingPayloadWire {
   id: number
   ronde: number
@@ -180,23 +125,14 @@ export interface TandingPayloadWire {
   kelas: KelasSnapshot | null
   nomor_partai: string | null
   dewanJuri: Record<string, DewanJuriWireEntry>
-  /** Legacy sentinel `'-'` when no winner yet (truthy — do not test truthiness). */
   pemenang?: 'MERAH' | 'BIRU' | '-'
   alasan_kemenangan?: string
-  /** Omitted when falsy (0) — a legacy quirk the payload preserves. */
   skor_merah?: number
   skor_biru?: number
   updated_at?: string
-  /** Parsed JSON from the DB when present (array of hasil_seri entries). */
   hasil_seri?: unknown
 }
 
-/**
- * Zod twin of {@link TandingPayloadWire}, used to validate the loader's
- * `initialPayload` (the socket payloads themselves are trusted server output).
- * `nilaiString` keeps its number|string union and is optional (the socket
- * `input-skor` capture omits it).
- */
 const nilaiWireSchema = z.strictObject({
   sudut: z.enum(['merah', 'biru']),
   ronde: z.number().int(),
@@ -227,11 +163,6 @@ const tandingPayloadSchema = z.strictObject({
   hasil_seri: z.unknown().optional(),
 })
 
-/* ------------------------------------------------------------------------- */
-/* Screen payloads                                                            */
-/* ------------------------------------------------------------------------- */
-
-/** `/api/turnamen/:tid/live/tanding/arenas/:nomor` — the operator page. */
 export const tandingGelanggangScreenSchema = z.strictObject({
   role: z.literal('admin'),
   nomor_gelanggang: z.string(),
@@ -243,17 +174,10 @@ export const tandingGelanggangScreenSchema = z.strictObject({
 })
 export type TandingGelanggangScreen = z.infer<typeof tandingGelanggangScreenSchema>
 
-/** Query values are strings; repeated keys collapse to their first value. */
 const requestParamsSchema = z.record(z.string(), z.string())
 
 export type RequestParams = z.infer<typeof requestParamsSchema>
 
-/**
- * `/api/turnamen/:tid/live/tanding/arenas/:nomor/:halaman` — one role screen.
- *
- * `initialPayload` is the fresh `data-pertandingan` document so the first paint
- * is not empty (spec §2.2). Live changes arrive only over the socket.
- */
 export const tandingHalamanScreenSchema = z.strictObject({
   role: tandingHalamanNameSchema,
   nomor_gelanggang: z.string(),

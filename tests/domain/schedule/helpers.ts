@@ -40,7 +40,6 @@ export function createScheduleDb(options: { jumlahGelanggang?: number } = {}): S
   }
 }
 
-/** Add a class + `count` athletes, returning the ids. */
 export function addKelasWithPesilat(
   db: ScheduleDb,
   count: number,
@@ -63,10 +62,6 @@ export function addKelasWithPesilat(
   return { kelasId: kelas.id, pesilatIds }
 }
 
-/**
- * Deterministic draw for one class: Fisher–Yates with the given seed, then
- * `nomor_undian = i+1`, exactly like `UndianService.tanding`.
- */
 export function seedDraw(
   db: ScheduleDb,
   kelasId: number,
@@ -87,7 +82,6 @@ export function seedDraw(
   return { undianId: undian.id, nomorByPesilat, peserta: shuffled }
 }
 
-/** The legacy controller's per-kelas input for generation. */
 export function bracketUndianFor(
   db: ScheduleDb,
   kelasId: number,
@@ -102,7 +96,6 @@ export function bracketUndianFor(
   return { id: undianId, kelas_id: kelasId, jumlahPeserta: rows.length, peserta }
 }
 
-/** Six athletes in draw order; positions 1 and 6 receive BYEs. */
 export function createSyntheticBracket() {
   const db = createScheduleDb()
   const { kelasId, pesilatIds } = addKelasWithPesilat(db, 6, 'Kelas Contoh')

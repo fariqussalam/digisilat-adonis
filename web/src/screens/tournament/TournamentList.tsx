@@ -10,14 +10,6 @@ import {
   useTournamentDataMutation,
 } from '../../features/tournaments/mutations'
 
-/**
- * Tournament list (the `/` page), ported from `resources/views/tournament/index.edge`.
- *
- * The card/header markup and Indonesian copy are unchanged. A tournament name
- * opens its home (`/turnamen/<id>`). Delete and the sample-data actions call the
- * typed API and invalidate the affected queries, so the table updates without a
- * document reload.
- */
 export function TournamentList() {
   const confirm = useConfirm()
   const tournaments = useTournamentsQuery()

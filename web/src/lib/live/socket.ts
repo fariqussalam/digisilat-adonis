@@ -1,17 +1,3 @@
-/**
- * Realtime v2 socket — one typed `/live` connection with reconnect hygiene.
- *
- * Responsibilities:
- * - `io('/live', { auth: { token } })` (the token is minted by `./token`);
- * - register the S→C listeners once and forward them to the caller's handlers;
- * - emit `sync` on every (re)connect so a reloaded/reconnected screen catches
- *   up from the server-authoritative state;
- * - refresh the handshake token when a connect attempt is rejected (expired
- *   token), so socket.io's own reconnection loop recovers without a reload;
- * - expose the mutation emit as a small typed method the outbox can wrap.
- *
- * The hook owns React state; this module owns the socket only.
- */
 import { io, type Socket } from 'socket.io-client'
 import {
   LIVE_NAMESPACE,
@@ -26,18 +12,14 @@ import {
   type LiveTimer,
 } from '@shared/realtime'
 
-/** Fully typed v2 client socket (`ServerToClient` first, like socket.io-client). */
 export type LiveClientSocket = Socket<LiveServerToClientEvents, LiveClientToServerEvents>
 
-/** Mutation events only; `sync` has its own method. */
 type LiveMutationEvent = Exclude<keyof LiveClientToServerEvents, 'sync'>
 
-/** Payload type for one mutation event. */
 type LiveMutationPayload<E extends LiveMutationEvent> = Parameters<
   LiveClientToServerEvents[E]
 >[0]
 
-/** Injectable `io` (tests pass a fake; production uses the default below). */
 type LiveIoFactory = (
   namespace: string,
   options: { auth: LiveHandshakeAuth; autoConnect: boolean },
@@ -49,43 +31,30 @@ interface LiveSocketHandlers {
   onPresence?: (presence: LivePresence) => void
   onError?: (error: { code: LiveErrorCode; message: string; eventId?: string }) => void
   onServerShutdown?: () => void
-  /** Fired on the first connect and on every reconnect. */
   onConnect?: () => void
   onDisconnect?: (reason: string) => void
   onConnectError?: (message: string) => void
 }
 
 interface CreateLiveSocketOptions {
-  /** Handshake token for this connection. */
   token: string
-  /** The match whose room the socket joins (used by `sync`). */
   matchId: number
   handlers?: LiveSocketHandlers
-  /**
-   * Mint a fresh token for the next reconnect handshake. Called at most once
-   * per failed connect attempt.
-   */
   refreshToken?: () => Promise<string>
-  /** Emit `sync` on every (re)connect. Default: `true`. */
   syncOnConnect?: boolean
-  /** Version supplied as `sync.sinceVersion` after a reconnect. */
   sinceVersion?: () => number | undefined
-  /** Start connecting immediately. Default: `true`. */
   autoConnect?: boolean
   ioFactory?: LiveIoFactory
 }
 
 export interface LiveSocketController {
   socket: LiveClientSocket
-  /** Typed mutation emit; the outbox supplies payload + ack. */
   send: <E extends LiveMutationEvent>(
     event: E,
     payload: LiveMutationPayload<E>,
     ack: (result: LiveAck) => void,
   ) => void
-  /** Request a full state frame (optionally since a version). */
   sync: (sinceVersion?: number) => void
-  /** Replace the handshake token for future reconnect attempts. */
   setToken: (token: string) => void
   isConnected: () => boolean
   disconnect: () => void
@@ -94,10 +63,6 @@ export interface LiveSocketController {
 const defaultIoFactory: LiveIoFactory = (namespace, options) =>
   io(namespace, options) as unknown as LiveClientSocket
 
-/**
- * Create and (by default) connect the `/live` socket. All listeners are wired
- * before the connection opens, so no first frame can be missed.
- */
 export function createLiveSocket(options: CreateLiveSocketOptions): LiveSocketController {
   const handlers = options.handlers ?? {}
   const factory = options.ioFactory ?? defaultIoFactory

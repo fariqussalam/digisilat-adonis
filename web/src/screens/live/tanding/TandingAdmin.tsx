@@ -1,17 +1,3 @@
-/**
- * `/turnamen/:tid/tanding/gelanggang/:nomor` — the gelanggang operator page.
- *
- * Port of `resources/views/tanding/admin.edge` + the operator half of
- * `public/js/digisilat-admin.js` (spec §3.1):
- * - schedule `DataTable` with the legacy columns and Mulai/Hentikan button;
- * - "Pertandingan Berjalan" card + halaman links (new tab);
- * - winner announcement modal (shared with dewan);
- * - a realtime v2 connection bound to the same match the legacy page joined
- *   (`role:'admin'`). v1 only used it to fan a `refresh-pertandingan` out after
- *   a successful POST; v2 broadcasts every mutation from the server itself, so
- *   there is nothing to emit — the connection is kept so token/socket/ack
- *   failures surface inline instead of disappearing.
- */
 import { useEffect, useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { TandingScheduleRow } from '@shared/live'
@@ -209,8 +195,6 @@ export function TandingAdmin() {
                 data={[...data.pertandinganList]}
                 keyField="id"
                 searchPlaceholder="Cari pertandingan…"
-                // Legacy DataTables config: ordering:false, lengthChange:false,
-                // page length default 10.
                 paginationPerPage={10}
                 showRowsPerPage={false}
                 searchText={(row) =>

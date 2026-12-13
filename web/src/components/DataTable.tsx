@@ -7,18 +7,14 @@ export type { TableColumn }
 interface DataTableProps<T> {
   columns: TableColumn<T>[]
   data: T[]
-  /** Stable row id (usually `id`). */
   keyField: keyof T & string
-  /** Show the legacy DataTables-style search box. */
   searchable?: boolean
   searchPlaceholder?: string
-  /** Text used by the search box; defaults to all primitive columns. */
   searchText?: (row: T) => string
   defaultSortFieldId?: string | number
   defaultSortAsc?: boolean
   paginationPerPage?: number
   paginationRowsPerPageOptions?: number[]
-  /** Legacy DataTables used `lengthChange: false` on every grid. */
   showRowsPerPage?: boolean
   actions?: ReactNode
   dense?: boolean
@@ -27,14 +23,6 @@ interface DataTableProps<T> {
   striped?: boolean
 }
 
-/**
- * Shared table wrapper: every former DataTables grid uses this, so search,
- * sort and pagination behave the same and the Bootstrap look is defined once.
- *
- * DataTables' global search becomes the small toolbar input; column sorting and
- * paging are RDT's built-ins. The legacy table ids/classes are not needed on
- * the element anymore because no jQuery plugin initialises them.
- */
 export function DataTable<T>({
   columns,
   data,

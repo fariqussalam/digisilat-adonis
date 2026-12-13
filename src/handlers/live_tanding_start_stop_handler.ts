@@ -4,7 +4,6 @@ import { broadcastMatchState } from '../realtime/broadcast'
 import type { TournamentContext } from '../routes/context'
 import { mulaiPertandingan, requireTandingInTournament } from '../service/tanding'
 
-/** POST /api/turnamen/:tid/live/tanding/start-stop — start a match, or stop it when `status` is omitted. */
 export function liveTandingStartStopHandler({ db, tournament, body }: TournamentContext & {
   body: { id: number; nomor_gelanggang?: string | number; nomor_pool?: string | number; status?: 'BELUM_DIMULAI' }
 }) {

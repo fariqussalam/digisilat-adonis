@@ -1,12 +1,3 @@
-/**
- * Schedule mutations for the tournament in the URL: generate, settings and
- * match PATCH, resets.
- *
- * Each write invalidates the matching schedule query (`['jadwal-tanding', tid, …]`
- * / `['jadwal-seni', tid, …]`) plus the tournament list (the generated flags and
- * the arena/pool counters live on the tournament row), so the screen refreshes
- * without a full page reload.
- */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { SeniMatchBody, SeniSettingsBody, TandingMatchBody, TandingSettingsBody } from '@shared/jadwal'
 import { api, unwrap } from '../../lib/eden'

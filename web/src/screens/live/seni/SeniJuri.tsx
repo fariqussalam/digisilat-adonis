@@ -7,16 +7,6 @@ import { SeniJuriTunggal } from './SeniJuriTunggal'
 
 const JURI_NAME = { tunggal: 'Tunggal Juri', ganda: 'Ganda Juri', regu: 'Regu Juri' } as const
 
-/**
- * `/turnamen/:tid/seni/pool/:nomor/juri` — one judge pad for tunggal, ganda and regu.
- *
- * The legacy templates each loaded a separate module and the server picked the
- * view from the running match category; here `tipe` comes from the loader and
- * the matching pad renders. The selected judge number is **per page** and is
- * persisted in sessionStorage (legacy lost it on refresh, Q11) — the payload
- * handler still bails until a judge is chosen, exactly like
- * `dewanJuri[state.nomorJuri]` being `undefined`.
- */
 export function SeniJuri() {
   const params = useParams({ strict: false }) as { nomor?: string }
   const nomorPool = params.nomor ?? ''
@@ -26,8 +16,6 @@ export function SeniJuri() {
 
   const { nomorJuri, setNomorJuri } = useJuriSlot(pertandinganId)
 
-  // The v2 token is judge-scoped: the socket connects (and re-tokens) only once
-  // a slot is chosen, and a slot-less pad drops emits (legacy UX preserved).
   const { payload, emit, error, clearError } = useSeniLive({
     tipe: page?.tipe ?? 'tunggal',
     pertandinganId,

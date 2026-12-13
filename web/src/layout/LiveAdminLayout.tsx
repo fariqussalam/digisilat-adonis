@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react'
 
-/**
- * Port of `resources/views/layouts/gelanggang.edge` — the admin shell used by
- * the two live admin pages (`tanding/admin`, `seni/admin`): no sidebar, just the
- * wrapper/main/content/footer frame, so the page can render its full-width
- * match table.
- */
 export function LiveAdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="wrapper">

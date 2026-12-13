@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react'
 
-/**
- * Shared chrome for the three peserta list screens (`peserta/{tanding,seni,
- * official}.edge`): heading row, card and card-body. Each page passes its own
- * `cardHeader` markup because the frozen views differ (tanding/seni wrap the
- * buttons in a `float-end` div, official puts `float-end` on the anchor).
- */
 interface PesertaListShellProps {
   title: string
   cardHeader: ReactNode
@@ -32,7 +26,6 @@ export function PesertaListShell({ title, cardHeader, children }: PesertaListShe
   )
 }
 
-/** Same "Memuat…" text the tournament list uses while the loader runs. */
 export function PesertaListPending() {
   return <p className="mb-0">Memuat…</p>
 }
@@ -43,7 +36,6 @@ interface PesertaListErrorProps {
   isFetching: boolean
 }
 
-/** API failure banner with the legacy-shaped retry affordance. */
 export function PesertaListError({ message, onRetry, isFetching }: PesertaListErrorProps) {
   return (
     <div className="alert alert-danger" role="alert">

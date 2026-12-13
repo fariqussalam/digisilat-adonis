@@ -1,11 +1,3 @@
-/**
- * Realtime v2 state helpers — the one place that composes a `state` frame.
- *
- * `payload` is the **existing** v1 payload document rebuilt by the domain
- * composers (`src/domain/payloads/*`), and `timer` is the persisted
- * `match_timer` row, so the v2 layer never re-projects scores or invents a
- * second shape the screens have to understand (docs/REALTIME_V2.md §4).
- */
 import type { Db } from '../db/client'
 import { readMatchTimer } from '../db/live-repos'
 import { getSeniMatchData } from '../service/seni'
@@ -17,30 +9,18 @@ import type {
   LiveTimer,
 } from '../../shared/realtime'
 
-/** Room every `/live` socket of a match joins. */
 export function liveMatchRoom(matchId: number, type: LiveMatchType): string {
   return `${type === 'tanding' ? 'tanding' : 'seni'}:match:${matchId}`
 }
 
-/** Role-scoped room (targeted commands / presence); `dewan` is the usual one. */
 export function liveRoleRoom(matchId: number, role: LiveRole, type: LiveMatchType): string {
   return `${liveMatchRoom(matchId, type)}:role:${role}`
 }
 
-/**
- * Tanding counts down, seni performances count up (the legacy screens' timer
- * modes: `easytimer` `countdown:true` for tanding, `countdown:false` for seni).
- */
 export function liveTimerMode(type: LiveMatchType): LiveTimer['mode'] {
   return type === 'tanding' ? 'countdown' : 'countup'
 }
 
-/**
- * Timer used before the match ever had one persisted. `startedAt: 0` means
- * "not running"; the mode still advertises which clock the screen should show,
- * and `updatedAt` is the epoch ms rendered as ISO so the value is always a
- * timestamp even for the synthetic default.
- */
 export function emptyLiveTimer(type: LiveMatchType, now: number = Date.now()): LiveTimer {
   return {
     mode: liveTimerMode(type),
@@ -51,7 +31,6 @@ export function emptyLiveTimer(type: LiveMatchType, now: number = Date.now()): L
   }
 }
 
-/** Persisted timer, or the synthetic default when the match has none yet. */
 function readLiveTimer(
   matchId: number,
   type: LiveMatchType,
@@ -61,7 +40,6 @@ function readLiveTimer(
   return readMatchTimer(matchId, type, database) ?? emptyLiveTimer(type, now)
 }
 
-/** Existing payload readers; `null` only when the match row disappeared. */
 async function readLivePayload(
   matchId: number,
   type: LiveMatchType,
@@ -73,7 +51,6 @@ async function readLivePayload(
   return (await getSeniMatchData(matchId, database)) as unknown
 }
 
-/** Full `state` frame for a match at `version`. */
 export async function readLiveState(
   matchId: number,
   type: LiveMatchType,
@@ -90,7 +67,6 @@ export async function readLiveState(
   }
 }
 
-/** A public Seni display must receive no judge cards until publication. */
 export function liveStateForRole(state: LiveState, role: LiveRole): LiveState {
   if (role !== 'display' || state.type === 'tanding' || !state.payload || typeof state.payload !== 'object') return state
   const payload = state.payload as Record<string, unknown>
@@ -99,7 +75,6 @@ export function liveStateForRole(state: LiveState, role: LiveRole): LiveState {
   return { ...state, payload: publicPayload }
 }
 
-/** Emit separate role-specific frames, keeping unpublished cards off display sockets. */
 export function emitLiveStateByRole(nsp: import('socket.io').Namespace, state: LiveState): void {
   for (const role of ['admin', 'dewan', 'juri', 'timer', 'display'] as const) {
     nsp.to(liveRoleRoom(state.matchId, role, state.type)).emit('state', liveStateForRole(state, role))

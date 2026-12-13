@@ -1,16 +1,3 @@
-/**
- * `/turnamen/:tid/tanding/gelanggang/:n/dewan` — the printed dewan sheet.
- *
- * Port of `resources/views/tanding/dewan.edge` + `tanding-admin.js` (spec §3.2).
- * The markup is generated from the same loops the Edge template unrolls by hand,
- * so every legacy class and `data-*` selector survives
- * (`.printed-container-15`, `.tanding-admin`, `.js-nilai-pertandingan`,
- * `.js-pemenang__*`, `.js-dewan-tanding__save-pdf`, `.js-current-date`, …).
- *
- * Deliberate fixes from the spec: `null` / `{isBye:true}` participants render
- * `BYE`/`-` instead of crashing (Q3), the winner branch only fires for
- * `MERAH/BIRU` (Q1), and the dead `.js-pemenang__point` selector is dropped (Q8).
- */
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { NilaiWire, TandingHalamanScreen, TandingPayloadWire } from '@shared/live'
@@ -498,7 +485,6 @@ function DewanSheet({
   )
 }
 
-/** Loader shell: dewan renders the sheet once the running match is resolved. */
 export function TandingDewan() {
   const params = useParams({ strict: false }) as { nomor?: string }
   const nomor = params.nomor ?? ''
@@ -506,13 +492,10 @@ export function TandingDewan() {
   const data = screen.data?.data
   const pertandinganId = data?.pertandingan.id ?? null
   const initialPayload = (data?.initialPayload ?? null) as TandingPayloadWire | null
-  // Realtime v2: the sheet is read-only. The server broadcasts every score,
-  // round and winner change to the match room; there is no client refresh emit.
   const { payload, error, clearError } = useLiveMatch<TandingPayloadWire>({
     type: 'tanding',
     matchId: pertandinganId,
     role: 'dewan',
-    // Print mode keeps the page idle for Chromium's networkidle2 (spec §2.6).
     enabled: Boolean(pertandinganId) && data?.forPrinted === false,
   })
   const current = payload ?? initialPayload
