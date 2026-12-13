@@ -45,8 +45,8 @@ import {
   type SeniTimerCommand,
   type SeniTipe,
 } from '@shared/live-seni'
-import type { LiveRole } from '@shared/live-v2'
-import { useLiveMatch, type LiveClientError, type LiveTimerView } from '../../../lib/live/v2'
+import type { LiveRole } from '@shared/realtime'
+import { useLiveMatch, type LiveClientError, type LiveTimerView } from '../../../lib/live'
 import { api, unwrap } from '../../../lib/eden'
 import { useTid } from '../../../lib/tournament'
 

@@ -10,7 +10,7 @@
  * be able to resynchronise immediately. Every mutation event carries an
  * `eventId`, so a rate-limited retry is safe to replay later.
  */
-import { LIVE_RATE_BURST, LIVE_RATE_PER_SECOND } from '../../../shared/live-v2'
+import { LIVE_RATE_BURST, LIVE_RATE_PER_SECOND } from '../../shared/realtime'
 
 export interface LiveTokenBucket {
   /** Consume one token if available; `false` means the event must be rejected. */

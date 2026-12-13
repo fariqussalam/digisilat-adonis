@@ -10,7 +10,7 @@
  * `getTandingMatchData` / `getSeniMatchData`; this layer never re-projects
  * scores (docs/REALTIME_V2.md §4).
  *
- * Wire contract: `shared/live-v2.ts` (authoritative — no extra required fields,
+ * Wire contract: `shared/realtime.ts` (authoritative — no extra required fields,
  * no renamed acks). Lifecycle: `shared/match-state.ts`. Persistence:
  * `src/db/live-repos.ts`.
  *
@@ -23,7 +23,7 @@
  */
 import type { Namespace, Server, Socket } from 'socket.io'
 import { z } from 'zod'
-import { db as appDb, type Db } from '../../db/client'
+import { db as appDb, type Db } from '../db/client'
 import {
   bumpMatchVersion,
   readMatchStatus,
@@ -31,15 +31,15 @@ import {
   readMatchVersion,
   setMatchStatus,
   writeMatchTimer,
-} from '../../db/live-repos'
-import { findPertandingan, findPertandinganSeni, listPertandingan } from '../../db/repos'
+} from '../db/live-repos'
+import { findPertandingan, findPertandinganSeni, listPertandingan } from '../db/repos'
 import {
   hapusSkor,
   inputSkor,
   kontrolRonde,
   mulaiPertandingan,
   pengumumanPemenangBaru,
-} from '../../service/tanding'
+} from '../service/tanding'
 import {
   hapusSkorHukuman,
   hapusSkorHukumanGanda,
@@ -51,8 +51,8 @@ import {
   inputSkorPengurangan,
   seniPengumumanSkor,
   setDiskualifikasi,
-} from '../../service/seni'
-import { canRunTimer, canScore, transitionMatch } from '../../../shared/match-state'
+} from '../service/seni'
+import { canRunTimer, canScore, transitionMatch } from '../../shared/match-state'
 import {
   LIVE_DEDUPE_TTL_MS,
   LIVE_JUDGE_EVENTS,
@@ -87,7 +87,7 @@ import {
   type LiveTimer,
   type LiveTimerCommandPayload,
   type LiveTimerSetPayload,
-} from '../../../shared/live-v2'
+} from '../../shared/realtime'
 import { bindLiveNamespace } from './broadcast'
 import { createLiveDedupe, liveDedupeKey, type LiveDedupe } from './dedupe'
 import { collectLivePresence, type PresenceSocket } from './presence'
@@ -122,7 +122,7 @@ interface MutationPayload {
   eventId: string
 }
 
-export interface LiveV2Options {
+export interface LiveOptions {
   /**
    * Database handle for the protocol layer (tests inject a disposable seeded
    * DB; production leaves it undefined and the shared app connection is used).
@@ -306,7 +306,7 @@ async function executeMutation<P extends MutationPayload>(
       if (error instanceof DomainRejection) {
         ack = ackError(error.code, error.message, readMatchVersionSafe(context))
       } else {
-        console.error(`[realtime:v2] "${event}" failed:`, error)
+        console.error(`[realtime] "${event}" failed:`, error)
         ack = ackError('INTERNAL', 'Internal error')
       }
     }
@@ -318,7 +318,7 @@ async function executeMutation<P extends MutationPayload>(
       reply(ackError(error.code, error.message, readMatchVersionSafe(context)))
       return
     }
-    console.error(`[realtime:v2] "${event}" failed:`, error)
+    console.error(`[realtime] "${event}" failed:`, error)
     reply(ackError('INTERNAL', 'Internal error'))
   }
 }
@@ -852,7 +852,7 @@ function registerSyncHandler(context: EventContext): void {
         const state = await readLiveState(matchId, type, version, database, context.now())
         reply({ ok: true, version, state: liveStateForRole(state, socket.data.role) })
       } catch (error) {
-        console.error('[realtime:v2] "sync" failed:', error)
+        console.error('[realtime] "sync" failed:', error)
         reply(ackError('INTERNAL', 'Internal error'))
       }
     })()
@@ -900,9 +900,9 @@ function registerHandlers(context: EventContext): void {
  *
  * `io.of('/live')` works with `@socket.io/bun-engine` because the engine only
  * feeds transport connections into `io`'s client; namespace CONNECT packets are
- * dispatched by socket.io itself (verified by `tests/realtime/v2-server`).
+ * dispatched by socket.io itself (verified by `tests/realtime/server`).
  */
-export function registerLiveNamespace(io: Server, options: LiveV2Options = {}): LiveNamespaceHandle {
+export function registerLiveNamespace(io: Server, options: LiveOptions = {}): LiveNamespaceHandle {
   const nsp = io.of(LIVE_NAMESPACE) as unknown as LiveNamespace
   const database = options.database
   const now = options.now ?? (() => Date.now())

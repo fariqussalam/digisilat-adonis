@@ -19,7 +19,7 @@ import {
   type LiveMatchType,
   type LiveState,
   type LiveTimer,
-} from '@shared/live-v2'
+} from '@shared/realtime'
 
 export interface LiveStore<TPayload = unknown> {
   matchId: number | null

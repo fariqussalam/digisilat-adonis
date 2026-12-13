@@ -17,11 +17,11 @@
  * re-renders/repaints exactly like after a socket mutation.
  */
 import type { Namespace } from 'socket.io'
-import { db as appDb, type Db } from '../../db/client'
-import { bumpMatchVersion } from '../../db/live-repos'
-import { findKategoriSeni, findPertandinganSeni } from '../../db/repos'
-import { getTipeSeni } from '../../service/seni'
-import type { LiveMatchType, LiveTimer } from '../../../shared/live-v2'
+import { db as appDb, type Db } from '../db/client'
+import { bumpMatchVersion } from '../db/live-repos'
+import { findKategoriSeni, findPertandinganSeni } from '../db/repos'
+import { getTipeSeni } from '../service/seni'
+import type { LiveMatchType, LiveTimer } from '../../shared/realtime'
 import { liveMatchRoom, readLiveState, emitLiveStateByRole } from './state'
 
 interface LiveNamespaceBinding {
@@ -84,13 +84,13 @@ export function broadcastMatchState(matchId: number, type: LiveMatchType): boole
       .then((state) => emitLiveState(current.nsp, state))
       .catch((error: unknown) => {
         if (process.env.NODE_ENV === 'development') {
-          console.warn('[realtime:v2] out-of-band state broadcast failed:', error)
+          console.warn('[realtime] out-of-band state broadcast failed:', error)
         }
       })
     return true
   } catch (error) {
     if (process.env.NODE_ENV === 'development') {
-      console.warn('[realtime:v2] out-of-band state broadcast failed:', error)
+      console.warn('[realtime] out-of-band state broadcast failed:', error)
     }
     return false
   }

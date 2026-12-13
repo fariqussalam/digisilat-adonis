@@ -12,7 +12,7 @@ import type {
   LivePresenceEntry,
   LiveRole,
   LiveSocketData,
-} from '../../../shared/live-v2'
+} from '../../shared/realtime'
 
 /** Order roles the way an operator reads them (dewan first, displays last). */
 const ROLE_ORDER: readonly LiveRole[] = ['admin', 'dewan', 'juri', 'timer', 'display']

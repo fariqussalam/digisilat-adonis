@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import { jsonResponse } from '../../shared/http'
-import { liveMatchTypeSchema, liveRoleSchema, type LiveTokenResponse } from '../../shared/live-v2'
+import { liveMatchTypeSchema, liveRoleSchema, type LiveTokenResponse } from '../../shared/realtime'
 import { findPertandingan, findPertandinganSeni } from '../db/repos'
 import type { Db } from '../db/client'
-import { mintLiveToken } from '../realtime/v2/token'
+import { mintLiveToken } from '../realtime/token'
 import type { TournamentContext } from '../routes/context'
 
 /**

@@ -2,7 +2,6 @@
 import { config } from './config'
 import { db, openDb } from './db/client'
 import { runMigrations } from './db/migrate'
-import { basicAuthAllows, basicAuthChallenge } from './http/basic-auth'
 import { finalizeResponse, internalServerErrorResponse, notFoundResponse } from './http/response'
 import { createApiModule } from './modules/api'
 import { createRealtime } from './realtime'
@@ -33,7 +32,6 @@ export async function startNative(options: StartNativeOptions = {}) {
     development: config.env === 'development' ? { hmr: false } : false,
     ...(realtime ? { idleTimeout: realtime.handler.idleTimeout, websocket: realtime.handler.websocket } : {}),
     async fetch(request, bunServer) {
-      if (!basicAuthAllows(request)) return basicAuthChallenge()
       const path = new URL(request.url).pathname
       if (path === '/socket.io' || path.startsWith('/socket.io/')) {
         if (!realtime) return new Response('Socket.IO is not available', { status: 501 })

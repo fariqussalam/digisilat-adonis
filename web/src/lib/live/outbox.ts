@@ -18,7 +18,7 @@
  * There is no persistence: closing the tab drops the in-memory queue, which is
  * the documented v2 scope (docs/REALTIME_V2.md §10).
  */
-import type { LiveAck, LiveClientToServerEvents, LiveErrorCode } from '@shared/live-v2'
+import type { LiveAck, LiveClientToServerEvents, LiveErrorCode } from '@shared/realtime'
 
 /** How long the outbox waits for an ack before retrying one attempt. */
 export const OUTBOX_ACK_TIMEOUT_MS = 4_000

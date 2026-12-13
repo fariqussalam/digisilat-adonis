@@ -34,7 +34,7 @@ web/                 React + react-bootstrap + Eden client
 ```
 
 - **Tournament in the path:** `/turnamen/:id/...` for every page and API route. No "active tournament".
-- **No CSRF, no login** for now. Optional shared password (`APP_BASIC_AUTH`) and signed judge/display links stay.
+- **No CSRF, no login, no basic auth** for now. Signed judge/display links stay. Run on a trusted network.
 - **Uploads are frozen** (logo upload commented out) until the Rust FS integration.
 - **Downloads** are built on request and streamed to the browser. Nothing is written to disk.
 - **Printouts** (jadwal, bagan, rekap, match result per dewan) are React print pages; the operator uses Save as PDF. **Excel** is built in code with exceljs. No docx, no headless Chrome.

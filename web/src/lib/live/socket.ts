@@ -24,7 +24,7 @@ import {
   type LiveState,
   type LiveSyncPayload,
   type LiveTimer,
-} from '@shared/live-v2'
+} from '@shared/realtime'
 
 /** Fully typed v2 client socket (`ServerToClient` first, like socket.io-client). */
 export type LiveClientSocket = Socket<LiveServerToClientEvents, LiveClientToServerEvents>

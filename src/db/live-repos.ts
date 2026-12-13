@@ -1,6 +1,6 @@
 /**
  * Realtime v2 persistence ports — the only DB access the `/live` namespace
- * needs. Implemented in this file so the protocol layer (`src/realtime/v2/`)
+ * needs. Implemented in this file so the protocol layer (`src/realtime/`)
  * never builds SQL itself.
  *
  * `version` lets clients detect gaps; it is bumped once per accepted mutation
@@ -15,7 +15,7 @@
  * from `./client`), never the app handle.
  */
 import { and, eq, sql } from 'drizzle-orm'
-import type { LiveMatchType, LiveTimer } from '../../shared/live-v2'
+import type { LiveMatchType, LiveTimer } from '../../shared/realtime'
 import type { MatchStatus } from '../../shared/match-state'
 import { db as appDb, type Db } from './client'
 import { matchTimer, pertandingan, pertandinganSeni } from './schema'

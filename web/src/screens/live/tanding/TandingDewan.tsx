@@ -20,7 +20,7 @@ import {
   getNilai,
   getTotal,
 } from '../../../lib/live'
-import { useLiveMatch } from '../../../lib/live/v2'
+import { useLiveMatch } from '../../../lib/live'
 import { getJudges } from '../../../lib/live/match-state'
 import { useTandingHalamanScreen } from '../../../lib/live/loader'
 import {

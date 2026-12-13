@@ -56,7 +56,6 @@ export type LiveMatchType = z.infer<typeof liveMatchTypeSchema>
  * signed token, never from client-supplied event data.
  */
 export interface LiveTokenClaims {
-  v: 2
   matchId: number
   type: LiveMatchType
   role: LiveRole

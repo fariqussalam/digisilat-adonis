@@ -6,20 +6,20 @@
  * `match_timer` row, so the v2 layer never re-projects scores or invents a
  * second shape the screens have to understand (docs/REALTIME_V2.md §4).
  */
-import type { Db } from '../../db/client'
-import { readMatchTimer, readMatchVersion } from '../../db/live-repos'
-import { getSeniMatchData } from '../../service/seni'
-import { getTandingMatchData } from '../../service/tanding'
+import type { Db } from '../db/client'
+import { readMatchTimer, readMatchVersion } from '../db/live-repos'
+import { getSeniMatchData } from '../service/seni'
+import { getTandingMatchData } from '../service/tanding'
 import type {
   LiveMatchType,
   LiveRole,
   LiveState,
   LiveTimer,
-} from '../../../shared/live-v2'
+} from '../../shared/realtime'
 
 /** Room every `/live` socket of a match joins. */
 export function liveMatchRoom(matchId: number, type: LiveMatchType): string {
-  return `v2:${type === 'tanding' ? 'tanding' : 'seni'}:match:${matchId}`
+  return `${type === 'tanding' ? 'tanding' : 'seni'}:match:${matchId}`
 }
 
 /** Role-scoped room (targeted commands / presence); `dewan` is the usual one. */

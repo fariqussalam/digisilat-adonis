@@ -20,7 +20,7 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { config } from '../../config'
+import { config } from '../config'
 import {
   LIVE_TOKEN_TTL_SECONDS,
   liveMatchTypeSchema,
@@ -28,12 +28,10 @@ import {
   type LiveMatchType,
   type LiveRole,
   type LiveTokenClaims,
-} from '../../../shared/live-v2'
+} from '../../shared/realtime'
 
 /** Runtime guard for the signed claims object (`strictObject`: no smuggling). */
 export const liveTokenClaimsSchema = z.strictObject({
-  /** Token format version; v1 had no token at all. */
-  v: z.literal(2),
   matchId: z.number().int().positive(),
   type: liveMatchTypeSchema,
   role: liveRoleSchema,
@@ -109,7 +107,6 @@ export function mintLiveToken(
   const exp = Math.floor(now / 1000) + Math.max(0, Math.trunc(ttlSeconds))
 
   const claims: LiveTokenClaims = {
-    v: 2,
     matchId: input.matchId,
     type: input.type,
     role: input.role,

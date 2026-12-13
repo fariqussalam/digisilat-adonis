@@ -9,7 +9,7 @@
  * The markup is a plain Bootstrap 3 dismissible alert (no new UI library and no
  * change to the surrounding legacy screen layout).
  */
-import type { LiveClientError } from '../../../lib/live/v2'
+import type { LiveClientError } from '../../../lib/live'
 
 export interface LiveErrorAlertProps {
   error: LiveClientError | null

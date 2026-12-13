@@ -9,8 +9,8 @@
  * No React, no socket.io: the cache is a plain module-level Map so every screen
  * on the page shares it. The clock injection (`now`) keeps it testable.
  */
-import { liveTokenPath, type LiveMatchType, type LiveRole, type LiveTokenResponse } from '@shared/live-v2'
-import { api } from '../../eden'
+import { liveTokenPath, type LiveMatchType, type LiveRole, type LiveTokenResponse } from '@shared/realtime'
+import { api } from '../eden'
 
 /** Refresh the cached token when fewer than this many seconds remain. */
 export const LIVE_TOKEN_REFRESH_MARGIN_SECONDS = 5 * 60

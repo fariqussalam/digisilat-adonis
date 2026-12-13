@@ -12,15 +12,15 @@ import { addRealtimeMatches } from './fixture'
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { io as createClient } from 'socket.io-client'
-import { createRealtime, type CreateRealtimeOptions, type Realtime } from '../../src/realtime/index'
-import { mintLiveToken } from '../../src/realtime/v2/token'
+import { createRealtime, type Realtime } from '../../src/realtime'
+import { mintLiveToken } from '../../src/realtime/token'
 import { readMatchStatus, readMatchTimer, readMatchVersion, setMatchStatus } from '../../src/db/live-repos'
 import { findPertandinganSeni } from '../../src/db/repos'
 import { getTandingMatchData, pengumumanPemenangBaru } from '../../src/service/tanding'
 import { getSeniMatchData } from '../../src/service/seni'
 import { mulaiPertandinganSeni } from '../../src/service/schedule-seni'
-import { broadcastMatchState, unbindLiveNamespace } from '../../src/realtime/v2/broadcast'
-import { createLiveDedupe } from '../../src/realtime/v2/dedupe'
+import { broadcastMatchState, unbindLiveNamespace } from '../../src/realtime/broadcast'
+import { createLiveDedupe } from '../../src/realtime/dedupe'
 import {
   LIVE_NAMESPACE,
   type LiveAck,
@@ -30,7 +30,7 @@ import {
   type LiveRole,
   type LiveState,
   type LiveTimer,
-} from '../../shared/live-v2'
+} from '../../shared/realtime'
 import { importSeedIntoTemp, type TempImport } from '../db/helpers'
 
 /* ------------------------------------------------------------------------- */
@@ -54,7 +54,7 @@ interface BootedRealtime {
   close(): void
 }
 
-function bootRealtime(options: CreateRealtimeOptions = {}): BootedRealtime {
+function bootRealtime(options: Parameters<typeof createRealtime>[0] = {}): BootedRealtime {
   const realtime = createRealtime(options)
   const server: any = Bun.serve({
     port: 0,
@@ -290,7 +290,7 @@ afterAll(() => {
 /* sync                                                                      */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 sync', () => {
+describe('sync', () => {
   it('returns the full state frame: version + v1 payload + persisted timer', async () => {
     const socket = await connectLive(rt.url, liveToken(SYNC_MATCH, 'tanding', 'display'))
     try {
@@ -355,7 +355,7 @@ describe('v2 sync', () => {
 /* presence                                                                  */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 presence', () => {
+describe('presence', () => {
   it('lists connected roles/judges and updates on join/leave', async () => {
     const admin = await connectLive(rt.url, liveToken(SYNC_MATCH, 'tanding', 'admin'))
     let juri1: LiveClient | null = null
@@ -403,7 +403,7 @@ describe('v2 presence', () => {
 /* Tanding scoring + dedupe + version                                        */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 tanding scoring', () => {
+describe('tanding scoring', () => {
   it('score:add bumps the version, broadcasts state and stores the entry', async () => {
     const juri = await connectLive(rt.url, liveToken(SCORE_MATCH, 'tanding', 'juri', 2))
     const observer = await connectLive(rt.url, liveToken(SCORE_MATCH, 'tanding', 'display'))
@@ -414,7 +414,7 @@ describe('v2 tanding scoring', () => {
       const stateEvent = onceEvent<LiveState>(observer, 'state')
       const ack = await emitAck(juri, 'score:add', {
         matchId: SCORE_MATCH,
-        eventId: 'v2-score-add-1',
+        eventId: 'score-add-1',
         round: 1,
         side: 'merah',
         indicator: '+',
@@ -451,7 +451,7 @@ describe('v2 tanding scoring', () => {
     try {
       const payload = {
         matchId: SCORE_MATCH,
-        eventId: 'v2-score-dedupe-1',
+        eventId: 'score-dedupe-1',
         round: 2,
         side: 'biru',
         indicator: '-',
@@ -485,7 +485,7 @@ describe('v2 tanding scoring', () => {
       // Self-contained: add a target entry, then remove exactly that entry.
       const added = await emitAck(juri, 'score:add', {
         matchId: SCORE_MATCH,
-        eventId: 'v2-score-remove-target-add',
+        eventId: 'score-remove-target-add',
         round: 3,
         side: 'merah',
         points: 1,
@@ -496,7 +496,7 @@ describe('v2 tanding scoring', () => {
 
       const ack = await emitAck(juri, 'score:remove', {
         matchId: SCORE_MATCH,
-        eventId: 'v2-score-remove-1',
+        eventId: 'score-remove-1',
         round: 3,
         side: 'merah',
       })
@@ -514,7 +514,7 @@ describe('v2 tanding scoring', () => {
       const before = readMatchVersion(SCORE_MATCH, 'tanding', imported.handle.db)
       const ack = await emitAck(juri, 'score:remove', {
         matchId: SCORE_MATCH,
-        eventId: 'v2-score-remove-nothing',
+        eventId: 'score-remove-nothing',
         round: 3,
         side: 'biru',
       })
@@ -530,7 +530,7 @@ describe('v2 tanding scoring', () => {
 /* Exactly-once under duplicate delivery (same Engine.IO payload)            */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 exactly-once duplicate delivery', () => {
+describe('exactly-once duplicate delivery', () => {
   it('applies one score when the same eventId arrives twice back-to-back', async () => {
     const db = imported.handle.db
     // Polling batches synchronous emits into one Engine.IO payload, which is
@@ -545,7 +545,7 @@ describe('v2 exactly-once duplicate delivery', () => {
       const beforeEntries = tandingPayload(SCORE_MATCH).dewanJuri['4'].penilaian.length
       const payload = {
         matchId: SCORE_MATCH,
-        eventId: 'v2-race-score-add-1',
+        eventId: 'race-score-add-1',
         round: 1,
         side: 'merah',
         indicator: '+',
@@ -584,7 +584,7 @@ describe('v2 exactly-once duplicate delivery', () => {
       // Seed one removable entry for judge 4 at round 2 / biru.
       const seeded = await emitAck(juri, 'score:add', {
         matchId: SCORE_MATCH,
-        eventId: 'v2-race-remove-seed',
+        eventId: 'race-remove-seed',
         round: 2,
         side: 'biru',
         points: 1,
@@ -595,7 +595,7 @@ describe('v2 exactly-once duplicate delivery', () => {
       const beforeEntries = tandingPayload(SCORE_MATCH).dewanJuri['4'].penilaian.length
       const payload = {
         matchId: SCORE_MATCH,
-        eventId: 'v2-race-score-remove-1',
+        eventId: 'race-score-remove-1',
         round: 2,
         side: 'biru',
       }
@@ -618,7 +618,7 @@ describe('v2 exactly-once duplicate delivery', () => {
   })
 })
 
-describe('v2 exactly-once under one Engine.IO payload', () => {
+describe('exactly-once under one Engine.IO payload', () => {
   it('applies one score when both duplicate packets arrive in the same payload', async () => {
     const db = imported.handle.db
     const juri = await connectLive(
@@ -631,7 +631,7 @@ describe('v2 exactly-once under one Engine.IO payload', () => {
       const beforeEntries = tandingPayload(SCORE_MATCH).dewanJuri['5'].penilaian.length
       const payload = {
         matchId: SCORE_MATCH,
-        eventId: 'v2-race-raw-add',
+        eventId: 'race-raw-add',
         round: 1,
         side: 'biru',
         indicator: '+',
@@ -663,7 +663,7 @@ describe('v2 exactly-once under one Engine.IO payload', () => {
     )
     try {
       // Two matching entries: a double-applied remove would delete both.
-      for (const eventId of ['v2-race-raw-remove-seed-a', 'v2-race-raw-remove-seed-b']) {
+      for (const eventId of ['race-raw-remove-seed-a', 'race-raw-remove-seed-b']) {
         const seeded = await emitAck(juri, 'score:add', {
           matchId: SCORE_MATCH,
           eventId,
@@ -678,7 +678,7 @@ describe('v2 exactly-once under one Engine.IO payload', () => {
       const beforeEntries = tandingPayload(SCORE_MATCH).dewanJuri['5'].penilaian.length
       const payload = {
         matchId: SCORE_MATCH,
-        eventId: 'v2-race-raw-remove',
+        eventId: 'race-raw-remove',
         round: 2,
         side: 'merah',
       }
@@ -696,7 +696,7 @@ describe('v2 exactly-once under one Engine.IO payload', () => {
   })
 })
 
-describe('v2 dedupe reservation semantics', () => {
+describe('dedupe reservation semantics', () => {
   it('resolves pending waiters with the original ack and keeps it for replays', async () => {
     let clock = 0
     const dedupe = createLiveDedupe({ ttlMs: 1000, now: () => clock })
@@ -733,13 +733,13 @@ describe('v2 dedupe reservation semantics', () => {
 /* Forbidden role / match                                                    */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 authorization', () => {
+describe('authorization', () => {
   it('refuses a mutation outside the role rights (display cannot score)', async () => {
     const display = await connectLive(rt.url, liveToken(SCORE_MATCH, 'tanding', 'display'))
     try {
       const ack = await emitAck(display, 'score:add', {
         matchId: SCORE_MATCH,
-        eventId: 'v2-forbidden-role',
+        eventId: 'forbidden-role',
         round: 1,
         side: 'merah',
         points: 1,
@@ -755,7 +755,7 @@ describe('v2 authorization', () => {
     try {
       const ack = await emitAck(juri, 'score:add', {
         matchId: FORBIDDEN_MATCH,
-        eventId: 'v2-forbidden-cross-match',
+        eventId: 'forbidden-cross-match',
         round: 1,
         side: 'merah',
         points: 1,
@@ -771,7 +771,7 @@ describe('v2 authorization', () => {
     try {
       const ack = await emitAck(juri, 'score:add', {
         matchId: SENI_TUNGGAL,
-        eventId: 'v2-forbidden-kind',
+        eventId: 'forbidden-kind',
         round: 1,
         side: 'merah',
         points: 1,
@@ -797,7 +797,7 @@ describe('v2 authorization', () => {
 /* Lifecycle state machine                                                   */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 lifecycle', () => {
+describe('lifecycle', () => {
   it('rejects illegal transitions and finishes a Tanding match', async () => {
     const dewan = await connectLive(rt.url, liveToken(LIFECYCLE_MATCH, 'tanding', 'dewan'))
     const juri = await connectLive(rt.url, liveToken(LIFECYCLE_MATCH, 'tanding', 'juri', 3))
@@ -808,7 +808,7 @@ describe('v2 lifecycle', () => {
       // finish from BELUM_DIMULAI is illegal.
       const finishEarly = await emitAck(dewan, 'match:finish', {
         matchId: LIFECYCLE_MATCH,
-        eventId: 'v2-lifecycle-finish-early',
+        eventId: 'lifecycle-finish-early',
         winner: 'merah',
         reason: 'MENANG_ANGKA',
       })
@@ -819,7 +819,7 @@ describe('v2 lifecycle', () => {
       const beforeStart = readMatchVersion(LIFECYCLE_MATCH, 'tanding', imported.handle.db)
       const start = await emitAck(dewan, 'match:start', {
         matchId: LIFECYCLE_MATCH,
-        eventId: 'v2-lifecycle-start',
+        eventId: 'lifecycle-start',
       })
       assertOk(start)
       expect(start.version).toBe(beforeStart + 1)
@@ -828,7 +828,7 @@ describe('v2 lifecycle', () => {
       // scoring is allowed while running…
       const score = await emitAck(juri, 'score:add', {
         matchId: LIFECYCLE_MATCH,
-        eventId: 'v2-lifecycle-score',
+        eventId: 'lifecycle-score',
         round: 1,
         side: 'merah',
         points: 2,
@@ -839,7 +839,7 @@ describe('v2 lifecycle', () => {
       const beforeFinish = readMatchVersion(LIFECYCLE_MATCH, 'tanding', imported.handle.db)
       const finish = await emitAck(dewan, 'match:finish', {
         matchId: LIFECYCLE_MATCH,
-        eventId: 'v2-lifecycle-finish',
+        eventId: 'lifecycle-finish',
         winner: 'merah',
         reason: 'MENANG_ANGKA',
       })
@@ -851,7 +851,7 @@ describe('v2 lifecycle', () => {
 
       const startAfterFinish = await emitAck(dewan, 'match:start', {
         matchId: LIFECYCLE_MATCH,
-        eventId: 'v2-lifecycle-start-again',
+        eventId: 'lifecycle-start-again',
       })
       assertError(startAfterFinish, 'INVALID_TRANSITION')
     } finally {
@@ -874,7 +874,7 @@ describe('v2 lifecycle', () => {
       const resetFrame = onceEvent<LiveState>(observer, 'state')
       const ack = await emitAck(dewan, 'match:start', {
         matchId: VENUE_TARGET,
-        eventId: 'v2-venue-start',
+        eventId: 'venue-start',
       })
       assertOk(ack)
       expect(ack.version).toBe(targetVersion + 1)
@@ -900,7 +900,7 @@ describe('v2 lifecycle', () => {
 /* Timer                                                                     */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 timer', () => {
+describe('timer', () => {
   it('persists set/start/stop/reset and sync reflects the server clock', async () => {
     const dewan = await connectLive(rt.url, liveToken(TIMER_MATCH, 'tanding', 'dewan'))
     const watcher = await connectLive(rt.url, liveToken(TIMER_MATCH, 'tanding', 'display'))
@@ -909,7 +909,7 @@ describe('v2 timer', () => {
       const setEvent = onceEvent<LiveTimer & { matchId: number }>(watcher, 'timer:state')
       const setAck = await emitAck(dewan, 'timer:set', {
         matchId: TIMER_MATCH,
-        eventId: 'v2-timer-set',
+        eventId: 'timer-set',
         seconds: 90,
       })
       assertOk(setAck)
@@ -937,7 +937,7 @@ describe('v2 timer', () => {
       const startEvent = onceEvent<LiveTimer & { matchId: number }>(watcher, 'timer:state')
       const startAck = await emitAck(dewan, 'timer:start', {
         matchId: TIMER_MATCH,
-        eventId: 'v2-timer-start',
+        eventId: 'timer-start',
       })
       assertOk(startAck)
       const started = await startEvent
@@ -954,7 +954,7 @@ describe('v2 timer', () => {
       const stopEvent = onceEvent<LiveTimer & { matchId: number }>(watcher, 'timer:state')
       const stopAck = await emitAck(dewan, 'timer:stop', {
         matchId: TIMER_MATCH,
-        eventId: 'v2-timer-stop',
+        eventId: 'timer-stop',
       })
       assertOk(stopAck)
       const stopped = await stopEvent
@@ -972,7 +972,7 @@ describe('v2 timer', () => {
       const resetEvent = onceEvent<LiveTimer & { matchId: number }>(watcher, 'timer:state')
       const resetAck = await emitAck(dewan, 'timer:reset', {
         matchId: TIMER_MATCH,
-        eventId: 'v2-timer-reset',
+        eventId: 'timer-reset',
       })
       assertOk(resetAck)
       expect(await resetEvent).toMatchObject({ running: false, startedAt: 0, durationSeconds: 0 })
@@ -990,7 +990,7 @@ describe('v2 timer', () => {
       expect(readMatchStatus(FINISHED_MATCH, 'tanding', imported.handle.db)).toBe('SELESAI')
       const ack = await emitAck(dewan, 'timer:start', {
         matchId: FINISHED_MATCH,
-        eventId: 'v2-timer-frozen',
+        eventId: 'timer-frozen',
       })
       assertError(ack, 'INVALID_TRANSITION')
     } finally {
@@ -1003,7 +1003,7 @@ describe('v2 timer', () => {
 /* Seni commands                                                             */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 seni commands', () => {
+describe('seni commands', () => {
   it('keeps unpublished cards off the display and separates overlapping Tanding IDs', async () => {
     const db = imported.handle.db
     setMatchStatus(4, 'tunggal', 'BELUM_DIMULAI', db)
@@ -1037,7 +1037,7 @@ describe('v2 seni commands', () => {
     try {
       const start = await emitAck(dewan, 'seni:command', {
         matchId: SENI_TUNGGAL,
-        eventId: 'v2-seni-start',
+        eventId: 'seni-start',
         kind: 'start',
       })
       assertOk(start)
@@ -1045,7 +1045,7 @@ describe('v2 seni commands', () => {
 
       const kemantapan = await emitAck(juri, 'seni:command', {
         matchId: SENI_TUNGGAL,
-        eventId: 'v2-seni-kemantapan',
+        eventId: 'seni-kemantapan',
         kind: 'kemantapan',
         data: { nomorJuri: 1, nilai: 7 },
       })
@@ -1054,7 +1054,7 @@ describe('v2 seni commands', () => {
 
       const publish = await emitAck(dewan, 'seni:command', {
         matchId: SENI_TUNGGAL,
-        eventId: 'v2-seni-publish',
+        eventId: 'seni-publish',
         kind: 'publish',
       })
       assertOk(publish)
@@ -1066,7 +1066,7 @@ describe('v2 seni commands', () => {
       const updated = onceEvent<LiveState>(display, 'state')
       const afterPublish = await emitAck(juri, 'seni:command', {
         matchId: SENI_TUNGGAL,
-        eventId: 'v2-seni-kemantapan-after-publish',
+        eventId: 'seni-kemantapan-after-publish',
         kind: 'kemantapan',
         data: { nomorJuri: 1, nilai: 9 },
       })
@@ -1087,7 +1087,7 @@ describe('v2 seni commands', () => {
     try {
       const start = await emitAck(dewan, 'seni:command', {
         matchId: SENI_GANDA,
-        eventId: 'v2-seni-ganda-start',
+        eventId: 'seni-ganda-start',
         kind: 'start',
       })
       assertOk(start)
@@ -1096,7 +1096,7 @@ describe('v2 seni commands', () => {
       const timerEvent = onceEvent<LiveTimer & { matchId: number }>(dewan, 'timer:state')
       const timerSet = await emitAck(dewan, 'timer:set', {
         matchId: SENI_GANDA,
-        eventId: 'v2-seni-ganda-timer-set',
+        eventId: 'seni-ganda-timer-set',
         seconds: 30,
       })
       assertOk(timerSet)
@@ -1115,7 +1115,7 @@ describe('v2 seni commands', () => {
 
       const component = await emitAck(juri, 'seni:command', {
         matchId: SENI_GANDA,
-        eventId: 'v2-seni-ganda-component',
+        eventId: 'seni-ganda-component',
         kind: 'ganda',
         data: { nomorJuri: 2, nilai: 8, kategoriNilai: 'kekompakan' },
       })
@@ -1123,7 +1123,7 @@ describe('v2 seni commands', () => {
 
       const penalty = await emitAck(juri, 'seni:command', {
         matchId: SENI_GANDA,
-        eventId: 'v2-seni-ganda-penalty',
+        eventId: 'seni-ganda-penalty',
         kind: 'hukuman-ganda',
         data: { nomorJuri: 2, kategori: 'senjata-jatuh' },
       })
@@ -1143,7 +1143,7 @@ describe('v2 seni commands', () => {
 /* Out-of-band HTTP broadcasts                                               */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 out-of-band HTTP broadcasts', () => {
+describe('out-of-band HTTP broadcasts', () => {
   it('broadcasts a seni start/stop mutation to /live screens (HTTP handler path)', async () => {
     const db = imported.handle.db
     const match = findPertandinganSeni(BROADCAST_SENI, db)!
@@ -1217,7 +1217,7 @@ describe('v2 out-of-band HTTP broadcasts', () => {
 /* Rate limit                                                                */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 rate limit', () => {
+describe('rate limit', () => {
   it('acks RATE_LIMITED once the per-socket bucket is empty (sync still works)', async () => {
     setMatchStatus(FORBIDDEN_MATCH, 'tanding', 'BERJALAN', imported.handle.db)
     const limited = bootRealtime({
@@ -1234,11 +1234,11 @@ describe('v2 rate limit', () => {
         points: 1,
       })
 
-      const first = await emitAck(socket, 'score:add', payload('v2-rate-1'))
+      const first = await emitAck(socket, 'score:add', payload('rate-1'))
       assertOk(first)
-      const second = await emitAck(socket, 'score:add', payload('v2-rate-2'))
+      const second = await emitAck(socket, 'score:add', payload('rate-2'))
       assertOk(second)
-      const third = await emitAck(socket, 'score:add', payload('v2-rate-3'))
+      const third = await emitAck(socket, 'score:add', payload('rate-3'))
       assertError(third, 'RATE_LIMITED')
 
       // sync is a read and is not rate-limited.
@@ -1255,7 +1255,7 @@ describe('v2 rate limit', () => {
 /* Planned shutdown                                                          */
 /* ------------------------------------------------------------------------- */
 
-describe('v2 shutdown notification', () => {
+describe('shutdown notification', () => {
   it('emits server:shutdown to /live sockets', async () => {
     const socket = await connectLive(rt.url, liveToken(SYNC_MATCH, 'tanding', 'display'))
     try {

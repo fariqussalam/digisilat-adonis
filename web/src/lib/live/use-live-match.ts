@@ -27,7 +27,7 @@ import type {
   LiveSeniCommandPayload,
   LiveState,
   LiveTimerSetPayload,
-} from '@shared/live-v2'
+} from '@shared/realtime'
 import {
   createOutbox,
   type Outbox,
@@ -48,7 +48,7 @@ import {
   type LiveStore,
   type LiveTimerView,
 } from './state'
-import { useTid } from '../../tournament'
+import { useTid } from '../tournament'
 import { getLiveToken, type LiveTokenKey } from './token'
 
 export interface UseLiveMatchOptions {

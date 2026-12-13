@@ -27,7 +27,7 @@ import {
   getTotal,
   parseHasilSeri,
 } from '../../../lib/live'
-import { useLiveMatch } from '../../../lib/live/v2'
+import { useLiveMatch } from '../../../lib/live'
 import { useTandingHalamanScreen } from '../../../lib/live/loader'
 import { LiveErrorAlert } from './LiveErrorAlert'
 import { kelasNama, pesertaKontingen, pesertaNama, winnerSide } from './helpers'

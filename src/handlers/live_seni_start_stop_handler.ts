@@ -1,6 +1,6 @@
 import { ApiError } from '../modules/errors'
 import { listPertandinganSeni } from '../db/repos'
-import { broadcastMatchState } from '../realtime/v2/broadcast'
+import { broadcastMatchState } from '../realtime/broadcast'
 import type { TournamentContext } from '../routes/context'
 import { requirePenampilanInTournament } from '../service/seni'
 import { mulaiPertandinganSeni } from '../service/schedule-seni'

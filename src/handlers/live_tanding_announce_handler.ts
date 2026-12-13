@@ -1,5 +1,5 @@
 import { ApiError } from '../modules/errors'
-import { broadcastMatchState } from '../realtime/v2/broadcast'
+import { broadcastMatchState } from '../realtime/broadcast'
 import type { TournamentContext } from '../routes/context'
 import { pengumumanPemenangBaru, requireTandingInTournament } from '../service/tanding'
 

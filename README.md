@@ -15,7 +15,7 @@ Replace the example `APP_KEY` in `.env` with a unique random key. Keep it stable
 
 The server creates the SQLite file and applies migrations on startup. The default database is `data/native.sqlite`. Set `DB_PATH` to use a different file. To try fictional tournaments, run `bun run db:seed` on an empty database.
 
-By default the server listens on `0.0.0.0:3333`. Set `HOST=127.0.0.1` for this computer only. For multiple devices, use a trusted network and open the server's address on each device. `APP_BASIC_AUTH=user:password` enables a shared password for API and live requests. The app has no individual accounts.
+By default the server listens on `0.0.0.0:3333`. Set `HOST=127.0.0.1` for this computer only. For multiple devices, use a trusted network and open the server's address on each device. The app has no individual accounts.
 
 ## Run a tournament
 

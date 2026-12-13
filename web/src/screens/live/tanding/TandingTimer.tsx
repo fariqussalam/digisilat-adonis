@@ -20,7 +20,7 @@
 import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import type { TandingPayloadWire } from '@shared/live'
-import { useLiveMatch } from '../../../lib/live/v2'
+import { useLiveMatch } from '../../../lib/live'
 import { useTandingHalamanScreen } from '../../../lib/live/loader'
 import { LiveErrorAlert } from './LiveErrorAlert'
 

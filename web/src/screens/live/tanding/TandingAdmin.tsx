@@ -20,7 +20,7 @@ import {
   useMatchStartStop,
   useTandingGelanggangScreen,
 } from '../../../lib/live'
-import { useLiveMatch } from '../../../lib/live/v2'
+import { useLiveMatch } from '../../../lib/live'
 import { apiBase, pageBase, useTid } from '../../../lib/tournament'
 import { isActionable, kelasNama, pesertaLabel } from './helpers'
 import { LiveErrorAlert } from './LiveErrorAlert'

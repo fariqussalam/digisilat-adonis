@@ -24,7 +24,7 @@ import {
   type LiveAck,
   type LiveRole,
   type LiveMatchType,
-} from '../../../shared/live-v2'
+} from '../../shared/realtime'
 
 /** One idempotency-key component set. `judgeNo` is `null` for non-juror roles. */
 export interface LiveDedupeIdentity {

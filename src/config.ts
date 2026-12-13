@@ -46,8 +46,6 @@ export const config = {
     dbFile: resolve(root, process.env.DB_PATH ?? join('data', 'native.sqlite')),
   },
 
-  /** Optional HTTP Basic Auth gate (default off, parity with legacy). */
-  basicAuth: process.env.APP_BASIC_AUTH ?? '',
 } as const
 
 export type Config = typeof config
