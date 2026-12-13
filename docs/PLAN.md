@@ -69,6 +69,7 @@ Each step is one commit that leaves the app running.
 - [x] Bracket: proper single elimination; bracket template in TS; bracket renderer library; simple draw.
 - [x] One Flashwright run of a full Tanding + Seni tournament from an empty database.
 - [x] README.
+- [x] Cleanup (2026-12-13): no basic auth; realtime has no v2 layer; trivial handlers inline in routes; bracket on `pertandingan` read with Drizzle relations; dead exports, legacy comments and single-use types removed; category service rebuilt on one table map.
 
 ## Competition rules (2026-12-12)
 
@@ -101,3 +102,42 @@ Found while porting. Not fixed on purpose.
 - Reopening Edit Turnamen right after saving shows the old values until a reload (uncontrolled inputs keep the cached first render).
 - The Seni kategori dropdown on Undian Seni has the placeholder "Pilih Kelas" (copied from Tanding).
 - Schedule query params (`kelas`, `kategori`, `nomor_gelanggang`) have no validation.
+
+## Code smells (review 2026-12-13)
+
+Ranked by how much they cost to keep. Each is a candidate step. Line counts are approximate.
+
+Data layer
+1. **`db/repos.ts` (900 lines) is a wrapper per query.** About 35 functions have one caller and wrap a single Drizzle call (`setSeniKemantapan`, `setScoringRound`, `publishSeniScore`, …). Move the seni/tanding score writes into `service/seni.ts` and `service/tanding.ts`, call Drizzle directly, and keep only lookups that are reused.
+2. **Hidden global database.** 142 functions take `database: Db = appDb()`. Routes pass the request's `db`; everything else silently uses the global. Make `db` a required first argument.
+3. **`data_pertandingan` is a dead JSON column that still drives logic.** Marked deprecated in the schema, but `isBlankPertandinganData` reads it to decide whether a match has started (`service/tanding.ts`). Use `status` and drop the column.
+4. **`seni_penilaian` is an EAV table** (`kind` + `component` + value) with 7 kinds; every read re-folds rows into the payload (`service/seni-payload.ts`, 400 lines). Typed columns or one JSON score per judge would remove most of that file.
+5. **`snapshots.ts` copies columns by hand** to build `kelas`/`kontingen`/`pesilat` snapshots. Drizzle `columns: {...}` in the relational query returns that shape directly.
+6. **Two seeds.** `db/seed.ts` (raw SQL, hard-coded ids 5/6/10, used by tests) and `seedTournamentRecord` in `service/tournament.ts` (the "Data Contoh" button). Keep one, written with Drizzle.
+7. **`nomor_partai` is TEXT** and sorts `"10" < "2"`, reproduced on purpose by a four-pass sort (`sortJadwalRows`). Store an integer.
+
+Errors and validation
+8. **Seven custom error classes** (`BracketError`, `ScheduleError`, `UndianError`, `RekapMedaliError`, `PesertaInUseError`, `TournamentHasDataError`, `BracketExportError`) that services catch and remap to `ApiError`. Throw `ApiError` directly.
+9. **Two failure styles.** `tanding.ts` returns `{ ok: false, status, error }` objects (4 places) while everything else throws. Pick throwing.
+10. **Double response validation.** Services call `schema.parse(...)` (24 places) and Elysia validates the same response schema again. Keep Elysia's.
+11. **Eight copies of `toId`/`asId`/`toInteger`/`parseIntOrNull`** across services. Routes already coerce ids with zod; most of these can go.
+12. **Unvalidated query params** on schedule routes (`kelas`, `kategori`, `nomor_gelanggang` as free strings, already in the bug list) and string sentinels `'all'`/`'not_null'` passed into services.
+
+Algorithms
+13. **Bracket via string round-trip.** `getTemplateBagan` turns `drawStage()` into `"Undian:n"` strings, `mapMatchups` parses them back to draw numbers and then to pesilat ids (`service/bracket.ts`). Build matches straight from `drawStage()` slots.
+14. **Single-match reads load the whole class.** `prosesPertandingan` and the live payload load every match of the class to resolve one row's sides. Fine at tournament size, but the live payload runs on every score; cache per request or walk feeders with a recursive CTE if it shows up.
+15. **`getPertandinganList` loads all of a tournament's matches and filters in JS** for the venue filter. Acceptable now; note it if tournaments grow.
+
+Realtime
+16. **`realtime/router.ts` is 840 lines** with one generic dispatcher plus per-event handlers. Split by event group (scoring, timer, lifecycle, seni) or move the mutations into services and keep the router as auth + dedupe + dispatch.
+17. **Version bumps in two places.** `updatePartai` increments `version` itself; live mutations use `bumpMatchVersion`. One helper.
+
+Frontend
+18. **Seni judge/dewan screens are near-copies.** `SeniJuriTunggal`/`Regu`/`Ganda` (~570 lines each; Tunggal vs Regu differ in ~290 lines) and `SeniDewanTunggal`/`Regu` (~180 differing lines). One screen with a per-discipline config.
+19. **Two Bootstrap versions** (3.4.1 for arena screens, 5 for admin). Port arena markup to Bootstrap 5 and drop `bootstrap-arena`.
+20. **Wire types duplicated.** `shared/live.ts` declares interfaces (`NilaiWire`, `TandingPayloadWire`, …) next to zod schemas for the same shapes. Derive the types with `z.infer`.
+21. **`/participants/:type` returns one union** and screens cast (already noted above). Split into three routes or type by param.
+
+Tests
+22. **`tests/realtime/server.test.ts` is 1,270 lines.** The principles ask for few, real tests; keep scoring, dedupe, auth and recovery cases and drop the rest.
+
