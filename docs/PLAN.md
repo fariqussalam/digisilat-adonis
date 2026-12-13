@@ -93,6 +93,44 @@ Seni:
 - S4. After publication, the display shows corrected scores live.
 - S5. Build the Seni medal table from the ranking and include it in the kontingen recap.
 
+## Database redesign (agreed 2026-12-13)
+
+Why: the schema is a port of the old tables. Tanding and seni are duplicated at every level, the draw needs two tables with half-empty foreign keys, some columns cache derived values, seni scores are stored one number per row, and match numbers are text.
+
+Target (Indonesian names):
+
+```
+tournament(id, nama, tempat, waktu, logo_1, logo_2, jumlah_gelanggang, jumlah_pool)
+kontingen(id, tournament_id NOT NULL, nama)
+jabatan, official                        tournament_id NOT NULL
+kategori(id, tournament_id, nama, disiplin: tanding|tunggal|ganda|regu)
+peserta(id, tournament_id, kategori_id, kontingen_id NULL, nama, tamu bool)
+anggota_peserta(peserta_id, urutan, nama)                 seni members
+undian(id, tournament_id, kategori_id, locked)            a draw; a category may have none
+undian_peserta(undian_id, peserta_id, nomor)              unique(undian_id, nomor)
+partai(id, tournament_id, kategori_id, undian_id NULL, ronde, nomor int, gelanggang,
+       feeder_a_id, feeder_b_id, merah_id, biru_id, status,
+       pemenang_id NULL, alasan NULL, skor_merah, skor_biru, timer_*, version)
+penampilan(id, tournament_id, kategori_id, undian_id NULL, peserta_id, pool, urutan int,
+           status, skor_akhir, diskualifikasi, timer_*, version)
+nilai_partai(id, partai_id, juri_no, ronde, sudut, nilai, at)   append-only judge inputs
+nilai_penampilan(penampilan_id, juri_no, lembar JSON, updated_at) one score sheet per judge
+```
+
+Rules:
+- A free match (partai bebas) is a `partai`/`penampilan` with `undian_id` NULL. It always has a category. Its athletes are `peserta` rows; a guest athlete is a `peserta` with `tamu = 1` in that category. Guests are never drawn and never count in the recap.
+- Stored data is either a judge input or the official result written once at SELESAI, never a cached calculation. Labels are derived from enums.
+- Rows from different tournaments cannot be linked (NOT NULL tournament ids; composite keys where cheap).
+
+Steps (each runnable; data on this branch is disposable, so the single migration is regenerated):
+1. Integer `nomor_partai`/`nomor_penampil`; drop `data_pertandingan`, `alasan_kemenangan_label`, `jadwal_*_generated` (derive from match rows); NULL instead of `'-'` for no winner; NOT NULL `tournament_id` on kontingen and jabatan.
+2. Timer columns on the match rows; drop `match_timer`.
+3. Draw as `undian` + `undian_peserta` keyed by `peserta`; free matches.
+4. Seni scores as one JSON sheet per judge.
+5. Merge kelas/kategori_seni → `kategori`, pesilat/pesilat_seni → `peserta`, rename match tables.
+
+Reversal: revert the branch commits; nothing is in production.
+
 ## Bug list
 
 Found while porting. Not fixed on purpose.
