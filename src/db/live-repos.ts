@@ -99,18 +99,6 @@ export function writeMatchTimer(
     .run()
 }
 
-export function clearMatchTimer(matchId: number, type: LiveMatchType, database?: Db): void {
-  const db = handle(database)
-  db.delete(matchTimer)
-    .where(
-      and(
-        eq(matchTimer.match_type, storageType(type)),
-        eq(matchTimer.pertandingan_id, matchId),
-      ),
-    )
-    .run()
-}
-
 export function readMatchStatus(
   matchId: number,
   type: LiveMatchType,

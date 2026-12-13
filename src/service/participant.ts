@@ -19,7 +19,7 @@ import {
   type PesertaWriteBody,
 } from '../../shared/peserta'
 import { ApiError, validationError } from '../http/errors'
-import { getKategoriListByType, getKelasList, getKontingenList } from './category'
+import { listMaster } from './category'
 import { toTournamentRow } from './tournament'
 import { db as appDb, type Db } from '../db/client'
 import {
@@ -279,10 +279,10 @@ function optionList(rows: ReadonlyArray<{ id: number; nama: string }>): PesertaO
 
 function formOptions(database: Db, tournamentId: number) {
   return {
-    kontingenList: optionList(getKategoriListByType('KONTINGEN', tournamentId, database)),
-    kelasList: optionList(getKategoriListByType('KELAS', tournamentId, database)),
-    seniList: optionList(getKategoriListByType('SENI', tournamentId, database)),
-    jabatanList: optionList(getKategoriListByType('JABATAN', tournamentId, database)),
+    kontingenList: optionList(listMaster(database, 'KONTINGEN', tournamentId)),
+    kelasList: optionList(listMaster(database, 'KELAS', tournamentId)),
+    seniList: optionList(listMaster(database, 'SENI', tournamentId)),
+    jabatanList: optionList(listMaster(database, 'JABATAN', tournamentId)),
   }
 }
 
@@ -350,20 +350,20 @@ export function participantGroupOptions(
   type: 'tanding' | 'seni',
 ): PesertaGroupForm {
   const tournamentRow = toTournamentRow(tournament)
-  const kontingenList = optionList(getKontingenList(tournament.id, database))
+  const kontingenList = optionList(listMaster(database, 'KONTINGEN', tournament.id))
   if (type === 'seni') {
     return pesertaGroupFormSchema.parse({
       tournament: tournamentRow,
       type: null,
       kontingenList,
-      kategoriList: optionList(getKategoriListByType('SENI', tournament.id, database)),
+      kategoriList: optionList(listMaster(database, 'SENI', tournament.id)),
     })
   }
   return pesertaGroupFormSchema.parse({
     tournament: tournamentRow,
     type: 'tanding',
     kontingenList,
-    kelasList: optionList(getKelasList(tournament.id, database)),
+    kelasList: optionList(listMaster(database, 'KELAS', tournament.id)),
   })
 }
 

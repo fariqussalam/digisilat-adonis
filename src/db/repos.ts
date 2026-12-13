@@ -74,10 +74,6 @@ export function updateTournament(
     .get()
 }
 
-export function deleteTournament(id: number, database: Db = appDb()): boolean {
-  return database.delete(tournament).where(eq(tournament.id, id)).returning({ id: tournament.id }).get() !== undefined
-}
-
 export function listKelas(tournamentId: number, database: Db = appDb()): Kelas[] {
   return database.select().from(kelas).where(eq(kelas.tournament_id, tournamentId)).orderBy(asc(kelas.id)).all()
 }
@@ -92,18 +88,6 @@ export function createKelas(
 ): Kelas {
   const stamp = nowStamp()
   return database.insert(kelas).values({ created_at: stamp, updated_at: stamp, ...input }).returning().get()
-}
-
-export function updateKelas(
-  id: number,
-  patch: Partial<typeof kelas.$inferInsert>,
-  database: Db = appDb(),
-): Kelas | undefined {
-  return database.update(kelas).set({ ...patch, updated_at: nowStamp() }).where(eq(kelas.id, id)).returning().get()
-}
-
-export function deleteKelas(id: number, database: Db = appDb()): boolean {
-  return database.delete(kelas).where(eq(kelas.id, id)).returning({ id: kelas.id }).get() !== undefined
 }
 
 export function listKategoriSeni(tournamentId: number, database: Db = appDb()): KategoriSeni[] {
@@ -127,23 +111,6 @@ export function createKategoriSeni(
   return database.insert(kategoriSeni).values({ created_at: stamp, updated_at: stamp, ...input }).returning().get()
 }
 
-export function updateKategoriSeni(
-  id: number,
-  patch: Partial<typeof kategoriSeni.$inferInsert>,
-  database: Db = appDb(),
-): KategoriSeni | undefined {
-  return database
-    .update(kategoriSeni)
-    .set({ ...patch, updated_at: nowStamp() })
-    .where(eq(kategoriSeni.id, id))
-    .returning()
-    .get()
-}
-
-export function deleteKategoriSeni(id: number, database: Db = appDb()): boolean {
-  return database.delete(kategoriSeni).where(eq(kategoriSeni.id, id)).returning({ id: kategoriSeni.id }).get() !== undefined
-}
-
 export function listKontingen(tournamentId: number, database: Db = appDb()): Kontingen[] {
   return database
     .select()
@@ -165,62 +132,8 @@ export function createKontingen(
   return database.insert(kontingen).values({ created_at: stamp, updated_at: stamp, ...input }).returning().get()
 }
 
-export function updateKontingen(
-  id: number,
-  patch: Partial<typeof kontingen.$inferInsert>,
-  database: Db = appDb(),
-): Kontingen | undefined {
-  return database
-    .update(kontingen)
-    .set({ ...patch, updated_at: nowStamp() })
-    .where(eq(kontingen.id, id))
-    .returning()
-    .get()
-}
-
-export function deleteKontingen(id: number, database: Db = appDb()): boolean {
-  return database.delete(kontingen).where(eq(kontingen.id, id)).returning({ id: kontingen.id }).get() !== undefined
-}
-
-export function listJabatan(tournamentId: number, database: Db = appDb()): Jabatan[] {
-  return database.select().from(jabatan).where(eq(jabatan.tournament_id, tournamentId)).orderBy(asc(jabatan.id)).all()
-}
-
 export function findJabatan(id: number, database: Db = appDb()): Jabatan | undefined {
   return database.select().from(jabatan).where(eq(jabatan.id, id)).get()
-}
-
-export function createJabatan(input: { tournament_id: number; nama: string }, database: Db = appDb()): Jabatan {
-  const stamp = nowStamp()
-  return database.insert(jabatan).values({ created_at: stamp, updated_at: stamp, ...input }).returning().get()
-}
-
-export function updateJabatan(
-  id: number,
-  patch: Partial<typeof jabatan.$inferInsert>,
-  database: Db = appDb(),
-): Jabatan | undefined {
-  return database.update(jabatan).set({ ...patch, updated_at: nowStamp() }).where(eq(jabatan.id, id)).returning().get()
-}
-
-export function deleteJabatan(id: number, database: Db = appDb()): boolean {
-  return database.delete(jabatan).where(eq(jabatan.id, id)).returning({ id: jabatan.id }).get() !== undefined
-}
-
-export interface KategoriGroup<T> {
-  type: 'KONTINGEN' | 'KELAS'
-  name: string
-  list: T[]
-}
-
-export function listKategori(
-  tournamentId: number,
-  database: Db = appDb(),
-): [KategoriGroup<Kontingen>, KategoriGroup<Kelas>] {
-  return [
-    { type: 'KONTINGEN', name: 'Kontingen', list: listKontingen(tournamentId, database) },
-    { type: 'KELAS', name: 'Kelas', list: listKelas(tournamentId, database) },
-  ]
 }
 
 export function listPesilat(
