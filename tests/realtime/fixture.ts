@@ -5,6 +5,6 @@ export function addRealtimeMatches(handle: DatabaseHandle): void {
     handle.client.run(`INSERT INTO pertandingan
       (id, tournament_id, kelas_id, ronde, jenis, nomor_gelanggang, nomor_partai, peserta_merah_id, peserta_biru_id, status)
       VALUES (?, 5, 5, 1, 'KUALIFIKASI', 1, ?, 10, 11, ?)`,
-      [id, String(id), id === 20 ? 'SELESAI' : 'BELUM_DIMULAI'])
+      [id, id, id === 20 ? 'SELESAI' : 'BELUM_DIMULAI'])
   }
 }

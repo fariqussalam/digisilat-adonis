@@ -79,7 +79,7 @@ export interface SeniSkorAkhir {
 export interface SeniPayload {
   id?: number
   nomor_pool?: number | null
-  nomor_penampil?: string | null
+  nomor_penampil?: number | null
   pesilat: PesilatSeniSnapshot | null
   kategori: KategoriSnapshot | null
   tanggal_pertandingan?: string | null

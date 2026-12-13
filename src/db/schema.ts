@@ -1,4 +1,4 @@
-import { relations, sql } from 'drizzle-orm'
+import { getTableColumns, relations, sql } from 'drizzle-orm'
 import {
   check,
   index,
@@ -36,14 +36,10 @@ export const tournament = sqliteTable(
     waktu: text('waktu'),
     logo_1: text('logo_1'),
     logo_2: text('logo_2'),
-    jadwal_generated: integer('jadwal_generated').notNull().default(0),
     jumlah_gelanggang: integer('jumlah_gelanggang'),
-    jadwal_seni_generated: integer('jadwal_seni_generated').notNull().default(0),
     jumlah_pool: integer('jumlah_pool'),
   },
   (t) => [
-    boolCheck('ck_tournament_jadwal_generated', t.jadwal_generated),
-    boolCheck('ck_tournament_jadwal_seni_generated', t.jadwal_seni_generated),
     tsCheck('ck_tournament_created_at', t.created_at),
     tsCheck('ck_tournament_updated_at', t.updated_at),
   ],
@@ -96,10 +92,9 @@ export const kontingen = sqliteTable(
     created_at: text('created_at'),
     updated_at: text('updated_at'),
     nama: text('nama').notNull(),
-    tournament_id: integer('tournament_id').references(() => tournament.id, {
-      onDelete: 'cascade',
-      onUpdate: 'cascade',
-    }),
+    tournament_id: integer('tournament_id')
+      .notNull()
+      .references(() => tournament.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
   },
   (t) => [
     uniqueIndex('ux_kontingen_tournament_nama').on(t.tournament_id, t.nama),
@@ -116,10 +111,9 @@ export const jabatan = sqliteTable(
     created_at: text('created_at'),
     updated_at: text('updated_at'),
     nama: text('nama').notNull(),
-    tournament_id: integer('tournament_id').references(() => tournament.id, {
-      onDelete: 'cascade',
-      onUpdate: 'cascade',
-    }),
+    tournament_id: integer('tournament_id')
+      .notNull()
+      .references(() => tournament.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
   },
   (t) => [
     uniqueIndex('ux_jabatan_tournament_nama').on(t.tournament_id, t.nama),
@@ -306,7 +300,7 @@ export const pertandingan = sqliteTable(
     tanggal_pertandingan: text('tanggal_pertandingan'),
     skor_merah: integer('skor_merah'),
     skor_biru: integer('skor_biru'),
-    pemenang: text('pemenang', { enum: ['MERAH', 'BIRU', '-'] }),
+    pemenang: text('pemenang', { enum: ['MERAH', 'BIRU'] }),
     alasan_kemenangan: text('alasan_kemenangan', {
       enum: [
         'MENANG_ANGKA',
@@ -319,7 +313,6 @@ export const pertandingan = sqliteTable(
         'LAINNYA',
       ],
     }),
-    alasan_kemenangan_label: text('alasan_kemenangan_label'),
     status: text('status', { enum: ['BELUM_DIMULAI', 'BERJALAN', 'SELESAI'] })
       .notNull()
       .default('BELUM_DIMULAI'),
@@ -333,7 +326,7 @@ export const pertandingan = sqliteTable(
     skor_ronde: integer('skor_ronde').notNull().default(1),
     jenis: text('jenis', { enum: ['KUALIFIKASI', 'ELIMINASI'] }).notNull(),
     nomor_gelanggang: integer('nomor_gelanggang'),
-    nomor_partai: text('nomor_partai'),
+    nomor_partai: integer('nomor_partai'),
     undian_id: integer('undian_id').references(() => undian.id, {
       onDelete: 'set null',
       onUpdate: 'cascade',
@@ -356,7 +349,7 @@ export const pertandingan = sqliteTable(
       onUpdate: 'cascade',
     }),
     hasil_seri: text('hasil_seri'),
-    data_pertandingan: text('data_pertandingan'),
+    dimulai_pada: text('dimulai_pada'),
   },
   (t) => [
     index('ix_pertandingan_tournament_kelas_ronde').on(t.tournament_id, t.kelas_id, t.ronde),
@@ -369,7 +362,7 @@ export const pertandingan = sqliteTable(
     index('ix_pertandingan_undian').on(t.undian_id),
     enumCheck('ck_pertandingan_status', t.status, ['BELUM_DIMULAI', 'BERJALAN', 'SELESAI']),
     enumCheck('ck_pertandingan_jenis', t.jenis, ['KUALIFIKASI', 'ELIMINASI']),
-    enumCheck('ck_pertandingan_pemenang', t.pemenang, ['MERAH', 'BIRU', '-']),
+    enumCheck('ck_pertandingan_pemenang', t.pemenang, ['MERAH', 'BIRU']),
     enumCheck('ck_pertandingan_alasan_kemenangan', t.alasan_kemenangan, [
       'MENANG_ANGKA',
       'MENANG_TEKNIK',
@@ -386,6 +379,7 @@ export const pertandingan = sqliteTable(
     check('ck_pertandingan_ronde', sql`${t.ronde} >= 1`),
     check('ck_pertandingan_skor_ronde', sql`${t.skor_ronde} BETWEEN 1 AND 3`),
     tsCheck('ck_pertandingan_tanggal', t.tanggal_pertandingan),
+    tsCheck('ck_pertandingan_dimulai_pada', t.dimulai_pada),
     tsCheck('ck_pertandingan_created_at', t.created_at),
     tsCheck('ck_pertandingan_updated_at', t.updated_at),
   ],
@@ -416,12 +410,11 @@ export const pertandinganSeni = sqliteTable(
       onDelete: 'set null',
       onUpdate: 'cascade',
     }),
-    nomor_penampil: text('nomor_penampil'),
+    nomor_penampil: integer('nomor_penampil'),
     pesilat_seni_id: integer('pesilat_seni_id')
       .notNull()
       .references(() => pesilatSeni.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
     is_initialised: integer('is_initialised').notNull().default(0),
-    data_pertandingan: text('data_pertandingan'),
   },
   (t) => [
     uniqueIndex('ux_pertandingan_seni_slot').on(t.tournament_id, t.kategori_id, t.pesilat_seni_id),
@@ -523,7 +516,12 @@ export const matchTimer = sqliteTable(
   ],
 )
 
-export type Tournament = typeof tournament.$inferSelect
+export const tournamentColumns = {
+  ...getTableColumns(tournament),
+  jadwal_generated: sql<number>`exists(select 1 from pertandingan p where p.tournament_id = "tournament"."id")`.mapWith(Number),
+  jadwal_seni_generated: sql<number>`exists(select 1 from pertandingan_seni s where s.tournament_id = "tournament"."id")`.mapWith(Number),
+}
+export type Tournament = typeof tournament.$inferSelect & { jadwal_generated: number; jadwal_seni_generated: number }
 export type Kelas = typeof kelas.$inferSelect
 export type KategoriSeni = typeof kategoriSeni.$inferSelect
 export type Kontingen = typeof kontingen.$inferSelect

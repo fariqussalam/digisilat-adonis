@@ -123,7 +123,7 @@ Rules:
 - Rows from different tournaments cannot be linked (NOT NULL tournament ids; composite keys where cheap).
 
 Steps (each runnable; data on this branch is disposable, so the single migration is regenerated):
-1. Integer `nomor_partai`/`nomor_penampil`; drop `data_pertandingan`, `alasan_kemenangan_label`, `jadwal_*_generated` (derive from match rows); NULL instead of `'-'` for no winner; NOT NULL `tournament_id` on kontingen and jabatan.
+1. [x] Integer `nomor_partai`/`nomor_penampil`; drop `data_pertandingan`, `alasan_kemenangan_label`, `jadwal_*_generated` (now derived: a schedule exists when match rows exist); NULL instead of `'-'` for no winner; NOT NULL `tournament_id` on kontingen and jabatan. `data_pertandingan` was secretly recording "this match was started once", which locks the previous winner; that fact is now the `dimulai_pada` timestamp.
 2. Timer columns on the match rows; drop `match_timer`.
 3. Draw as `undian` + `undian_peserta` keyed by `peserta`; free matches.
 4. Seni scores as one JSON sheet per judge.
@@ -148,11 +148,11 @@ Ranked by how much they cost to keep. Each is a candidate step. Line counts are 
 Data layer
 1. **`db/repos.ts` (900 lines) is a wrapper per query.** About 35 functions have one caller and wrap a single Drizzle call (`setSeniKemantapan`, `setScoringRound`, `publishSeniScore`, …). Move the seni/tanding score writes into `service/seni.ts` and `service/tanding.ts`, call Drizzle directly, and keep only lookups that are reused.
 2. **Hidden global database.** 142 functions take `database: Db = appDb()`. Routes pass the request's `db`; everything else silently uses the global. Make `db` a required first argument.
-3. **`data_pertandingan` is a dead JSON column that still drives logic.** Marked deprecated in the schema, but `isBlankPertandinganData` reads it to decide whether a match has started (`service/tanding.ts`). Use `status` and drop the column.
+3. ~~`data_pertandingan` is a dead JSON column that still drives logic.~~ Marked deprecated in the schema, but `isBlankPertandinganData` reads it to decide whether a match has started (`service/tanding.ts`). Use `status` and drop the column. (fixed)
 4. **`seni_penilaian` is an EAV table** (`kind` + `component` + value) with 7 kinds; every read re-folds rows into the payload (`service/seni-payload.ts`, 400 lines). Typed columns or one JSON score per judge would remove most of that file.
 5. **`snapshots.ts` copies columns by hand** to build `kelas`/`kontingen`/`pesilat` snapshots. Drizzle `columns: {...}` in the relational query returns that shape directly.
 6. **Two seeds.** `db/seed.ts` (raw SQL, hard-coded ids 5/6/10, used by tests) and `seedTournamentRecord` in `service/tournament.ts` (the "Data Contoh" button). Keep one, written with Drizzle.
-7. **`nomor_partai` is TEXT** and sorts `"10" < "2"`, reproduced on purpose by a four-pass sort (`sortJadwalRows`). Store an integer.
+7. ~~`nomor_partai` is TEXT~~ and sorts `"10" < "2"`, reproduced on purpose by a four-pass sort (`sortJadwalRows`). Store an integer. (fixed)
 
 Errors and validation
 8. **Seven custom error classes** (`BracketError`, `ScheduleError`, `UndianError`, `RekapMedaliError`, `PesertaInUseError`, `TournamentHasDataError`, `BracketExportError`) that services catch and remap to `ApiError`. Throw `ApiError` directly.

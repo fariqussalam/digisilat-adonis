@@ -4,8 +4,8 @@ import { runMigrations } from './migrate'
 
 export function seedExample(sql: Database): void {
   sql.exec(`
-    INSERT INTO tournament(id,nama,tempat,waktu,jumlah_gelanggang,jumlah_pool,jadwal_generated,jadwal_seni_generated)
-    VALUES (5,'Piala Contoh','Tangerang','2026',2,2,1,1),(6,'Piala Kedua','Jakarta','2026',NULL,NULL,0,0),(10,'Piala Ketiga',NULL,NULL,NULL,NULL,0,0);
+    INSERT INTO tournament(id,nama,tempat,waktu,jumlah_gelanggang,jumlah_pool)
+    VALUES (5,'Piala Contoh','Tangerang','2026',2,2),(6,'Piala Kedua','Jakarta','2026',NULL,NULL),(10,'Piala Ketiga',NULL,NULL,NULL,NULL);
     INSERT INTO jabatan(id,nama,tournament_id) VALUES(1,'Pelatih',5),(2,'Manajer',5);
   `)
   for (const [table, count] of [['kontingen',34],['kelas',22]] as const) {
@@ -23,7 +23,7 @@ export function seedExample(sql: Database): void {
     sql.run('INSERT INTO pesilat_seni(id,nama,kontingen_id,kategori_seni_id,tournament_id) VALUES(?,?,?,?,5)', [i,`Seni ${i}`,i,category])
     sql.run("INSERT INTO undian(id,type,tournament_id,kategori_seni_id) VALUES(?,'seni',5,?)",[i,category])
     sql.run('INSERT INTO peserta_undian(id,undian_id,pesilat_seni_id,nomor_undian) VALUES(?,?,?,1)',[i,i,i])
-    sql.run("INSERT INTO pertandingan_seni(id,tournament_id,kategori_id,pesilat_seni_id,peserta_undian_id,nomor_pool,nomor_penampil,data_pertandingan) VALUES(?,5,?,?,?,1,?,'{}')",[i,category,i,i,String(i-3)])
+    sql.run("INSERT INTO pertandingan_seni(id,tournament_id,kategori_id,pesilat_seni_id,peserta_undian_id,nomor_pool,nomor_penampil) VALUES(?,5,?,?,?,1,?)",[i,category,i,i,i-3])
   }
   for (const [id,kelas] of [[1,3],[2,5]]) {
     sql.run("INSERT INTO undian(id,type,tournament_id,kelas_id) VALUES(?,'tanding',5,?)",[id,kelas])
@@ -31,7 +31,7 @@ export function seedExample(sql: Database): void {
   }
   for (const id of [1,2,3,4,13]) {
     const red = id===13?10:id*2
-    sql.run("INSERT INTO pertandingan(id,tournament_id,kelas_id,ronde,jenis,nomor_gelanggang,nomor_partai,peserta_merah_id,peserta_biru_id) VALUES(?,5,?,1,'KUALIFIKASI',1,?,?,?)",[id,red>=8?5:3,String(id),red,red+1])
+    sql.run("INSERT INTO pertandingan(id,tournament_id,kelas_id,ronde,jenis,nomor_gelanggang,nomor_partai,peserta_merah_id,peserta_biru_id) VALUES(?,5,?,1,'KUALIFIKASI',1,?,?,?)",[id,red>=8?5:3,id,red,red+1])
   }
 }
 

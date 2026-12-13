@@ -12,7 +12,6 @@ import {
   getTandingMatchData,
   hapusSkor,
   inputSkor,
-  isBlankPertandinganData,
   kontrolRonde,
   mulaiPertandingan,
   normaliseReason,
@@ -209,7 +208,6 @@ describe('mulaiPertandingan — arena lifecycle', () => {
     const result = mulaiPertandingan(14, '1', null, db())
     expect(result).not.toBeNull()
     expect(result!.status).toBe('BERJALAN')
-    expect(result!.initialised).toBe(false) // seeded match already has a blob
 
     expect(findPertandingan(14, db())!.status).toBe('BERJALAN')
     expect(findPertandingan(18, db())!.status).toBe('BELUM_DIMULAI')
@@ -223,48 +221,17 @@ describe('mulaiPertandingan — arena lifecycle', () => {
     expect(findPertandingan(14, db())!.status).toBe('BELUM_DIMULAI')
   })
 
-  it('initialises data_pertandingan when absent, whitespace or "{}"', () => {
-    // Match 21 (final) is seeded with NULL data_pertandingan.
-    expect(findPertandingan(21, db())!.data_pertandingan).toBeNull()
-    const fresh = mulaiPertandingan(21, '1', null, db())!
-    expect(fresh.initialised).toBe(true)
-    const initialised = JSON.parse(findPertandingan(21, db())!.data_pertandingan!) as TandingPayload
-    expect(initialised.id).toBe(21)
-    expect(Object.keys(initialised.dewanJuri)).toEqual(['1', '2', '3', '4', '5'])
-    expect(initialised.dewanJuri['1']!.penilaian).toEqual([])
-
-    updatePertandingan(19, { data_pertandingan: '   ' }, db())
-    expect(mulaiPertandingan(19, '1', null, db())!.initialised).toBe(true)
-
-    updatePertandingan(20, { data_pertandingan: '{}' }, db())
-    expect(mulaiPertandingan(20, '1', null, db())!.initialised).toBe(true)
-    const repaired = JSON.parse(findPertandingan(20, db())!.data_pertandingan!) as TandingPayload
-    expect(repaired.id).toBe(20)
-
-    const before = findPertandingan(13, db())!.data_pertandingan
-    expect(mulaiPertandingan(13, '1', null, db())!.initialised).toBe(false)
-    expect(findPertandingan(13, db())!.data_pertandingan).toBe(before)
-  })
-
   it('returns null for an unknown match (legacy 500 → 404)', () => {
     expect(mulaiPertandingan(9999, '1', null, db())).toBeNull()
   })
 
-  it('isBlankPertandinganData documents the exact legacy semantics', () => {
-    expect(isBlankPertandinganData(null)).toBe(true)
-    expect(isBlankPertandinganData(undefined)).toBe(true)
-    expect(isBlankPertandinganData('')).toBe(true)
-    expect(isBlankPertandinganData('  \n ')).toBe(true)
-    expect(isBlankPertandinganData('{}')).toBe(true)
-    expect(isBlankPertandinganData('{"id":1}')).toBe(false)
-  })
 })
 
 describe('pengumumanPemenangBaru — live announcement + winner propagation', () => {
   beforeEach(() => {
     // The shared fixture has a score sheet for the next round. These tests
     // exercise announcements while that match has yet to start.
-    updatePertandingan(14, { data_pertandingan: null, pemenang: null }, db())
+    updatePertandingan(14, { pemenang: null }, db())
   })
   const baseValues = {
     pertandingan_id: '13',
@@ -295,7 +262,6 @@ describe('pengumumanPemenangBaru — live announcement + winner propagation', ()
     const row = findPertandingan(13, db())!
     expect(row.pemenang).toBe('BIRU')
     expect(row.alasan_kemenangan).toBe('MENANG_ANGKA')
-    expect(row.alasan_kemenangan_label).toBe('Menang Angka')
     expect(row.skor_merah).toBe(3)
     expect(row.skor_biru).toBe(5)
     expect(JSON.parse(row.hasil_seri!)).toEqual([

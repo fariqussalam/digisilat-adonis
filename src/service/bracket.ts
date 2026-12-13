@@ -5,7 +5,6 @@ import {
   findUndianTanding,
   listKelas,
   listPesertaUndian,
-  updateTournament,
 } from '../db/repos'
 import { db as appDb, transaction as appTransaction, type Db } from '../db/client'
 import { nowStamp } from '../db/time'
@@ -132,7 +131,6 @@ function createMatchups(
             pemenang: merahId === null ? 'BIRU' : 'MERAH',
             status: 'SELESAI',
             alasan_kemenangan: 'MENANG_BYE',
-            alasan_kemenangan_label: 'Menang BYE',
           } as const : {}),
         },
         tx,
@@ -216,9 +214,6 @@ export function generateJadwalForTournament(
     const created: Pertandingan[] = []
     for (const undian of undians) {
       created.push(...generateBracketForUndian(undian, tournament, tx))
-    }
-    if (undians.length > 0) {
-      updateTournament(tournament.id, { jadwal_generated: 1 }, tx)
     }
     return created
   }

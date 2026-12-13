@@ -1,3 +1,4 @@
+import { ALASAN_KEMENANGAN_LABEL } from '../../shared/live'
 import type { Db } from '../db/client'
 import { db as appDb } from '../db/client'
 import { findKelas, findPertandingan, listTandingPenilaian } from '../db/repos'
@@ -31,7 +32,7 @@ export interface TandingPayload {
   kelas: KelasSnapshot | null
   pemenang: 'MERAH' | 'BIRU' | '-'
   dewanJuri: Record<string, DewanJuriEntry>
-  nomor_partai: string | null
+  nomor_partai: number | null
   alasan_kemenangan?: string
   skor_merah?: number
   skor_biru?: number
@@ -100,7 +101,7 @@ export function tandingPayloadForMatch(match: Pertandingan, database: Db = appDb
     nomor_partai: match.nomor_partai,
   }
 
-  if (match.alasan_kemenangan_label) payload.alasan_kemenangan = match.alasan_kemenangan_label
+  if (match.alasan_kemenangan) payload.alasan_kemenangan = ALASAN_KEMENANGAN_LABEL[match.alasan_kemenangan]
   if (match.skor_merah) payload.skor_merah = match.skor_merah
   if (match.skor_biru) payload.skor_biru = match.skor_biru
   if (match.updated_at) payload.updated_at = match.updated_at

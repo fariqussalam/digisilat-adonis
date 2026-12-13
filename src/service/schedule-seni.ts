@@ -142,15 +142,13 @@ function generateJadwalSeni(
               kategori_id: kategori.id,
               peserta_undian_id: pesertaUndian.id,
               pesilat_seni_id: pesilatSeniId,
-              nomor_penampil: String(pesertaUndian.nomor_undian),
+              nomor_penampil: pesertaUndian.nomor_undian,
             },
             txDb,
           )
           inserted++
         }
       }
-
-      updateTournament(tournamentId, { jadwal_seni_generated: 1 }, txDb)
     })
   } catch (error) {
     return { status: 'error', inserted: 0, error }
@@ -242,36 +240,12 @@ function updatePool(tournamentId: number, jumlahPool: unknown, database: Db = ap
   return true
 }
 
-interface UpdatePartaiSeniInput {
-  id?: unknown
-  nomor_pool?: unknown
-  nomor_penampil?: unknown
-}
-
-function updatePartaiSeni(input: UpdatePartaiSeniInput, database: Db = appDb()): boolean {
-  const id = Number(scalar(input.id))
-  if (!Number.isInteger(id)) return false
+function updatePartaiSeni(
+  { id, ...patch }: { id: number; nomor_pool?: number | null; nomor_penampil?: number | null },
+  database: Db = appDb(),
+): boolean {
   const match = findPertandinganSeni(id, database)
-  if (!match) return false
-
-  const patch: { nomor_pool?: number | null; nomor_penampil?: string | null } = {}
-
-  if (Object.prototype.hasOwnProperty.call(input, 'nomor_pool')) {
-    const raw = scalar(input.nomor_pool)
-    if (raw === null || raw === undefined || String(raw).trim() === '') {
-      patch.nomor_pool = null
-    } else {
-      const pool = Number(raw)
-      patch.nomor_pool = Number.isInteger(pool) ? pool : null
-    }
-  }
-
-  if (Object.prototype.hasOwnProperty.call(input, 'nomor_penampil')) {
-    const raw = scalar(input.nomor_penampil)
-    patch.nomor_penampil = raw === null || raw === undefined || String(raw) === '' ? null : String(raw)
-  }
-
-  if (Object.keys(patch).length === 0) return false
+  if (!match || Object.keys(patch).length === 0) return false
   updatePertandinganSeni(id, { ...patch, version: match.version + 1 }, database)
   return true
 }
@@ -345,7 +319,7 @@ interface SeniPrintRow {
   id: number
   kategori: string
   kontingen: string
-  nomor_penampil: string | null
+  nomor_penampil: number | null
   pesilat: string
   kategori_id: number
   nomor_pool?: number
@@ -363,13 +337,6 @@ function mapSeniPrintRow(row: SeniScheduleRow): SeniPrintRow {
   }
 }
 
-function comparePrintString(left: string | null, right: string | null): number {
-  const a = left === null ? '' : String(left)
-  const b = right === null ? '' : String(right)
-  if (a === b) return 0
-  return a < b ? -1 : 1
-}
-
 function sortSeniPrintRows(rows: readonly SeniPrintRow[], includePool = false): SeniPrintRow[] {
   return [...rows].sort((a, b) => {
     if (a.kategori_id !== b.kategori_id) return a.kategori_id - b.kategori_id
@@ -378,7 +345,7 @@ function sortSeniPrintRows(rows: readonly SeniPrintRow[], includePool = false): 
       const right = b.nomor_pool ?? 0
       if (left !== right) return left - right
     }
-    const performed = comparePrintString(a.nomor_penampil, b.nomor_penampil)
+    const performed = (a.nomor_penampil ?? 0) - (b.nomor_penampil ?? 0)
     if (performed !== 0) return performed
     return a.id - b.id
   })
@@ -493,7 +460,7 @@ export function updateSeniMatch(
     throw new ApiError('CONFLICT', 'Jadwal telah berubah. Muat ulang data sebelum menyimpan.')
   }
 
-  const patch: { id: number; nomor_pool?: number | null; nomor_penampil?: string | null } = {
+  const patch: { id: number; nomor_pool?: number | null; nomor_penampil?: number | null } = {
     id,
   }
   if (body.nomor_pool !== undefined) patch.nomor_pool = body.nomor_pool

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db as appDb, type Db } from '../db/client'
-import { tournament as tournamentTable, type Tournament } from '../db/schema'
+import { tournament as tournamentTable, tournamentColumns, type Tournament } from '../db/schema'
 import { ApiError } from '../http/errors'
 
 export const tidSchema = z.coerce.number().int().positive()
@@ -20,6 +20,6 @@ export function found<T>(value: T | null | undefined | false, message: string): 
 export function resolveTournament({ params }: { params: Record<string, string> }): TournamentContext {
   const db = appDb()
   const parsed = tidSchema.safeParse(params.tid)
-  const tournament = parsed.success ? db.select().from(tournamentTable).where(eq(tournamentTable.id, parsed.data)).get() : undefined
+  const tournament = parsed.success ? db.select(tournamentColumns).from(tournamentTable).where(eq(tournamentTable.id, parsed.data)).get() : undefined
   return { db, tournament: found(tournament, 'Turnamen tidak ditemukan.') }
 }

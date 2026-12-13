@@ -45,12 +45,12 @@ export type TandingPeserta = z.infer<typeof tandingPesertaSchema>
 const tandingMatchRowSchema = z.strictObject({
   id: z.number().int(),
   version: z.number().int(),
-  nomor_partai: z.string().nullable(),
+  nomor_partai: z.number().int().nullable(),
   nomor_gelanggang: z.number().int().nullable(),
   kelas: namedRefSchema.nullable(),
   jenis: z.enum(['KUALIFIKASI', 'ELIMINASI']),
   status: pertandinganStatusSchema,
-  pemenang: z.enum(['MERAH', 'BIRU', '-']).nullable(),
+  pemenang: z.enum(['MERAH', 'BIRU']).nullable(),
   alasan_kemenangan: z.string().nullable(),
   ronde: z.number().int(),
   merah: tandingPesertaSchema,
@@ -83,7 +83,7 @@ const seniMatchRowSchema = z.strictObject({
   id: z.number().int(),
   version: z.number().int(),
   nomor_pool: z.number().int().nullable(),
-  nomor_penampil: z.string().nullable(),
+  nomor_penampil: z.number().int().nullable(),
   status: pertandinganStatusSchema,
   skor_akhir: z.number().nullable(),
   kategori: kategoriSeniRefSchema.nullable(),
@@ -108,7 +108,7 @@ const seniJadwalRowSchema = z.strictObject({
   kategori: z.string(),
   pesilat: z.string(),
   kontingen: z.string(),
-  nomor_penampil: z.string().nullable(),
+  nomor_penampil: z.number().int().nullable(),
 })
 
 export type SeniJadwalRow = z.infer<typeof seniJadwalRowSchema>
@@ -205,7 +205,7 @@ export type TandingSettingsBody = z.infer<typeof tandingSettingsBodySchema>
 
 export const tandingMatchBodySchema = z.strictObject({
   nomor_gelanggang: z.number().int().positive().nullable().optional(),
-  nomor_partai: z.string().trim().max(32).nullable().optional(),
+  nomor_partai: z.number().int().min(1).nullable().optional(),
   version: z.number().int().optional(),
 })
 
@@ -219,7 +219,7 @@ export type SeniSettingsBody = z.infer<typeof seniSettingsBodySchema>
 
 export const seniMatchBodySchema = z.strictObject({
   nomor_pool: z.number().int().nullable().optional(),
-  nomor_penampil: z.string().trim().max(32).nullable().optional(),
+  nomor_penampil: z.number().int().min(1).nullable().optional(),
   version: z.number().int().optional(),
 })
 

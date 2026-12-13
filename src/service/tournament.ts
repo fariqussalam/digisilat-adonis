@@ -86,8 +86,6 @@ export function deleteTournamentData(tournamentId: number | string, database: Db
   database.transaction((tx) => {
     deleteTournamentChildren(tx, id)
     tx.update(tournamentTable).set({
-      jadwal_generated: 0,
-      jadwal_seni_generated: 0,
       jumlah_gelanggang: null,
       jumlah_pool: null,
     }).where(eq(tournamentTable.id, id)).run()

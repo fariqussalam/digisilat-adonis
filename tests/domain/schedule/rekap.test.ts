@@ -61,7 +61,7 @@ it('corrects a winner only before the next start and keeps the result when assig
     pertandingan_id: id, sudut, alasan_kemenangan: 'Menang Teknik',
   }, database)
   try {
-    updatePertandingan(id, { nomor_gelanggang: 1, nomor_partai: '7' }, database)
+    updatePertandingan(id, { nomor_gelanggang: 1, nomor_partai: 7 }, database)
     expect(announce('Merah').ok).toBe(true)
     expect(announce('Biru').ok).toBe(true)
     mulaiPertandingan(next, 1, null, database)

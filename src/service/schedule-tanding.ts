@@ -33,6 +33,7 @@ import {
   type TandingPeserta,
   type TandingSettingsBody,
 } from '../../shared/jadwal'
+import { ALASAN_KEMENANGAN_LABEL } from '../../shared/live'
 
 export { pertandinganStatus }
 
@@ -46,16 +47,15 @@ export interface PertandinganListItem {
   tanggal_pertandingan: string | null
   skor_merah: number | null
   skor_biru: number | null
-  pemenang: 'MERAH' | 'BIRU' | '-' | null
+  pemenang: 'MERAH' | 'BIRU' | null
   alasan_kemenangan: string | null
   status: { name: string; value: string }
   tournament_id: number
   kelas_id: number
   ronde: number
-  data_pertandingan: null
   jenis: 'KUALIFIKASI' | 'ELIMINASI'
   nomor_gelanggang: number | null
-  nomor_partai: string | null
+  nomor_partai: number | null
   merah: PerMatchPeserta
   biru: PerMatchPeserta
   kelas: Kelas | null
@@ -115,12 +115,11 @@ function composeListItem(match: MatchRow, sides: (match: MatchRow) => [PesertaRo
     skor_merah: match.skor_merah,
     skor_biru: match.skor_biru,
     pemenang,
-    alasan_kemenangan: match.alasan_kemenangan_label,
+    alasan_kemenangan: match.alasan_kemenangan && ALASAN_KEMENANGAN_LABEL[match.alasan_kemenangan],
     status: getPertandinganStatus(status),
     tournament_id: match.tournament_id,
     kelas_id: match.kelas_id,
     ronde: match.ronde,
-    data_pertandingan: null,
     jenis: match.jenis,
     nomor_gelanggang: match.nomor_gelanggang,
     nomor_partai: match.nomor_partai,
@@ -221,7 +220,7 @@ function updateGelanggang(
 interface UpdatePartaiInput {
   id: string | number | null | undefined
   nomor_gelanggang: string | number | null | undefined
-  nomor_partai: string | number | null | undefined
+  nomor_partai: number | null
 }
 
 function updatePartai(
@@ -233,16 +232,12 @@ function updatePartai(
   const pertandingan = findPertandingan(id, database)
   if (!pertandingan) return null
   const nomorGelanggang = toId(input.nomor_gelanggang)
-  const nomorPartai =
-    input.nomor_partai === null || input.nomor_partai === undefined || input.nomor_partai === ''
-      ? null
-      : String(input.nomor_partai)
   return (
     updatePertandingan(
       pertandingan.id,
       {
         nomor_gelanggang: nomorGelanggang,
-        nomor_partai: nomorPartai,
+        nomor_partai: input.nomor_partai,
         // Optimistic-concurrency token: every schedule edit advances it.
         version: pertandingan.version + 1,
       },
@@ -343,28 +338,15 @@ function toJadwalRow(
   return row
 }
 
-function sortKey(value: unknown): string | number | null {
-  if (value === null || value === undefined) return null
-  return typeof value === 'number' ? value : String(value)
-}
-
-function stableSortBy<T>(items: T[], key: keyof T): T[] {
-  return [...items].sort((left, right) => {
-    const a = sortKey(left[key])
-    const b = sortKey(right[key])
-    if (a === b) return 0
-    if (a === null) return -1
-    if (b === null) return 1
-    return a > b ? 1 : -1
-  })
-}
-
 function sortJadwalRows(rows: TandingJadwalRow[]): TandingJadwalRow[] {
-  let ordered = stableSortBy(rows, 'ronde')
-  ordered = stableSortBy(ordered, 'nomor_gelanggang')
-  ordered = stableSortBy(ordered, 'nomor_partai')
-  ordered = stableSortBy(ordered, 'kelas_id')
-  return ordered
+  const keys = ['kelas_id', 'nomor_partai', 'nomor_gelanggang', 'ronde'] as const
+  return rows.toSorted((a, b) => {
+    for (const key of keys) {
+      const diff = Number(a[key] ?? -Infinity) - Number(b[key] ?? -Infinity)
+      if (diff) return diff
+    }
+    return 0
+  })
 }
 
 interface TandingJadwalRow {
@@ -373,7 +355,7 @@ interface TandingJadwalRow {
   ronde?: number | string | null
   kelas: string
   jenis?: string | null
-  nomor_partai: number | string | null
+  nomor_partai: number | null
   kelas_id?: number | string | null
   nomor_gelanggang: number | string | null
   merah_nama: string

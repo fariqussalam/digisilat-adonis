@@ -16,6 +16,17 @@ export const TANDING_ALASAN_KEMENANGAN_LIST = [
   'Menang Diskualifikasi',
 ] as const
 
+export const ALASAN_KEMENANGAN_LABEL = {
+  MENANG_ANGKA: 'Menang Angka',
+  MENANG_TEKNIK: 'Menang Teknik',
+  MENANG_MUTLAK: 'Menang Mutlak',
+  MENANG_WMP: 'Menang W.M.P',
+  MENANG_UNDUR_DIRI: 'Menang Undur Diri',
+  MENANG_DISKUALIFIKASI: 'Menang Diskualifikasi',
+  MENANG_BYE: 'Menang BYE',
+  LAINNYA: 'Lainnya',
+} as const
+
 const timestampSchema = z.string().nullable()
 
 const kelasSnapshotSchema = z.strictObject({
@@ -61,16 +72,15 @@ const tandingScheduleRowSchema = z.strictObject({
   tanggal_pertandingan: z.string().nullable(),
   skor_merah: z.number().int().nullable(),
   skor_biru: z.number().int().nullable(),
-  pemenang: z.enum(['MERAH', 'BIRU', '-']).nullable(),
+  pemenang: z.enum(['MERAH', 'BIRU']).nullable(),
   alasan_kemenangan: z.string().nullable(),
   status: z.strictObject({ name: z.string(), value: z.string() }),
   tournament_id: z.number().int(),
   kelas_id: z.number().int(),
   ronde: z.number().int(),
-  data_pertandingan: z.null(),
   jenis: z.string(),
   nomor_gelanggang: z.number().int().nullable(),
-  nomor_partai: z.string().nullable(),
+  nomor_partai: z.number().int().nullable(),
   merah: perMatchPesertaSchema,
   biru: perMatchPesertaSchema,
   kelas: kelasSnapshotSchema.nullable(),
@@ -122,7 +132,7 @@ export interface TandingPayloadWire {
   merah: PesilatSnapshot | { isBye: true } | null
   biru: PesilatSnapshot | { isBye: true } | null
   kelas: KelasSnapshot | null
-  nomor_partai: string | null
+  nomor_partai: number | null
   dewanJuri: Record<string, DewanJuriWireEntry>
   pemenang?: 'MERAH' | 'BIRU' | '-'
   alasan_kemenangan?: string
@@ -152,7 +162,7 @@ const tandingPayloadSchema = z.strictObject({
   merah: perMatchPesertaSchema,
   biru: perMatchPesertaSchema,
   kelas: kelasSnapshotSchema.nullable(),
-  nomor_partai: z.string().nullable(),
+  nomor_partai: z.number().int().nullable(),
   dewanJuri: z.record(z.string(), dewanJuriWireEntrySchema),
   pemenang: z.enum(['MERAH', 'BIRU', '-']).optional(),
   alasan_kemenangan: z.string().optional(),

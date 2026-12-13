@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "642f7ba9-009b-409c-aac6-66bcc8b129b9",
+  "id": "5c053b04-f8c3-4377-bb36-4598f5f55048",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "anggota_seni": {
@@ -124,7 +124,7 @@
           "name": "tournament_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         }
       },
@@ -387,7 +387,7 @@
           "name": "tournament_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         }
       },
@@ -710,13 +710,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "alasan_kemenangan_label": {
-          "name": "alasan_kemenangan_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "status": {
           "name": "status",
           "type": "text",
@@ -770,7 +763,7 @@
         },
         "nomor_partai": {
           "name": "nomor_partai",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -824,8 +817,8 @@
           "notNull": false,
           "autoincrement": false
         },
-        "data_pertandingan": {
-          "name": "data_pertandingan",
+        "dimulai_pada": {
+          "name": "dimulai_pada",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -977,7 +970,7 @@
         },
         "ck_pertandingan_pemenang": {
           "name": "ck_pertandingan_pemenang",
-          "value": "\"pertandingan\".\"pemenang\" IN ('MERAH', 'BIRU', '-')"
+          "value": "\"pertandingan\".\"pemenang\" IN ('MERAH', 'BIRU')"
         },
         "ck_pertandingan_alasan_kemenangan": {
           "name": "ck_pertandingan_alasan_kemenangan",
@@ -994,6 +987,10 @@
         "ck_pertandingan_tanggal": {
           "name": "ck_pertandingan_tanggal",
           "value": "\"pertandingan\".\"tanggal_pertandingan\" IS NULL OR \"pertandingan\".\"tanggal_pertandingan\" GLOB '????-??-?? ??:??:??'"
+        },
+        "ck_pertandingan_dimulai_pada": {
+          "name": "ck_pertandingan_dimulai_pada",
+          "value": "\"pertandingan\".\"dimulai_pada\" IS NULL OR \"pertandingan\".\"dimulai_pada\" GLOB '????-??-?? ??:??:??'"
         },
         "ck_pertandingan_created_at": {
           "name": "ck_pertandingan_created_at",
@@ -1104,7 +1101,7 @@
         },
         "nomor_penampil": {
           "name": "nomor_penampil",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -1123,13 +1120,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
-        },
-        "data_pertandingan": {
-          "name": "data_pertandingan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -1886,28 +1876,12 @@
           "notNull": false,
           "autoincrement": false
         },
-        "jadwal_generated": {
-          "name": "jadwal_generated",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
         "jumlah_gelanggang": {
           "name": "jumlah_gelanggang",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "jadwal_seni_generated": {
-          "name": "jadwal_seni_generated",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
         },
         "jumlah_pool": {
           "name": "jumlah_pool",
@@ -1922,14 +1896,6 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
-        "ck_tournament_jadwal_generated": {
-          "name": "ck_tournament_jadwal_generated",
-          "value": "\"tournament\".\"jadwal_generated\" IN (0, 1)"
-        },
-        "ck_tournament_jadwal_seni_generated": {
-          "name": "ck_tournament_jadwal_seni_generated",
-          "value": "\"tournament\".\"jadwal_seni_generated\" IN (0, 1)"
-        },
         "ck_tournament_created_at": {
           "name": "ck_tournament_created_at",
           "value": "\"tournament\".\"created_at\" IS NULL OR \"tournament\".\"created_at\" GLOB '????-??-?? ??:??:??'"

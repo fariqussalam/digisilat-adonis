@@ -91,7 +91,7 @@ export function JadwalSeni() {
             values.nomor_pool === '' || values.nomor_pool === undefined
               ? null
               : Number(values.nomor_pool),
-          nomor_penampil: values.nomor_penampil || null,
+          nomor_penampil: values.nomor_penampil ? Number(values.nomor_penampil) : null,
           version: row.version,
         },
       })
@@ -355,7 +355,8 @@ export function JadwalSeni() {
             <input
               id="nomor_penampil"
               name="nomor_penampil"
-              type="text"
+              type="number"
+              min={1}
               className="form-control"
               defaultValue={aturan.nomor_penampil ?? ''}
               autoFocus

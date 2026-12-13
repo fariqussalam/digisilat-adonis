@@ -111,7 +111,7 @@ export function JadwalTanding() {
             values.nomor_gelanggang === '' || values.nomor_gelanggang === undefined
               ? null
               : Number(values.nomor_gelanggang),
-          nomor_partai: values.nomor_partai || null,
+          nomor_partai: values.nomor_partai ? Number(values.nomor_partai) : null,
           version: row.version,
         },
       })
@@ -318,7 +318,8 @@ export function JadwalTanding() {
             <input
               id="nomor_partai"
               name="nomor_partai"
-              type="text"
+              type="number"
+              min={1}
               className="form-control"
               defaultValue={aturan.nomor_partai ?? ''}
               autoFocus

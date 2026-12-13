@@ -35,10 +35,8 @@ export function addTandingBracket(sql: TempImport['handle']['client']) {
     UPDATE pertandingan SET feeder_a_id=15, feeder_b_id=16 WHERE id=19;
     UPDATE pertandingan SET feeder_a_id=17, feeder_b_id=18 WHERE id=20;
     UPDATE pertandingan SET feeder_a_id=19, feeder_b_id=20 WHERE id=21;
-    UPDATE pertandingan SET data_pertandingan='{"id":14}' WHERE id=14;
     UPDATE pertandingan SET status='BERJALAN' WHERE id=18;
     UPDATE pertandingan SET pemenang='MERAH' WHERE id=18;
-    UPDATE pertandingan SET data_pertandingan='{"id":13}' WHERE id=13;
     INSERT INTO tanding_penilaian(pertandingan_id,juri_no,sudut,ronde,nilai,posisi) VALUES
       (13,1,'merah',1,1,0),(13,1,'biru',1,2,1),(13,1,'merah',1,1,2),(13,1,'biru',1,1,3);
   `)

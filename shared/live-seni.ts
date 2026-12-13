@@ -38,7 +38,7 @@ const seniStatusSchema = z.strictObject({
 const seniScheduleRowSchema = z.strictObject({
   id: z.number().int(),
   nomor_pool: z.number().int().nullable(),
-  nomor_penampil: z.string().nullable(),
+  nomor_penampil: z.number().int().nullable(),
   tanggal_pertandingan: z.string().nullable(),
   skor_akhir: z.number().int().nullable(),
   kategori: seniKategoriSchema.nullable(),
@@ -150,7 +150,7 @@ const seniKategoriSnapshotSchema = z.looseObject({
 export const seniLivePayloadSchema = z.looseObject({
   id: z.number().optional(),
   nomor_pool: z.number().nullable(),
-  nomor_penampil: z.string().nullable(),
+  nomor_penampil: z.number().int().nullable(),
   kategori: seniKategoriSnapshotSchema.nullable(),
   pesilat: z
     .looseObject({

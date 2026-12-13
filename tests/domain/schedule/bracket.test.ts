@@ -151,7 +151,6 @@ describe('generation matrix n = 2..20 (deterministic draws)', () => {
           expect(row.status).toBe('SELESAI')
           expect(row.pemenang).toBe('BIRU')
           expect(row.alasan_kemenangan).toBe('MENANG_BYE')
-          expect(row.alasan_kemenangan_label).toBe('Menang BYE')
         } else if (expectedRed === null) {
           singleByes++
           expect(row.status).toBe('SELESAI')

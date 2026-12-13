@@ -30,17 +30,18 @@ import {
   type TandingPenilaian,
   type Tournament,
   type Undian,
+  tournamentColumns,
 } from './schema'
 import { nowStamp } from './time'
 
 export { nowStamp }
 
 export function listTournaments(database: Db = appDb()): Tournament[] {
-  return database.select().from(tournament).orderBy(asc(tournament.id)).all()
+  return database.select(tournamentColumns).from(tournament).orderBy(asc(tournament.id)).all()
 }
 
 export function findTournament(id: number, database: Db = appDb()): Tournament | undefined {
-  return database.select().from(tournament).where(eq(tournament.id, id)).get()
+  return database.select(tournamentColumns).from(tournament).where(eq(tournament.id, id)).get()
 }
 
 export function createTournament(
@@ -48,17 +49,8 @@ export function createTournament(
   database: Db = appDb(),
 ): Tournament {
   const stamp = nowStamp()
-  return database
-    .insert(tournament)
-    .values({
-      created_at: stamp,
-      updated_at: stamp,
-      jadwal_generated: 0,
-      jadwal_seni_generated: 0,
-      ...input,
-    })
-    .returning()
-    .get()
+  const { id } = database.insert(tournament).values({ created_at: stamp, updated_at: stamp, ...input }).returning().get()
+  return findTournament(id, database)!
 }
 
 export function updateTournament(
@@ -66,12 +58,8 @@ export function updateTournament(
   patch: Partial<typeof tournament.$inferInsert>,
   database: Db = appDb(),
 ): Tournament | undefined {
-  return database
-    .update(tournament)
-    .set({ ...patch, updated_at: nowStamp() })
-    .where(eq(tournament.id, id))
-    .returning()
-    .get()
+  database.update(tournament).set({ ...patch, updated_at: nowStamp() }).where(eq(tournament.id, id)).run()
+  return findTournament(id, database)
 }
 
 export function listKelas(tournamentId: number, database: Db = appDb()): Kelas[] {
@@ -565,7 +553,7 @@ export function createPertandinganSeni(
     pesilat_seni_id: number
     peserta_undian_id?: number | null
     nomor_pool?: number | null
-    nomor_penampil?: string | null
+    nomor_penampil?: number | null
   },
   database: Db = appDb(),
 ): PertandinganSeni {

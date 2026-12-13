@@ -21,7 +21,7 @@ import {
 } from '../../shared/live'
 import { ApiError } from '../http/errors'
 import { getPertandinganAktif, getPertandinganGelanggang, type PertandinganListItem } from './schedule-tanding'
-import { tandingPayload, tandingPayloadForMatch, type TandingPayload } from './tanding-payload'
+import { tandingPayload, type TandingPayload } from './tanding-payload'
 
 const TANDING_JUDGE_MIN = 1
 const TANDING_JUDGE_MAX = config.scoring.judges
@@ -131,12 +131,6 @@ function normaliseStatusInput(value: unknown): TandingStatus | null {
   const text = value.trim().toUpperCase()
   if (text === '') return null
   return (STATUSES as readonly string[]).includes(text) ? (text as TandingStatus) : 'BELUM_DIMULAI'
-}
-
-export function isBlankPertandinganData(raw: string | null | undefined): boolean {
-  if (raw === null || raw === undefined) return true
-  const text = raw.trim()
-  return text === '' || text === '{}'
 }
 
 type TandingReasonCanonical = NonNullable<Pertandingan['alasan_kemenangan']>
@@ -261,7 +255,7 @@ export function mulaiPertandingan(
   nomorGelanggang: number | string | null | undefined = null,
   status: unknown = null,
   database: Db = appDb(),
-): { pertandingan: Pertandingan; status: TandingStatus; initialised: boolean } | null {
+): { pertandingan: Pertandingan; status: TandingStatus } | null {
   const id = toInteger(pertandinganId)
   if (id === null) return null
   const match = findPertandingan(id, database)
@@ -270,7 +264,6 @@ export function mulaiPertandingan(
   const requestedStatus = normaliseStatusInput(status)
   const venue = toInteger(nomorGelanggang) ?? match.nomor_gelanggang
 
-  let initialised = false
   const updated = database.transaction((tx) => {
     if (requestedStatus === null && venue !== null) {
       tx.update(pertandinganTable)
@@ -286,26 +279,16 @@ export function mulaiPertandingan(
         .run()
     }
 
+    const status = requestedStatus ?? 'BERJALAN'
     updatePertandingan(
       id,
-      { status: requestedStatus ?? 'BERJALAN' },
+      { status, ...(status === 'BERJALAN' && !match.dimulai_pada ? { dimulai_pada: nowStamp() } : {}) },
       tx,
     )
-
-    let row = findPertandingan(id, tx) as Pertandingan
-    if (isBlankPertandinganData(row.data_pertandingan)) {
-      const init = tandingPayloadForMatch(row, tx)
-      row = updatePertandingan(
-        id,
-        { data_pertandingan: JSON.stringify(init) },
-        tx,
-      ) as Pertandingan
-      initialised = true
-    }
-    return row
+    return findPertandingan(id, tx) as Pertandingan
   })
 
-  return { pertandingan: updated, status: updated.status as TandingStatus, initialised }
+  return { pertandingan: updated, status: updated.status as TandingStatus }
 }
 
 type AnnouncementResult<T> =
@@ -354,11 +337,11 @@ export function pengumumanPemenangBaru(
   if (current.pemenang) {
     const next = database.query.pertandingan
       .findFirst({
-        columns: { status: true, data_pertandingan: true },
+        columns: { status: true, dimulai_pada: true },
         where: or(eq(pertandinganTable.feeder_a_id, id), eq(pertandinganTable.feeder_b_id, id)),
       })
       .sync()
-    if (next && (next.status !== 'BELUM_DIMULAI' || !isBlankPertandinganData(next.data_pertandingan))) {
+    if (next && (next.status !== 'BELUM_DIMULAI' || next.dimulai_pada)) {
       return { ok: false, status: 400, error: 'Pemenang tidak dapat diubah karena pertandingan berikutnya sudah dimulai.' }
     }
   }
@@ -372,7 +355,6 @@ export function pengumumanPemenangBaru(
     status: 'SELESAI',
     pemenang: sudut === 'merah' ? 'MERAH' : 'BIRU',
     alasan_kemenangan: reason.canonical,
-    alasan_kemenangan_label: reason.label,
     tanggal_pertandingan: nowStamp(input.now ?? new Date()),
   }
 
