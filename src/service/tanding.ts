@@ -20,7 +20,7 @@ import {
   type TandingGelanggangScreen,
   type TandingHalamanScreen,
 } from '../../shared/live'
-import { ApiError } from '../modules/errors'
+import { ApiError } from '../http/errors'
 import { getPertandinganAktif, getPertandinganGelanggang, type PertandinganListItem } from './schedule-tanding'
 import { tandingPayload, tandingPayloadForMatch, type TandingPayload } from './tanding-payload'
 

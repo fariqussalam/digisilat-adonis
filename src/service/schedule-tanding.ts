@@ -89,7 +89,7 @@ import {
   type MatchupTeam,
   type TemplateBagan,
 } from './bracket'
-import { ApiError } from '../modules/errors'
+import { ApiError, validationError } from '../http/errors'
 import {
   jadwalTandingScreenSchema,
   type JadwalTandingScreen,
@@ -972,10 +972,6 @@ export function scheduleTournament(row: Tournament): ScheduleTournament {
   }
 }
 
-/** The 422 shape the settings forms read (`fields.<name>[0]`). */
-export function validationError(field: string, message: string): ApiError {
-  return new ApiError('VALIDATION', 'Data permintaan tidak valid.', 422, { [field]: [message] })
-}
 
 /** `PertandinganListItem.merah|biru` → the projected corner cell. */
 function projectPeserta(peserta: PertandinganListItem['merah']): TandingPeserta {

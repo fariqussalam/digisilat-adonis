@@ -1,4 +1,4 @@
-import { ApiError } from '../modules/errors'
+import { ApiError } from '../http/errors'
 import { listPertandingan } from '../db/repos'
 import { broadcastMatchState } from '../realtime/broadcast'
 import type { TournamentContext } from '../routes/context'

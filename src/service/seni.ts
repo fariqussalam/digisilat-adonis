@@ -83,7 +83,7 @@ import {
   type SeniPayload as DomainSeniPayload,
 } from './seni-payload'
 import type { SeniScheduleRow as DomainScheduleRow } from './schedule-seni'
-import { ApiError } from '../modules/errors'
+import { ApiError } from '../http/errors'
 
 /* ------------------------------------------------------------------------- */
 /* Constants                                                                  */

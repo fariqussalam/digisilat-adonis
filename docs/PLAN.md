@@ -20,13 +20,15 @@ An operator opens an empty app and runs a Pencak Silat tournament (Tanding and S
 ```
 src/
   native.ts          Bun.serve: Elysia API, Socket.IO, and the React pages (HTML import, no Vite)
+  http/errors.ts     ApiError and the JSON error envelope
   routes/
+    index.ts         Elysia API: error mapping and the route files below
     admin.ts         tournaments, kontingen, kelas, peserta, officials
     draw.ts          undian and bracket
     schedule.ts      jadwal tanding and seni
     match.ts         live tanding and seni (HTTP side)
     recap.ts         rekap, medals, Excel download
-  handlers/          one file per route, e.g. tournament_get_handler.ts; Drizzle queries inline when simple
+  handlers/          only routes with real logic (live start/stop, announce, token); simple routes are inline
   service/           rules by subject: tournament.ts, bracket.ts, draw.ts, tanding.ts, seni.ts, recap.ts
   db/schema.ts       one schema, one migration, seed.ts
   realtime/          Socket.IO live scoring
@@ -43,7 +45,7 @@ web/                 React + react-bootstrap + Eden client
 
 ## Where we are (2026-12-13)
 
-Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React (Bun HTML imports) works end to end. Tournament pages use `/turnamen/:tid` and their APIs use `/api/turnamen/:tid`. The tournament list and creation page are global. Routes are in `src/routes/<surface>.ts`, one handler per file in `src/handlers/`, rules in `src/service/`. Flashwright browser tests cover tournament, registration, draw, schedule and live scoring.
+Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React (Bun HTML imports) works end to end. Tournament pages use `/turnamen/:tid` and their APIs use `/api/turnamen/:tid`. The tournament list and creation page are global. Routes are in `src/routes/<surface>.ts` with short handlers inline; the few with real logic are in `src/handlers/`; rules in `src/service/`. Flashwright browser tests cover tournament, registration, draw, schedule and live scoring.
 
 Admin uses Bootstrap 5 and React Bootstrap. Arena screens still use Bootstrap 3 panels and glyphs, so Bun bundles the official 3.4.1 CSS separately. Only the styles are used. Drop the bootstrap-arena alias once the arena markup moves to Bootstrap 5.
 
@@ -59,8 +61,8 @@ Each step is one commit that leaves the app running.
 - [x] Freeze uploads; delete `public/uploads`.
 - [x] Tournament in the path; drop the active tournament.
 - [x] Bun serves the React pages directly (HTML import, no Vite, no build step). Hot reload is off: Bun's HMR breaks on TanStack Router's circular import.
-- [x] Eden client everywhere; hand-written API client deleted. Typing gaps left: `/participants/:type` returns one union for all types (screens cast), and `/live/token` returns `Response | { data }` (client casts).
-- [x] `routes/` + `handlers/` + `service/`; drop `domain/` and the per-area `modules/` (left: `modules/api.ts`, `errors.ts`, `http.ts`).
+- [x] Eden client everywhere; hand-written API client deleted. Typing gap left: `/participants/:type` returns one union for all types (screens cast).
+- [x] `routes/` + `handlers/` + `service/`; drop `domain/` and `modules/`.
 - [x] react-bootstrap + official bootstrap; one minified CSS per area (admin, live); keep only used assets.
 - [x] Dialog/toast library; one shared table component.
 - [x] Print pages for jadwal, bagan, rekap, match result; Excel in code; drop templates, docx, puppeteer.

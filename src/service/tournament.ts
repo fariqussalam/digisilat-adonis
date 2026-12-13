@@ -31,7 +31,7 @@ import {
   updateTournament as repoUpdateTournament,
 } from '../db/repos'
 import type { Tournament } from '../db/schema'
-import { ApiError } from '../modules/errors'
+import { ApiError } from '../http/errors'
 import {
   tournamentDetailSchema,
   tournamentListSchema,

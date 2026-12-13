@@ -1,5 +1,3 @@
-import { schedulePrintHandler } from '../handlers/schedule_print_handler'
-/** schedule surface. One line per route; the work happens in `src/handlers/*_handler.ts`. */
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import {
@@ -10,46 +8,81 @@ import {
   tandingMatchBodySchema,
   tandingSettingsBodySchema,
 } from '../../shared/jadwal'
-import { scheduleSeniGenerateHandler } from '../handlers/schedule_seni_generate_handler'
-import { scheduleSeniGetHandler } from '../handlers/schedule_seni_get_handler'
-import { scheduleSeniMatchUpdateHandler } from '../handlers/schedule_seni_match_update_handler'
-import { scheduleSeniPenampilResetHandler } from '../handlers/schedule_seni_penampil_reset_handler'
-import { scheduleSeniPoolGetHandler } from '../handlers/schedule_seni_pool_get_handler'
-import { scheduleSeniPoolResetHandler } from '../handlers/schedule_seni_pool_reset_handler'
-import { scheduleSeniPoolsGetHandler } from '../handlers/schedule_seni_pools_get_handler'
-import { scheduleSeniSettingsUpdateHandler } from '../handlers/schedule_seni_settings_update_handler'
-import { scheduleTandingGenerateHandler } from '../handlers/schedule_tanding_generate_handler'
-import { scheduleTandingGetHandler } from '../handlers/schedule_tanding_get_handler'
-import { scheduleTandingMatchUpdateHandler } from '../handlers/schedule_tanding_match_update_handler'
-import { scheduleTandingResetHandler } from '../handlers/schedule_tanding_reset_handler'
-import { scheduleTandingSettingsUpdateHandler } from '../handlers/schedule_tanding_settings_update_handler'
-import { resolveTournament, tidSchema } from './context'
+import {
+  buildSeniPrintList,
+  generateSeniSchedule,
+  loadJadwalSeniScreen,
+  loadSeniJadwalScreen,
+  resetSeniPerformerNumbers,
+  resetSeniPools,
+  updateSeniMatch,
+  updateSeniSettings,
+} from '../service/schedule-seni'
+import {
+  generateTandingSchedule,
+  loadJadwalTandingScreen,
+  printTanding,
+  resetTandingSchedule,
+  updateTandingMatch,
+  updateTandingSettings,
+} from '../service/schedule-tanding'
+import { idSchema, ok, resolveTournament, tidSchema } from './context'
 
-const matchParams = z.object({
-  tid: tidSchema,
-  id: z.coerce
-    .number({ message: 'ID pertandingan tidak valid.' })
-    .int('ID pertandingan tidak valid.')
-    .positive('ID pertandingan tidak valid.'),
-})
+const matchParams = z.object({ tid: tidSchema, id: idSchema('ID pertandingan tidak valid.') })
+const command = { response: scheduleCommandResponseSchema }
 
-export const scheduleRoutes = new Elysia({ name: 'routes.schedule' })
+export const scheduleRoutes = new Elysia()
   .group('/turnamen/:tid', (app) => app
     .resolve(resolveTournament)
-    .get('/schedules/tanding', (ctx) => scheduleTandingGetHandler(ctx), { query: z.object({ kelas: z.string().optional() }) })
-    .get('/schedules/seni', (ctx) => scheduleSeniGetHandler(ctx), { query: z.object({ kategori: z.string().optional() }) })
-    .get('/schedules/seni/pools', (ctx) => scheduleSeniPoolsGetHandler(ctx))
-    .get('/schedules/seni/pools/:nomor_pool', (ctx) => scheduleSeniPoolGetHandler(ctx))
-    .post('/schedules/tanding/generate', (ctx) => scheduleTandingGenerateHandler(ctx), { response: scheduleGenerateResponseSchema })
-    .patch('/schedules/tanding/settings', (ctx) => scheduleTandingSettingsUpdateHandler(ctx), { body: tandingSettingsBodySchema, response: scheduleCommandResponseSchema })
-    .patch('/schedules/tanding/matches/:id', (ctx) => scheduleTandingMatchUpdateHandler(ctx), { params: matchParams, body: tandingMatchBodySchema, response: scheduleCommandResponseSchema })
-    .post('/schedules/tanding/reset', (ctx) => scheduleTandingResetHandler(ctx), { response: scheduleCommandResponseSchema })
-    .post('/schedules/seni/generate', (ctx) => scheduleSeniGenerateHandler(ctx), { response: scheduleGenerateResponseSchema })
-    .patch('/schedules/seni/settings', (ctx) => scheduleSeniSettingsUpdateHandler(ctx), { body: seniSettingsBodySchema, response: scheduleCommandResponseSchema })
-    .patch('/schedules/seni/matches/:id', (ctx) => scheduleSeniMatchUpdateHandler(ctx), { params: matchParams, body: seniMatchBodySchema, response: scheduleCommandResponseSchema })
-    .post('/schedules/seni/reset-pool', (ctx) => scheduleSeniPoolResetHandler(ctx), { response: scheduleCommandResponseSchema })
-    .post('/schedules/seni/reset-penampil', (ctx) => scheduleSeniPenampilResetHandler(ctx), { response: scheduleCommandResponseSchema })
-    .get('/schedules/print', (ctx) => schedulePrintHandler(ctx), {
+    .get('/schedules/tanding', ({ db, tournament, query }) => ({ data: loadJadwalTandingScreen(db, tournament, query.kelas ?? null) }), {
+      query: z.object({ kelas: z.string().optional() }),
+    })
+    .get('/schedules/seni', ({ db, tournament, query }) => ({ data: loadJadwalSeniScreen(db, tournament, query.kategori ?? null) }), {
+      query: z.object({ kategori: z.string().optional() }),
+    })
+    .get('/schedules/seni/pools', ({ db, tournament }) => ({ data: loadSeniJadwalScreen(db, tournament, null) }))
+    .get('/schedules/seni/pools/:nomor_pool', ({ db, tournament, params }) => ({ data: loadSeniJadwalScreen(db, tournament, params.nomor_pool) }))
+    .post('/schedules/tanding/generate', ({ db, tournament }) => ({ data: generateTandingSchedule(db, tournament) }), {
+      response: scheduleGenerateResponseSchema,
+    })
+    .patch('/schedules/tanding/settings', ({ db, tournament, body }) => {
+      updateTandingSettings(db, tournament, body)
+      return ok
+    }, { body: tandingSettingsBodySchema, ...command })
+    .patch('/schedules/tanding/matches/:id', ({ db, tournament, params, body }) => {
+      updateTandingMatch(db, tournament, params.id, body)
+      return ok
+    }, { params: matchParams, body: tandingMatchBodySchema, ...command })
+    .post('/schedules/tanding/reset', ({ db, tournament }) => {
+      resetTandingSchedule(db, tournament)
+      return ok
+    }, command)
+    .post('/schedules/seni/generate', ({ db, tournament }) => ({ data: generateSeniSchedule(db, tournament) }), {
+      response: scheduleGenerateResponseSchema,
+    })
+    .patch('/schedules/seni/settings', ({ db, tournament, body }) => {
+      updateSeniSettings(db, tournament, body)
+      return ok
+    }, { body: seniSettingsBodySchema, ...command })
+    .patch('/schedules/seni/matches/:id', ({ db, tournament, params, body }) => {
+      updateSeniMatch(db, tournament, params.id, body)
+      return ok
+    }, { params: matchParams, body: seniMatchBodySchema, ...command })
+    .post('/schedules/seni/reset-pool', ({ db, tournament }) => {
+      resetSeniPools(db, tournament)
+      return ok
+    }, command)
+    .post('/schedules/seni/reset-penampil', ({ db, tournament }) => {
+      resetSeniPerformerNumbers(db, tournament)
+      return ok
+    }, command)
+    .get('/schedules/print', ({ db, tournament, query }) => {
+      if (query.jenis === 'seni') {
+        const rows = buildSeniPrintList(tournament.id, { kategori: query.kategori, nomorPool: query.nomor ?? 'not_null', includePool: true }, db)
+        return { jenis: 'seni' as const, nama: tournament.nama, rows }
+      }
+      return { jenis: 'tanding' as const, nama: tournament.nama, rows: printTanding(db, tournament.id, query.kelas, query.nomor) }
+    }, {
       query: z.object({
         jenis: z.enum(['tanding', 'seni']),
         kelas: z.string().optional(),

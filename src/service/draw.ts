@@ -40,7 +40,7 @@ import {
 import { pesertaUndian as pesertaUndianTable } from '../db/schema'
 import type { Kelas, KategoriSeni, PesertaUndian, Pesilat, PesilatSeni, Tournament, Undian } from '../db/schema'
 import { BracketExportError, writeBracketXlsx, type BracketXlsxResult } from '../exports/xlsx'
-import { ApiError } from '../modules/errors'
+import { ApiError, validationError } from '../http/errors'
 import {
   undianSeniPageSchema,
   undianTandingPageSchema,
@@ -698,9 +698,6 @@ function toResource(undian: {
   }
 }
 
-function validationError(field: string, message: string): ApiError {
-  return new ApiError('VALIDATION', 'Data permintaan tidak valid.', 422, { [field]: [message] })
-}
 
 function mapUndianError(error: unknown): unknown {
   if (error instanceof UndianError) {

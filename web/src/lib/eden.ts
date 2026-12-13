@@ -5,7 +5,7 @@
  *   const data = await unwrap(api.turnamen({ tid }).categories.get())
  */
 import { treaty } from '@elysiajs/eden'
-import type { Api } from '../../../src/modules/api'
+import type { Api } from '../../../src/routes'
 import { ApiError } from '../api'
 
 export const api = treaty<Api>(typeof window === 'undefined' ? 'http://localhost' : window.location.origin).api

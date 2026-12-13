@@ -57,7 +57,7 @@ import {
 } from '../db/repos'
 import type { KategoriSeni, Kontingen, PertandinganSeni, PesilatSeni, Tournament } from '../db/schema'
 import { getTipeSeni, initialiseSeniMatch, type TipeSeni } from './seni'
-import { ApiError } from '../modules/errors'
+import { ApiError } from '../http/errors'
 import {
   jadwalSeniScreenSchema,
   seniJadwalScreenSchema,
@@ -66,11 +66,8 @@ import {
   type SeniMatchBody,
   type SeniSettingsBody,
 } from '../../shared/jadwal'
-import {
-  scheduleTournament,
-  validationError,
-  type ScheduleGenerateResult,
-} from './schedule-tanding'
+import { scheduleTournament, type ScheduleGenerateResult } from './schedule-tanding'
+import { validationError } from '../http/errors'
 
 /* ------------------------------------------------------------------------- */
 /* Screen enum (legacy `app/Enums/SeniHalaman.js`)                            */

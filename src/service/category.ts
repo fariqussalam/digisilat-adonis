@@ -63,7 +63,7 @@ import {
   type KategoriResource,
   type KategoriWriteBody,
 } from '../../shared/kategori'
-import { ApiError } from '../modules/errors'
+import { ApiError } from '../http/errors'
 
 export type KategoriType = 'KONTINGEN' | 'KELAS' | 'SENI' | 'JABATAN'
 

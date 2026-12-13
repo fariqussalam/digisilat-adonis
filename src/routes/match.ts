@@ -1,15 +1,14 @@
-/** match surface. One line per route; the work happens in `src/handlers/*_handler.ts`. */
 import { Elysia } from 'elysia'
 import { z } from 'zod'
-import { liveTandingAnnounceHandler } from '../handlers/live_tanding_announce_handler'
 import { liveSeniHalamanGetHandler } from '../handlers/live_seni_halaman_get_handler'
-import { liveSeniPoolGetHandler } from '../handlers/live_seni_pool_get_handler'
 import { liveSeniStartStopHandler } from '../handlers/live_seni_start_stop_handler'
-import { liveTandingArenaGetHandler } from '../handlers/live_tanding_arena_get_handler'
-import { liveTandingHalamanGetHandler } from '../handlers/live_tanding_halaman_get_handler'
-import { liveTandingNilaiGetHandler } from '../handlers/live_tanding_nilai_get_handler'
+import { liveTandingAnnounceHandler } from '../handlers/live_tanding_announce_handler'
 import { liveTandingStartStopHandler } from '../handlers/live_tanding_start_stop_handler'
-import { liveTokenGetHandler } from '../handlers/live_token_get_handler'
+import { liveTokenGetHandler, liveTokenQuerySchema } from '../handlers/live_token_get_handler'
+import { SENI_HALAMAN_LIST, getSeniPoolData } from '../service/schedule-seni'
+import { getNilai } from '../service/schedule-tanding'
+import { buildSeniPoolScreen } from '../service/seni'
+import { loadTandingGelanggangScreen, loadTandingHalamanScreen, requireTandingInTournament } from '../service/tanding'
 import { resolveTournament, tidSchema } from './context'
 
 const positiveId = z.coerce.number().int().positive()
@@ -30,18 +29,23 @@ const announceBody = z.object({
   pemenang_juri: z.record(z.string(), z.string()).optional(),
 })
 
-const nilaiParams = z.object({ tid: tidSchema, id: positiveId })
-
-export const matchRoutes = new Elysia({ name: 'routes.match' })
+export const matchRoutes = new Elysia()
   .group('/turnamen/:tid', (app) => app
     .resolve(resolveTournament)
-    .get('/live/token', (ctx) => liveTokenGetHandler(ctx))
-    .get('/live/tanding/arenas/:nomor', (ctx) => liveTandingArenaGetHandler(ctx))
-    .get('/live/tanding/arenas/:nomor/:halaman', (ctx) => liveTandingHalamanGetHandler(ctx))
-    .get('/live/seni/pools/:nomor', (ctx) => liveSeniPoolGetHandler(ctx))
-    .get('/live/seni/pools/:nomor/:halaman', (ctx) => liveSeniHalamanGetHandler(ctx))
-    .post('/live/tanding/start-stop', (ctx) => liveTandingStartStopHandler(ctx), { body: startBody })
-    .post('/live/seni/start-stop', (ctx) => liveSeniStartStopHandler(ctx), { body: startBody })
-    .get('/live/tanding/nilai/:id', (ctx) => liveTandingNilaiGetHandler(ctx), { params: nilaiParams })
-    .post('/live/tanding/announce', (ctx) => liveTandingAnnounceHandler(ctx), { body: announceBody }),
+    .get('/live/token', liveTokenGetHandler, { query: liveTokenQuerySchema })
+    .get('/live/tanding/arenas/:nomor', ({ db, tournament, params }) => ({ data: loadTandingGelanggangScreen(db, tournament, params.nomor) }))
+    .get('/live/tanding/arenas/:nomor/:halaman', ({ db, tournament, params, query }) => ({
+      data: loadTandingHalamanScreen(db, tournament, params.nomor, params.halaman, query),
+    }))
+    .get('/live/seni/pools/:nomor', ({ db, tournament, params }) => ({
+      data: buildSeniPoolScreen(tournament, params.nomor, getSeniPoolData(params.nomor, tournament.id, db), SENI_HALAMAN_LIST),
+    }))
+    .get('/live/seni/pools/:nomor/:halaman', liveSeniHalamanGetHandler)
+    .post('/live/tanding/start-stop', liveTandingStartStopHandler, { body: startBody })
+    .post('/live/seni/start-stop', liveSeniStartStopHandler, { body: startBody })
+    .get('/live/tanding/nilai/:id', ({ db, tournament, params }) => {
+      requireTandingInTournament(db, tournament.id, params.id)
+      return { data: getNilai(params.id, db) }
+    }, { params: z.object({ tid: tidSchema, id: positiveId }) })
+    .post('/live/tanding/announce', liveTandingAnnounceHandler, { body: announceBody }),
   )

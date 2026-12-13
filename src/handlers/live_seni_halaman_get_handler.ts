@@ -1,4 +1,4 @@
-import { ApiError } from '../modules/errors'
+import { ApiError } from '../http/errors'
 import type { TournamentContext } from '../routes/context'
 import { buildSeniHalamanScreen } from '../service/seni'
 import { SENI_HALAMAN_NAMES, getSeniPageData } from '../service/schedule-seni'

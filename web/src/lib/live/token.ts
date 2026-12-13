@@ -62,14 +62,13 @@ async function fetchToken(key: LiveTokenKey): Promise<LiveTokenResponse> {
   const { data, error, status } = await api.turnamen({ tid: key.tournamentId }).live.token.get({
     query: {
       type: key.type,
-      matchId: String(key.matchId),
+      matchId: key.matchId,
       role: key.role,
-      judgeNo: key.judgeNo === undefined ? undefined : String(key.judgeNo),
+      judgeNo: key.judgeNo,
     },
   })
   if (error !== null) throw new Error(`GET ${liveTokenPath(key.tournamentId)} failed with ${status}`)
-  // The route's type also lists its 400/404 `Response`s; those arrive as `error`, so the body is `{ data }`.
-  return (data as { data: LiveTokenResponse }).data
+  return data.data
 }
 
 /** Build an isolated token cache (the app shares one via `liveTokenProvider`). */

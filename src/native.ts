@@ -1,33 +1,29 @@
-/** Native Bun entry point. Typed API, React and Socket.IO share one listener. */
 import { config } from './config'
 import { db, openDb } from './db/client'
 import { runMigrations } from './db/migrate'
-import { finalizeResponse, internalServerErrorResponse, notFoundResponse } from './http/response'
-import { createApiModule } from './modules/api'
 import { createRealtime } from './realtime'
+import { createApi } from './routes'
 import { buildStyles } from './static'
 import webApp from '../web/index.html'
 
-export interface StartNativeOptions {
-  port?: number
-  hostname?: string
-  realtime?: boolean
+function secure(response: Response): Response {
+  response.headers.set('X-Frame-Options', 'DENY')
+  response.headers.set('X-Content-Type-Options', 'nosniff')
+  return response
 }
 
-/** Open the configured database and apply pending migrations before listening. */
-export async function startNative(options: StartNativeOptions = {}) {
+export async function startNative(options: { port?: number; hostname?: string; realtime?: boolean } = {}) {
   openDb()
   runMigrations(db())
   const styles = await buildStyles()
-  const api = createApiModule()
+  const api = createApi()
   const realtime = options.realtime === false ? null : createRealtime()
 
   const server = Bun.serve({
     port: options.port ?? config.port,
     hostname: options.hostname ?? config.host,
     maxRequestBodySize: config.limits.bodyMaxBytes,
-    // React pages: Bun bundles web/index.html on demand. Hot reload stays off: Bun's HMR
-    // runtime breaks on a circular import inside TanStack Router (replaceRouteChunk).
+    // Hot reload stays off: Bun's HMR runtime breaks on a circular import inside TanStack Router.
     routes: { '/': webApp, '/turnamen': webApp, '/turnamen/*': webApp },
     development: config.env === 'development' ? { hmr: false } : false,
     ...(realtime ? { idleTimeout: realtime.handler.idleTimeout, websocket: realtime.handler.websocket } : {}),
@@ -37,20 +33,14 @@ export async function startNative(options: StartNativeOptions = {}) {
         if (!realtime) return new Response('Socket.IO is not available', { status: 501 })
         return realtime.handler.fetch(request, bunServer)
       }
-
-      try {
-        // API paths are always handled by Elysia, including unknown paths. They
-        // must never fall through to a static file or the React shell.
-        if (path === '/api' || path.startsWith('/api/')) {
-          return finalizeResponse(await api.fetch(request))
-        }
-        const asset = styles.get(path)
-        if (asset) return finalizeResponse(new Response(asset, { headers: { 'Content-Type': 'text/css' } }))
-        return finalizeResponse(notFoundResponse())
-      } catch (error) {
-        console.error('[native] request failed', error)
-        return finalizeResponse(internalServerErrorResponse())
-      }
+      if (path === '/api' || path.startsWith('/api/')) return secure(await api.handle(request))
+      const css = styles.get(path)
+      if (css) return secure(new Response(css, { headers: { 'Content-Type': 'text/css' } }))
+      return secure(new Response('Halaman tidak ditemukan.', { status: 404 }))
+    },
+    error(error) {
+      console.error('[native] request failed', error)
+      return secure(new Response('Terjadi kesalahan pada server.', { status: 500 }))
     },
   })
 
@@ -71,12 +61,6 @@ export async function startNative(options: StartNativeOptions = {}) {
 if (import.meta.main) {
   const started = await startNative()
   console.log(`DigiSilat listening on http://${started.server.hostname}:${started.server.port}`)
-  let stopping = false
-  const shutdown = async () => {
-    if (stopping) return
-    stopping = true
-    await started.stop()
-  }
-  process.on('SIGINT', () => void shutdown())
-  process.on('SIGTERM', () => void shutdown())
+  process.on('SIGINT', () => void started.stop())
+  process.on('SIGTERM', () => void started.stop())
 }

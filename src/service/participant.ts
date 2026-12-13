@@ -30,7 +30,7 @@ import {
   type PesertaType,
   type PesertaWriteBody,
 } from '../../shared/peserta'
-import { ApiError } from '../modules/errors'
+import { ApiError, validationError } from '../http/errors'
 import { getKategoriListByType, getKelasList, getKontingenList } from './category'
 import { toTournamentRow } from './tournament'
 import { db as appDb, type Db } from '../db/client'
@@ -752,9 +752,6 @@ function findMaster(
   }
 }
 
-function validationError(field: string, message: string): ApiError {
-  return new ApiError('VALIDATION', 'Data permintaan tidak valid.', 422, { [field]: [message] })
-}
 
 function toResource(type: PesertaType, row: PesertaRow): PesertaResource {
   return {
