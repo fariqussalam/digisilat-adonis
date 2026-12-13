@@ -166,12 +166,7 @@ const CANONICAL_REASONS: ReadonlySet<string> = new Set<TandingReasonCanonical>([
   'LAINNYA',
 ])
 
-interface NormalisedReason {
-  canonical: TandingReasonCanonical | null
-  label: string | null
-}
-
-export function normaliseReason(raw: unknown): NormalisedReason {
+export function normaliseReason(raw: unknown): { canonical: TandingReasonCanonical | null; label: string | null } {
   if (raw === null || raw === undefined) return { canonical: null, label: null }
   const label = String(raw)
   if (label.trim() === '') return { canonical: null, label: null }
@@ -261,18 +256,12 @@ export function kontrolRonde(
   return clamped
 }
 
-interface MulaiPertandinganResult {
-  pertandingan: Pertandingan
-  status: TandingStatus
-  initialised: boolean
-}
-
 export function mulaiPertandingan(
   pertandinganId: number,
   nomorGelanggang: number | string | null | undefined = null,
   status: unknown = null,
   database: Db = appDb(),
-): MulaiPertandinganResult | null {
+): { pertandingan: Pertandingan; status: TandingStatus; initialised: boolean } | null {
   const id = toInteger(pertandinganId)
   if (id === null) return null
   const match = findPertandingan(id, database)

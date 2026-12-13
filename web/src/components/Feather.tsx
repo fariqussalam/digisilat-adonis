@@ -1,11 +1,6 @@
 import feather from 'feather-icons'
 
-interface FeatherProps {
-  name: string
-  className?: string
-}
-
-export function Feather({ name, className = 'align-middle' }: FeatherProps) {
+export function Feather({ name, className = 'align-middle' }: { name: string; className?: string }) {
   const icon = feather.icons[name]
   if (!icon) return null
 

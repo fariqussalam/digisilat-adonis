@@ -52,12 +52,7 @@ export function PesertaSeni() {
   )
 }
 
-interface PesertaSeniTableProps {
-  rows: ReadonlyArray<PesertaSeniRow>
-  onDelete: (row: PesertaSeniRow) => void
-}
-
-function PesertaSeniTable({ rows, onDelete }: PesertaSeniTableProps) {
+function PesertaSeniTable({ rows, onDelete }: { rows: ReadonlyArray<PesertaSeniRow>; onDelete: (row: PesertaSeniRow) => void }) {
   const tid = useTid()
   const columns: TableColumn<PesertaSeniRow>[] = [
     {

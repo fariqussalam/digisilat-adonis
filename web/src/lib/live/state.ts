@@ -36,13 +36,7 @@ export function initialLiveStore<TPayload = unknown>(): LiveStore<TPayload> {
   }
 }
 
-interface AnchoredLiveTimer {
-  timer: LiveTimer
-  seconds: number
-  display: string
-}
-
-function anchorLiveTimer(timer: LiveTimer, now: number = Date.now()): AnchoredLiveTimer {
+function anchorLiveTimer(timer: LiveTimer, now: number = Date.now()): { timer: LiveTimer; seconds: number; display: string } {
   const normalized: LiveTimer = {
     ...timer,
     durationSeconds: Math.max(0, Math.floor(timer.durationSeconds)),

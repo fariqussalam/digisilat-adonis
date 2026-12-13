@@ -118,24 +118,12 @@ function deleteTournamentAndData(id: number | string, database: Db = appDb()): b
   return true
 }
 
-interface SeedPeserta {
-  nama: string
-  kelas: string
-  kontingen: string
-}
-
-interface SeedPesertaSeni {
-  nama: string
-  kategori_seni: string
-  kontingen: string
-}
-
 interface SeedData {
   kontingen: string[]
   kelas: string[]
   kategori_seni: string[]
-  peserta: SeedPeserta[]
-  peserta_seni: SeedPesertaSeni[]
+  peserta: { nama: string; kelas: string; kontingen: string }[]
+  peserta_seni: { nama: string; kategori_seni: string; kontingen: string }[]
 }
 
 // Explicitly fictional examples. The old vendored DTO contains historical names

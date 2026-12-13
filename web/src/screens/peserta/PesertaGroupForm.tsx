@@ -77,17 +77,11 @@ interface MemberRow {
   item: string
 }
 
-interface PesertaGroupFormBodyProps {
-  variant: 'tanding' | 'seni'
-  kontingenList: PesertaOption[]
-  itemList: PesertaOption[]
-}
-
 function PesertaGroupFormBody({
   variant,
   kontingenList,
   itemList,
-}: PesertaGroupFormBodyProps) {
+}: { variant: 'tanding' | 'seni'; kontingenList: PesertaOption[]; itemList: PesertaOption[] }) {
   const tid = useTid()
   const navigate = useNavigate()
   const group = useCreatePesertaGroupMutation()

@@ -15,17 +15,11 @@ import { useTid } from '../../../lib/tournament'
 const PLACEHOLDER_SUDUT = 'Pilih Sudut'
 const PLACEHOLDER_ALASAN = 'Pilih Alasan Kemenangan'
 
-interface PengumumanPemenangModalProps {
-  pertandinganId: PertandinganId
-  open: boolean
-  onClose: () => void
-}
-
 export function PengumumanPemenangModal({
   pertandinganId,
   open,
   onClose,
-}: PengumumanPemenangModalProps) {
+}: { pertandinganId: PertandinganId; open: boolean; onClose: () => void }) {
   const tid = useTid()
   const [sudut, setSudut] = useState<string>(PLACEHOLDER_SUDUT)
   const [alasan, setAlasan] = useState<string>(PLACEHOLDER_ALASAN)

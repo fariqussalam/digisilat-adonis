@@ -47,12 +47,7 @@ export function PesertaOfficial() {
   )
 }
 
-interface PesertaOfficialTableProps {
-  rows: ReadonlyArray<PesertaOfficialRow>
-  onDelete: (row: PesertaOfficialRow) => void
-}
-
-function PesertaOfficialTable({ rows, onDelete }: PesertaOfficialTableProps) {
+function PesertaOfficialTable({ rows, onDelete }: { rows: ReadonlyArray<PesertaOfficialRow>; onDelete: (row: PesertaOfficialRow) => void }) {
   const tid = useTid()
   const columns: TableColumn<PesertaOfficialRow>[] = [
     {

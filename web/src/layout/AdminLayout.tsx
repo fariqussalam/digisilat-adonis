@@ -196,14 +196,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   )
 }
 
-interface SidebarLinkProps {
-  to: string
-  icon: string
-  label: string
-  active: boolean
-}
-
-function SidebarLink({ to, icon, label, active }: SidebarLinkProps) {
+function SidebarLink({ to, icon, label, active }: { to: string; icon: string; label: string; active: boolean }) {
   return (
     <li className={active ? 'sidebar-item active' : 'sidebar-item'}>
       <a className="sidebar-link" href={to}>

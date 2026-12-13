@@ -45,20 +45,15 @@ interface UseLiveMatchOptions {
   enabled?: boolean
 }
 
-type LiveScoreAddInput = Omit<LiveScoreAddPayload, 'matchId' | 'eventId'>
-type LiveScoreRemoveInput = Omit<LiveScoreRemovePayload, 'matchId' | 'eventId'>
-type LiveRoundSetInput = Omit<LiveRoundSetPayload, 'matchId' | 'eventId'>
-type LiveMatchFinishInput = Omit<LiveMatchFinishPayload, 'matchId' | 'eventId'>
-type LiveTimerSetInput = Omit<LiveTimerSetPayload, 'matchId' | 'eventId'>
 type LiveSeniCommandInput = Omit<LiveSeniCommandPayload, 'matchId' | 'eventId'>
 
 interface LiveMatchActions {
-  scoreAdd: (input: LiveScoreAddInput) => Promise<LiveAck>
-  scoreRemove: (input: LiveScoreRemoveInput) => Promise<LiveAck>
-  roundSet: (input: LiveRoundSetInput) => Promise<LiveAck>
+  scoreAdd: (input: Omit<LiveScoreAddPayload, 'matchId' | 'eventId'>) => Promise<LiveAck>
+  scoreRemove: (input: Omit<LiveScoreRemovePayload, 'matchId' | 'eventId'>) => Promise<LiveAck>
+  roundSet: (input: Omit<LiveRoundSetPayload, 'matchId' | 'eventId'>) => Promise<LiveAck>
   matchStart: () => Promise<LiveAck>
-  matchFinish: (input: LiveMatchFinishInput) => Promise<LiveAck>
-  timerSet: (input: LiveTimerSetInput) => Promise<LiveAck>
+  matchFinish: (input: Omit<LiveMatchFinishPayload, 'matchId' | 'eventId'>) => Promise<LiveAck>
+  timerSet: (input: Omit<LiveTimerSetPayload, 'matchId' | 'eventId'>) => Promise<LiveAck>
   timerStart: () => Promise<LiveAck>
   timerStop: () => Promise<LiveAck>
   timerReset: () => Promise<LiveAck>

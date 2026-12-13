@@ -5,15 +5,7 @@ import {
   type LiveMatchType,
 } from '../../shared/realtime'
 
-interface LiveDedupeIdentity {
-  matchId: number
-  type: LiveMatchType
-  role: LiveRole
-  judgeNo: number | null
-  eventId: string
-}
-
-export function liveDedupeKey(identity: LiveDedupeIdentity): string {
+export function liveDedupeKey(identity: { matchId: number; type: LiveMatchType; role: LiveRole; judgeNo: number | null; eventId: string }): string {
   return `${identity.type === 'tanding' ? 'tanding' : 'seni'}:${identity.matchId}:${identity.role}:${identity.judgeNo ?? '-'}:${identity.eventId}`
 }
 
@@ -21,22 +13,11 @@ type LiveDedupeEntry =
   | { state: 'pending'; promise: Promise<LiveAck> }
   | { state: 'done'; ack: LiveAck }
 
-interface LiveDedupeReservation {
-  readonly key: string
-  readonly promise: Promise<LiveAck>
-  resolve(ack: LiveAck): void
-}
-
 export interface LiveDedupe {
   get(key: string): LiveDedupeEntry | null
-  reserve(key: string): LiveDedupeReservation
+  reserve(key: string): { readonly key: string; readonly promise: Promise<LiveAck>; resolve(ack: LiveAck): void }
   size(): number
   clear(): void
-}
-
-interface LiveDedupeOptions {
-  ttlMs?: number
-  now?: () => number
 }
 
 interface Entry {
@@ -45,7 +26,7 @@ interface Entry {
   expiresAt: number
 }
 
-export function createLiveDedupe(options: LiveDedupeOptions = {}): LiveDedupe {
+export function createLiveDedupe(options: { ttlMs?: number; now?: () => number } = {}): LiveDedupe {
   const ttlMs = Math.max(0, options.ttlMs ?? LIVE_DEDUPE_TTL_MS)
   const now = options.now ?? (() => Date.now())
   const entries = new Map<string, Entry>()

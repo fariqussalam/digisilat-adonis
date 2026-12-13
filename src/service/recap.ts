@@ -20,8 +20,6 @@ import {
   type RekapMedaliScreen,
 } from '../../shared/jadwal'
 
-type KelasIdList = number[]
-
 interface JuaraEntry {
   nomorJuara: 1 | 2 | 3
   pesilat: PesilatSnapshot | { isBye: true }
@@ -85,7 +83,7 @@ export class RekapMedaliError extends Error {
   }
 }
 
-export function getKelasList(tournamentId: number, database: Db = appDb()): KelasIdList {
+export function getKelasList(tournamentId: number, database: Db = appDb()): number[] {
   const rows = listPertandingan({ tournamentId }, database).sort((a, b) => a.id - b.id)
   const seen = new Set<number>()
   const kelasIds: number[] = []
@@ -147,12 +145,7 @@ function medalistOf(entry: JuaraEntry): PesilatSnapshot | null {
   return 'isBye' in entry.pesilat ? null : entry.pesilat
 }
 
-interface KontingenRow {
-  id: number
-  nama: string
-}
-
-function listKontingenForTournament(tournamentId: number, database: Db): KontingenRow[] {
+function listKontingenForTournament(tournamentId: number, database: Db): { id: number; nama: string }[] {
   return listKontingen(tournamentId, database)
     .map((row) => ({ id: row.id, nama: row.nama }))
     .sort((a, b) => (a.nama === b.nama ? 0 : a.nama > b.nama ? 1 : -1))

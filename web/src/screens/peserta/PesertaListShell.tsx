@@ -1,12 +1,6 @@
 import type { ReactNode } from 'react'
 
-interface PesertaListShellProps {
-  title: string
-  cardHeader: ReactNode
-  children: ReactNode
-}
-
-export function PesertaListShell({ title, cardHeader, children }: PesertaListShellProps) {
+export function PesertaListShell({ title, cardHeader, children }: { title: string; cardHeader: ReactNode; children: ReactNode }) {
   return (
     <div className="container-fluid p-0">
       <div className="row mb-1 mb-xl-3">
@@ -30,13 +24,7 @@ export function PesertaListPending() {
   return <p className="mb-0">Memuat…</p>
 }
 
-interface PesertaListErrorProps {
-  message: string | undefined
-  onRetry: () => void
-  isFetching: boolean
-}
-
-export function PesertaListError({ message, onRetry, isFetching }: PesertaListErrorProps) {
+export function PesertaListError({ message, onRetry, isFetching }: { message: string | undefined; onRetry: () => void; isFetching: boolean }) {
   return (
     <div className="alert alert-danger" role="alert">
       <div className="alert-message">

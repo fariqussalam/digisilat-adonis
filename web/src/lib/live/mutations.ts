@@ -10,12 +10,7 @@ interface StartStopMatchInput {
   aktifId?: PertandinganId | null
 }
 
-interface UseMatchStartStopOptions {
-  onRefresh?: (aktifId: PertandinganId | null) => void
-  onDone?: () => void
-}
-
-export function useMatchStartStop(options: UseMatchStartStopOptions = {}) {
+export function useMatchStartStop(options: { onRefresh?: (aktifId: PertandinganId | null) => void; onDone?: () => void } = {}) {
   const tid = useTid()
   const optionsRef = useRef(options)
   optionsRef.current = options
@@ -78,15 +73,10 @@ function isJuriSlot(value: unknown): value is string {
   return typeof value === 'string' && (JURI_SLOT_NAMES as readonly string[]).includes(value)
 }
 
-interface UseJuriSlotResult {
-  nomorJuri: string | null
-  select: (slot: string) => void
-}
-
 export function useJuriSlot(
   storageKey: string,
   queryNomorJuri?: string | null,
-): UseJuriSlotResult {
+): { nomorJuri: string | null; select: (slot: string) => void } {
   const [nomorJuri, setNomorJuri] = useState<string | null>(() => {
     if (isJuriSlot(queryNomorJuri)) return queryNomorJuri
     try {

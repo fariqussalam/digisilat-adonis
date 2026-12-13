@@ -14,16 +14,11 @@ export function useCreatePesertaMutation(type: PesertaType) {
   })
 }
 
-interface UpdatePesertaVariables {
-  id: string | number
-  body: PesertaWriteBody
-}
-
 export function useUpdatePesertaMutation(type: PesertaType) {
   const tid = useTid()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, body }: UpdatePesertaVariables) =>
+    mutationFn: ({ id, body }: { id: string | number; body: PesertaWriteBody }) =>
       unwrap(api.turnamen({ tid }).participants({ type })({ id: encodeURIComponent(String(id)) }).patch(body)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(tid, type) }),
   })
@@ -39,16 +34,11 @@ export function useDeletePesertaMutation(type: PesertaType) {
   })
 }
 
-interface CreateGroupVariables {
-  type: 'tanding' | 'seni'
-  body: PesertaGroupWriteBody
-}
-
 export function useCreatePesertaGroupMutation() {
   const tid = useTid()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ type, body }: CreateGroupVariables) =>
+    mutationFn: ({ type, body }: { type: 'tanding' | 'seni'; body: PesertaGroupWriteBody }) =>
       unwrap(api.turnamen({ tid }).participants.groups({ type }).post(body)),
     onSuccess: (_result, variables) =>
       queryClient.invalidateQueries({ queryKey: pesertaQueryKeys.list(tid, variables.type) }),

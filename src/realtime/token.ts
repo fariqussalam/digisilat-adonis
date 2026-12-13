@@ -18,24 +18,6 @@ const liveTokenClaimsSchema = z.strictObject({
   exp: z.number().int().positive(),
 })
 
-interface MintLiveTokenInput {
-  matchId: number
-  type: LiveMatchType
-  role: LiveRole
-  judgeNo?: number
-}
-
-interface MintLiveTokenOptions {
-  now?: number
-  ttlSeconds?: number
-}
-
-interface MintedLiveToken {
-  token: string
-  claims: LiveTokenClaims
-  expiresAt: number
-}
-
 function encodeSegment(value: string): string {
   return Buffer.from(value, 'utf8').toString('base64url')
 }
@@ -55,9 +37,9 @@ function signLiveTokenPayload(payloadSegment: string, secret: string = config.ap
 }
 
 export function mintLiveToken(
-  input: MintLiveTokenInput,
-  options: MintLiveTokenOptions = {},
-): MintedLiveToken {
+  input: { matchId: number; type: LiveMatchType; role: LiveRole; judgeNo?: number },
+  options: { now?: number; ttlSeconds?: number } = {},
+): { token: string; claims: LiveTokenClaims; expiresAt: number } {
   const now = options.now ?? Date.now()
   const ttlSeconds = options.ttlSeconds ?? LIVE_TOKEN_TTL_SECONDS
   const exp = Math.floor(now / 1000) + Math.max(0, Math.trunc(ttlSeconds))

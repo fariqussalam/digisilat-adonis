@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import Modal from 'react-bootstrap/Modal'
 
-type Question = { message: string; answer: (confirmed: boolean) => void }
 const Confirm = createContext<((message: string) => Promise<boolean>) | null>(null)
 
 export function useConfirm() {
@@ -11,7 +10,7 @@ export function useConfirm() {
 }
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
-  const [question, setQuestion] = useState<Question | null>(null)
+  const [question, setQuestion] = useState<{ message: string; answer: (confirmed: boolean) => void } | null>(null)
   const ask = useCallback((message: string) => new Promise<boolean>(answer => {
     setQuestion({ message, answer })
   }), [])

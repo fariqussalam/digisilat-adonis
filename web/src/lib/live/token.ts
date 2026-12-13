@@ -11,10 +11,6 @@ export interface LiveTokenKey {
   judgeNo?: number
 }
 
-interface LiveTokenProviderOptions {
-  now?: () => number
-}
-
 interface GetLiveTokenOptions {
   force?: boolean
 }
@@ -46,7 +42,7 @@ async function fetchToken(key: LiveTokenKey): Promise<LiveTokenResponse> {
   return data.data
 }
 
-function createLiveTokenProvider(options: LiveTokenProviderOptions = {}): LiveTokenProvider {
+function createLiveTokenProvider(options: { now?: () => number } = {}): LiveTokenProvider {
   const now = options.now ?? (() => Date.now())
   const refreshMarginMs = LIVE_TOKEN_REFRESH_MARGIN_SECONDS * 1000
 

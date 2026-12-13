@@ -1,12 +1,6 @@
 import type { LiveClientError } from '../../../lib/live'
 
-interface LiveErrorAlertProps {
-  error: LiveClientError | null
-  onDismiss: () => void
-  className?: string
-}
-
-export function LiveErrorAlert({ error, onDismiss, className }: LiveErrorAlertProps) {
+export function LiveErrorAlert({ error, onDismiss, className }: { error: LiveClientError | null; onDismiss: () => void; className?: string }) {
   if (error === null) return null
   return (
     <div

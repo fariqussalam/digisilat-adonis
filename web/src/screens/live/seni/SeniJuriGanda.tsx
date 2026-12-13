@@ -19,8 +19,6 @@ const COUNTED_PENALTIES = [
   'senjata-tidak-sesuai',
 ] as const
 
-type ComponentState = 'no-state' | 'teknik-serang-bela' | 'kekompakan' | 'penghayatan'
-
 export function SeniJuriGanda({
   pertandinganId,
   nomorJuri,
@@ -36,7 +34,7 @@ export function SeniJuriGanda({
     if (nomorJuri !== null) setSlotValue(nomorJuri)
   }, [nomorJuri])
 
-  const [currentState, setCurrentState] = useState<ComponentState>('no-state')
+  const [currentState, setCurrentState] = useState<'no-state' | 'teknik-serang-bela' | 'kekompakan' | 'penghayatan'>('no-state')
   const [tempScore, setTempScore] = useState<Record<string, string>>({})
   const [confirmDis, setConfirmDis] = useState(false)
   const [disOpen, setDisOpen] = useState(false)

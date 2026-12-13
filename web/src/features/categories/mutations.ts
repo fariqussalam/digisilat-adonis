@@ -13,17 +13,11 @@ export function useCreateCategoryMutation() {
   })
 }
 
-interface UpdateCategoryVariables {
-  type: KategoriType
-  id: string | number
-  body: KategoriWriteBody
-}
-
 export function useUpdateCategoryMutation() {
   const tid = useTid()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ type, id, body }: UpdateCategoryVariables) =>
+    mutationFn: ({ type, id, body }: { type: KategoriType; id: string | number; body: KategoriWriteBody }) =>
       unwrap(api.turnamen({ tid }).categories({ type })({ id }).patch(body)),
     onSuccess: (_response, variables) => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.list(tid) })

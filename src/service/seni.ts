@@ -154,13 +154,7 @@ export function initialiseSeniMatch(
   return findPertandinganSeni(pertandinganSeniId, database) ?? null
 }
 
-interface LiveContext {
-  match: PertandinganSeni
-  payload: DomainSeniPayload
-  dewanJuri: Record<string, SeniJuri>
-}
-
-function liveContext(pertandinganId: number, database: Db): LiveContext | null {
+function liveContext(pertandinganId: number, database: Db): { match: PertandinganSeni; payload: DomainSeniPayload; dewanJuri: Record<string, SeniJuri> } | null {
   const match = findPertandinganSeni(pertandinganId, database)
   if (!match || !match.is_initialised) return null
   const payload = composeLivePayload(pertandinganId, database)

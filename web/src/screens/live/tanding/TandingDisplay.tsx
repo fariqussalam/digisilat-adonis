@@ -27,14 +27,7 @@ const GLOW_STYLE = `
 .glow-img-primary { animation: digisilat-glow-primary 1s ease-in-out infinite alternate; }
 `
 
-interface ScoreCellProps {
-  sudut: 'merah' | 'biru'
-  ronde: number | 'total'
-  juri: number
-  children: ReactNode
-}
-
-function ScoreCell({ sudut, ronde, juri, children }: ScoreCellProps) {
+function ScoreCell({ sudut, ronde, juri, children }: { sudut: 'merah' | 'biru'; ronde: number | 'total'; juri: number; children: ReactNode }) {
   return (
     <td
       className={`js-tanding-display__nilai sisi-${ronde === 'total' ? 'total' : sudut}`}

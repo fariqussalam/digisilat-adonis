@@ -28,12 +28,7 @@ import {
 import { scheduleTournament, type ScheduleGenerateResult } from './schedule-tanding'
 import { validationError } from '../http/errors'
 
-interface SeniHalamanEntry {
-  name: 'DEWAN' | 'DISPLAY' | 'JURI' | 'TIMER'
-  label: string
-}
-
-export const SENI_HALAMAN_LIST: readonly SeniHalamanEntry[] = [
+export const SENI_HALAMAN_LIST: readonly { name: 'DEWAN' | 'DISPLAY' | 'JURI' | 'TIMER'; label: string }[] = [
   { name: 'DEWAN', label: 'Dewan Pertandingan' },
   { name: 'DISPLAY', label: 'Display Pertandingan' },
   { name: 'JURI', label: 'Juri Pertandingan' },
@@ -47,11 +42,6 @@ export interface SeniScheduleRow extends Omit<PertandinganSeni, 'status'> {
   kategori: KategoriSeni | null
   pesilat: PesilatSeni | null
   kontingen: Kontingen | null
-}
-
-interface SeniScheduleFilter {
-  kategori?: unknown
-  nomorPool?: unknown
 }
 
 type PoolFilter = { mode: 'all' | 'not_null' | 'eq'; pool: number }
@@ -88,7 +78,7 @@ function matchesPool(row: { nomor_pool: number | null }, filter: PoolFilter): bo
 
 function getSeniScheduleRows(
   tournamentId: number,
-  filter: SeniScheduleFilter = {},
+  filter: { kategori?: unknown; nomorPool?: unknown } = {},
   database: Db = appDb(),
 ): SeniScheduleRow[] {
   const kategori = kategoriFilter(filter.kategori)
@@ -115,18 +105,10 @@ function getSeniScheduleRows(
   return pool.mode === 'all' ? rows : rows.filter((row) => matchesPool(row, pool))
 }
 
-type GenerateJadwalSeniStatus = 'generated' | 'already-generated' | 'error'
-
-interface GenerateJadwalSeniResult {
-  status: GenerateJadwalSeniStatus
-  inserted: number
-  error?: unknown
-}
-
 function generateJadwalSeni(
   tournamentId: number,
   database: Db = appDb(),
-): GenerateJadwalSeniResult {
+): { status: 'generated' | 'already-generated' | 'error'; inserted: number; error?: unknown } {
   const tournament = findTournament(tournamentId, database)
   if (!tournament) return { status: 'error', inserted: 0 }
   if (tournament.jadwal_seni_generated) return { status: 'already-generated', inserted: 0 }
@@ -208,16 +190,11 @@ function buildJadwalSeniLocals(
   return { kategoriList, pertandinganList, kategori, poolMap }
 }
 
-interface SeniPoolData {
-  pertandinganList: SeniScheduleRow[]
-  pertandinganAktif: SeniScheduleRow | null
-}
-
 export function getSeniPoolData(
   nomorPool: number | string,
   tournamentId: number,
   database: Db = appDb(),
-): SeniPoolData {
+): { pertandinganList: SeniScheduleRow[]; pertandinganAktif: SeniScheduleRow | null } {
   const pool = Number(scalar(nomorPool))
   const pertandinganList = Number.isInteger(pool)
     ? getSeniScheduleRows(tournamentId, { nomorPool: pool }, database)

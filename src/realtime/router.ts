@@ -105,10 +105,6 @@ export interface LiveOptions {
   now?: () => number
 }
 
-interface LiveNamespaceHandle {
-  shutdown(): void
-}
-
 interface EventContext {
   nsp: LiveNamespace
   socket: LiveSocket
@@ -491,11 +487,9 @@ async function matchFinish(data: LiveMatchFinishPayload, context: EventContext):
   return { ok: true, version }
 }
 
-type TimerCommand = 'set' | 'start' | 'stop' | 'reset'
-
 function applyTimerCommand(
   context: EventContext,
-  command: TimerCommand,
+  command: 'set' | 'start' | 'stop' | 'reset',
   seconds?: number,
 ): LiveAck {
   const status = statusOrError(context)
@@ -582,15 +576,13 @@ function timerReset(_data: LiveTimerCommandPayload, context: EventContext): Live
   return applyTimerCommand(context, 'reset')
 }
 
-type SeniScoringResult = unknown | null
-
 async function seniScoring(
   kind: Exclude<LiveSeniCommandPayload['kind'], 'start' | 'publish'>,
   matchId: number,
   judgeNo: number,
   data: Record<string, unknown>,
   database: Db,
-): Promise<SeniScoringResult> {
+): Promise<unknown> {
   switch (kind) {
     case 'pengurangan': {
       if (data.nomorJurus === undefined) return null
@@ -781,7 +773,7 @@ function registerHandlers(context: EventContext): void {
   registerMutationHandler(context, 'seni:command', liveSeniCommandPayloadSchema, seniCommand)
 }
 
-export function registerLiveNamespace(io: Server, options: LiveOptions = {}): LiveNamespaceHandle {
+export function registerLiveNamespace(io: Server, options: LiveOptions = {}): { shutdown(): void } {
   const nsp = io.of(LIVE_NAMESPACE) as unknown as LiveNamespace
   const database = options.database
   const now = options.now ?? (() => Date.now())

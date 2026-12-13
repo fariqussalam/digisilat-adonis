@@ -348,13 +348,7 @@ export function JadwalTanding() {
   )
 }
 
-interface RoundTableProps {
-  rows: TandingMatchRow[]
-  busy: boolean
-  onAtur: (row: TandingMatchRow) => void
-}
-
-function RoundTable({ rows, busy, onAtur }: RoundTableProps) {
+function RoundTable({ rows, busy, onAtur }: { rows: TandingMatchRow[]; busy: boolean; onAtur: (row: TandingMatchRow) => void }) {
   const visibleRows = rows.filter((row) => row.merah !== null && row.biru !== null)
 
   const columns: TableColumn<TandingMatchRow>[] = [

@@ -385,13 +385,7 @@ export function JadwalSeni() {
   )
 }
 
-interface AppearanceTableProps {
-  rows: SeniMatchRow[]
-  busy: boolean
-  onAtur: (row: SeniMatchRow) => void
-}
-
-function AppearanceTable({ rows, busy, onAtur }: AppearanceTableProps) {
+function AppearanceTable({ rows, busy, onAtur }: { rows: SeniMatchRow[]; busy: boolean; onAtur: (row: SeniMatchRow) => void }) {
   const columns: TableColumn<SeniMatchRow>[] = [
     {
       id: 'pool',

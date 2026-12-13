@@ -96,12 +96,11 @@ const tandingHalamanLinkSchema = z.strictObject({
 export type PertandinganId = number | string
 
 export type Sudut = 'merah' | 'biru'
-type Indikator = '+' | '-'
 
 export interface NilaiWire {
   sudut: Sudut
   ronde: number
-  indikator?: Indikator
+  indikator?: '+' | '-'
   nilai: number
   nilaiString?: number | string
 }

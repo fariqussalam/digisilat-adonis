@@ -15,13 +15,7 @@ export function ScreenLoading() {
   return <p className="mb-0">Memuat…</p>
 }
 
-interface ScreenErrorProps {
-  message: string
-  onRetry: () => void
-  retrying: boolean
-}
-
-export function ScreenError({ message, onRetry, retrying }: ScreenErrorProps) {
+export function ScreenError({ message, onRetry, retrying }: { message: string; onRetry: () => void; retrying: boolean }) {
   return (
     <div className="alert alert-danger" role="alert">
       <div className="alert-message">

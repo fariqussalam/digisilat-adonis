@@ -1,14 +1,9 @@
-interface TournamentFieldsDefaults {
-  nama: string
-  tempat: string
-  waktu: string
-}
 
 export function TournamentFields({
   defaults,
   fieldErrors,
 }: {
-  defaults: TournamentFieldsDefaults
+  defaults: { nama: string; tempat: string; waktu: string }
   fieldErrors: Record<string, string[]>
 }) {
   return (

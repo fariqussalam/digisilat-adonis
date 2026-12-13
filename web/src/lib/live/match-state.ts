@@ -105,13 +105,7 @@ export function getNilai(
   }
 }
 
-interface RingkasanNilai {
-  merah: number
-  biru: number
-  justifikasi: string
-}
-
-export function getRingkasanNilai(penilaian: readonly NilaiWire[]): RingkasanNilai {
+export function getRingkasanNilai(penilaian: readonly NilaiWire[]): { merah: number; biru: number; justifikasi: string } {
   const totalMerah = getTotal(penilaian, 'merah')
   const totalBiru = getTotal(penilaian, 'biru')
   return {

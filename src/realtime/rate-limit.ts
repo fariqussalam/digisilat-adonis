@@ -5,13 +5,7 @@ export interface LiveTokenBucket {
   available(): number
 }
 
-interface LiveTokenBucketOptions {
-  perSecond?: number
-  burst?: number
-  now?: () => number
-}
-
-export function createLiveTokenBucket(options: LiveTokenBucketOptions = {}): LiveTokenBucket {
+export function createLiveTokenBucket(options: { perSecond?: number; burst?: number; now?: () => number } = {}): LiveTokenBucket {
   const perSecond = Math.max(0, options.perSecond ?? LIVE_RATE_PER_SECOND)
   const burst = Math.max(1, options.burst ?? LIVE_RATE_BURST)
   const now = options.now ?? (() => Date.now())

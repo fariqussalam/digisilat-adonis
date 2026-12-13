@@ -70,25 +70,11 @@ export function shuffleArray<T>(array: T[], rng: Rng = Math.random): T[] {
   return array
 }
 
-interface DrawParams {
-  kategori: string | number | null
-  type: string | null
-}
-
-interface DrawOptions {
-  rng?: Rng
-  database?: Db
-}
-
-interface DrawResult {
-  success: true
-}
-
 export function drawUndian(
-  params: DrawParams,
+  params: { kategori: string | number | null; type: string | null },
   tournament: Pick<Tournament, 'id'>,
-  options: DrawOptions = {},
-): DrawResult {
+  options: { rng?: Rng; database?: Db } = {},
+): { success: true } {
   const database = options.database ?? appDb()
   const rng = options.rng ?? Math.random
   const kategori = params.kategori
@@ -316,17 +302,10 @@ export function getUndianSeniPage(
   return page
 }
 
-interface CollectedPeserta {
-  pesilat_id: number
-  nomor_undian: number
-  nama: string
-  kontingen: string | null
-}
-
 export function collectPesertaUndian(
   undianId: number,
   database: Db = appDb(),
-): CollectedPeserta[] {
+): { pesilat_id: number; nomor_undian: number; nama: string; kontingen: string | null }[] {
   const undian = findUndian(undianId, database)
   if (!undian) throw new UndianError('NOT_FOUND', `undian ${undianId} not found`)
 

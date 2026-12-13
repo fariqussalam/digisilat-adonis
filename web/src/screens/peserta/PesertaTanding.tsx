@@ -52,12 +52,7 @@ export function PesertaTanding() {
   )
 }
 
-interface PesertaTandingTableProps {
-  rows: ReadonlyArray<PesertaTandingRow>
-  onDelete: (row: PesertaTandingRow) => void
-}
-
-function PesertaTandingTable({ rows, onDelete }: PesertaTandingTableProps) {
+function PesertaTandingTable({ rows, onDelete }: { rows: ReadonlyArray<PesertaTandingRow>; onDelete: (row: PesertaTandingRow) => void }) {
   const tid = useTid()
   const columns: TableColumn<PesertaTandingRow>[] = [
     {

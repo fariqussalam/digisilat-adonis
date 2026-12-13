@@ -25,14 +25,6 @@ interface OutboxScheduler {
   clearTimeout: (handle: unknown) => void
 }
 
-interface OutboxFailure {
-  eventId: string
-  event: OutboxMutationEvent
-  code: LiveErrorCode
-  message: string
-  attempts: number
-}
-
 interface OutboxEntry {
   readonly eventId: string
   readonly event: OutboxMutationEvent
@@ -47,7 +39,7 @@ interface OutboxOptions {
   scheduler?: OutboxScheduler
   clock?: () => number
   createEventId?: () => string
-  onError?: (failure: OutboxFailure) => void
+  onError?: (failure: { eventId: string; event: OutboxMutationEvent; code: LiveErrorCode; message: string; attempts: number }) => void
 }
 
 export interface Outbox {

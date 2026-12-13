@@ -35,16 +35,6 @@ interface JurusNilai {
   jumlahNilai: number
 }
 
-interface PenguranganEntry {
-  nomorJurus: number
-  nilai: number
-}
-
-interface HukumanEntry {
-  kategori: string
-  nilai: number
-}
-
 export const GANDA_HUKUMAN_KEYS = [
   'keluar-garis',
   'senjata-jatuh',
@@ -61,8 +51,8 @@ export interface SeniJuriTunggalRegu {
   nama: string
   nomorJuri: number
   daftarNilai: JurusNilai[]
-  pengurangan: PenguranganEntry[]
-  hukuman: HukumanEntry[]
+  pengurangan: { nomorJurus: number; nilai: number }[]
+  hukuman: { kategori: string; nilai: number }[]
   kemantapan: number
   diskualifikasi?: boolean
 }

@@ -263,8 +263,6 @@ function deletePeserta(
   return findOfficial(numeric, database) ? deleteOfficial(numeric, database) : false
 }
 
-type PesertaList = PesertaTandingList | PesertaSeniList | PesertaOfficialList
-
 function toId(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null
   const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10)
@@ -288,7 +286,7 @@ function formOptions(database: Db, tournamentId: number) {
   }
 }
 
-export function listParticipants(database: Db, tournament: Tournament, type: PesertaType): PesertaList {
+export function listParticipants(database: Db, tournament: Tournament, type: PesertaType): PesertaTandingList | PesertaSeniList | PesertaOfficialList {
   const tournamentRow = toTournamentRow(tournament)
   switch (type) {
     case 'tanding':

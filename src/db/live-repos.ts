@@ -5,9 +5,7 @@ import { db as appDb, type Db } from './client'
 import { matchTimer, pertandingan, pertandinganSeni } from './schema'
 import { nowStamp } from './time'
 
-type MatchStorageType = 'tanding' | 'seni'
-
-function storageType(type: LiveMatchType): MatchStorageType {
+function storageType(type: LiveMatchType): 'tanding' | 'seni' {
   return type === 'tanding' ? 'tanding' : 'seni'
 }
 
