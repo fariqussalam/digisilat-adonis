@@ -11,21 +11,6 @@ CREATE TABLE `anggota_seni` (
 ) STRICT;
 --> statement-breakpoint
 CREATE UNIQUE INDEX `ux_anggota_seni_pesilat_urutan` ON `anggota_seni` (`pesilat_seni_id`,`urutan`);--> statement-breakpoint
-CREATE TABLE `eliminasi` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`created_at` text,
-	`updated_at` text,
-	`pertandingan_id` integer NOT NULL,
-	`pemenang_a_id` integer NOT NULL,
-	`pemenang_b_id` integer NOT NULL,
-	FOREIGN KEY (`pertandingan_id`) REFERENCES `pertandingan`(`id`) ON UPDATE cascade ON DELETE cascade,
-	FOREIGN KEY (`pemenang_a_id`) REFERENCES `pertandingan`(`id`) ON UPDATE cascade ON DELETE cascade,
-	FOREIGN KEY (`pemenang_b_id`) REFERENCES `pertandingan`(`id`) ON UPDATE cascade ON DELETE cascade,
-	CONSTRAINT "ck_eliminasi_created_at" CHECK("eliminasi"."created_at" IS NULL OR "eliminasi"."created_at" GLOB '????-??-?? ??:??:??'),
-	CONSTRAINT "ck_eliminasi_updated_at" CHECK("eliminasi"."updated_at" IS NULL OR "eliminasi"."updated_at" GLOB '????-??-?? ??:??:??')
-) STRICT;
---> statement-breakpoint
-CREATE UNIQUE INDEX `ux_eliminasi_pertandingan` ON `eliminasi` (`pertandingan_id`);--> statement-breakpoint
 CREATE TABLE `jabatan` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`created_at` text,
@@ -80,21 +65,6 @@ CREATE TABLE `kontingen` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `ux_kontingen_tournament_nama` ON `kontingen` (`tournament_id`,`nama`);--> statement-breakpoint
 CREATE INDEX `ix_kontingen_tournament` ON `kontingen` (`tournament_id`);--> statement-breakpoint
-CREATE TABLE `kualifikasi` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`created_at` text,
-	`updated_at` text,
-	`merah_id` integer,
-	`biru_id` integer,
-	`pertandingan_id` integer NOT NULL,
-	FOREIGN KEY (`merah_id`) REFERENCES `pesilat`(`id`) ON UPDATE cascade ON DELETE cascade,
-	FOREIGN KEY (`biru_id`) REFERENCES `pesilat`(`id`) ON UPDATE cascade ON DELETE cascade,
-	FOREIGN KEY (`pertandingan_id`) REFERENCES `pertandingan`(`id`) ON UPDATE cascade ON DELETE cascade,
-	CONSTRAINT "ck_kualifikasi_created_at" CHECK("kualifikasi"."created_at" IS NULL OR "kualifikasi"."created_at" GLOB '????-??-?? ??:??:??'),
-	CONSTRAINT "ck_kualifikasi_updated_at" CHECK("kualifikasi"."updated_at" IS NULL OR "kualifikasi"."updated_at" GLOB '????-??-?? ??:??:??')
-) STRICT;
---> statement-breakpoint
-CREATE UNIQUE INDEX `ux_kualifikasi_pertandingan` ON `kualifikasi` (`pertandingan_id`);--> statement-breakpoint
 CREATE TABLE `match_timer` (
 	`match_type` text NOT NULL,
 	`pertandingan_id` integer NOT NULL,
@@ -275,17 +245,6 @@ CREATE TABLE `seni_penilaian` (
 ) STRICT;
 --> statement-breakpoint
 CREATE INDEX `ix_seni_penilaian_match_juri` ON `seni_penilaian` (`pertandingan_seni_id`,`juri_no`,`kind`,`posisi`);--> statement-breakpoint
-CREATE TABLE `settings` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`created_at` text,
-	`updated_at` text,
-	`setting_type` text NOT NULL,
-	`setting_value` text,
-	CONSTRAINT "ck_settings_created_at" CHECK("settings"."created_at" IS NULL OR "settings"."created_at" GLOB '????-??-?? ??:??:??'),
-	CONSTRAINT "ck_settings_updated_at" CHECK("settings"."updated_at" IS NULL OR "settings"."updated_at" GLOB '????-??-?? ??:??:??')
-) STRICT;
---> statement-breakpoint
-CREATE UNIQUE INDEX `ux_settings_setting_type` ON `settings` (`setting_type`);--> statement-breakpoint
 CREATE TABLE `tanding_penilaian` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`pertandingan_id` integer NOT NULL,

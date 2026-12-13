@@ -9,15 +9,8 @@ import { getTemplateBagan } from './bracket'
  * - A locked draw is not redrawn.
  */
 
-import { eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 
-import {
-  loadKategoriSeniMap,
-  loadKelasMap,
-  loadKontingenMap,
-  loadPesilatRelations,
-  loadPesilatSeniRelations,
-} from '../db/batch'
 import { db as appDb, type Db } from '../db/client'
 import {
   findKategoriSeni,
@@ -37,7 +30,7 @@ import {
   setUndianLocked,
   updateUndian,
 } from '../db/repos'
-import { pesertaUndian as pesertaUndianTable } from '../db/schema'
+import { pesertaUndian as pesertaUndianTable, pesilat as pesilatTable, pesilatSeni as pesilatSeniTable } from '../db/schema'
 import type { Kelas, KategoriSeni, PesertaUndian, Pesilat, PesilatSeni, Tournament, Undian } from '../db/schema'
 import { BracketExportError, writeBracketXlsx, type BracketXlsxResult } from '../exports/xlsx'
 import { ApiError, validationError } from '../http/errors'
@@ -298,20 +291,13 @@ export function getUndianTandingPage(
   }
 
   const kelasId = asId(kelasQuery)
-  const pesilatRows = kelasId === null ? [] : listPesilat({ tournamentId, kelasId }, database)
-  // Batched relations (one query per relation, not per athlete).
-  const kelasMap = loadKelasMap(pesilatRows.map((pesilat) => pesilat.kelas_id), database)
-  const kontingenMap = loadKontingenMap(
-    pesilatRows
-      .map((pesilat) => pesilat.kontingen_id)
-      .filter((id): id is number => id !== null),
-    database,
-  )
-  const pesilatList: DrawPesilatRow[] = pesilatRows.map((pesilat) => ({
-    ...pesilat,
-    kelas: kelasMap.get(pesilat.kelas_id) ?? null,
-    kontingen: pesilat.kontingen_id === null ? null : kontingenMap.get(pesilat.kontingen_id) ?? null,
-  }))
+  const pesilatList: DrawPesilatRow[] = kelasId === null ? [] : database.query.pesilat
+    .findMany({
+      where: and(eq(pesilatTable.tournament_id, tournamentId), eq(pesilatTable.kelas_id, kelasId)),
+      orderBy: asc(pesilatTable.id),
+      with: { kelas: true, kontingen: true },
+    })
+    .sync()
 
   const undian = kelasId === null ? undefined : findUndianTanding(tournamentId, kelasId, database)
   const pesilatNamaList = pesilatList.map((pesilat) => pesilat.nama)
@@ -349,20 +335,14 @@ export function getUndianSeniPage(
   }
 
   const kategoriId = asId(kategoriQuery)
-  const pesilatRows = kategoriId === null ? [] : listPesilatSeni({ tournamentId, kategoriSeniId: kategoriId }, database)
-  const kategoriMap = loadKategoriSeniMap(
-    pesilatRows.map((pesilat) => pesilat.kategori_seni_id),
-    database,
-  )
-  const kontingenMap = loadKontingenMap(
-    pesilatRows.map((pesilat) => pesilat.kontingen_id),
-    database,
-  )
-  const pesilatList: PesilatSeniRow[] = pesilatRows.map((pesilat) => ({
-    ...pesilat,
-    kategoriSeni: kategoriMap.get(pesilat.kategori_seni_id) ?? null,
-    kontingen: kontingenMap.get(pesilat.kontingen_id) ?? null,
-  }))
+  const pesilatList: PesilatSeniRow[] = kategoriId === null ? [] : database.query.pesilatSeni
+    .findMany({
+      where: and(eq(pesilatSeniTable.tournament_id, tournamentId), eq(pesilatSeniTable.kategori_seni_id, kategoriId)),
+      orderBy: asc(pesilatSeniTable.id),
+      with: { kategori_seni: true, kontingen: true },
+    })
+    .sync()
+    .map(({ kategori_seni, ...pesilat }) => ({ ...pesilat, kategoriSeni: kategori_seni }))
 
   const undian =
     kategoriId === null ? undefined : findUndianSeni(tournamentId, kategoriId, database)
@@ -415,52 +395,20 @@ export function collectPesertaUndian(
   const undian = findUndian(undianId, database)
   if (!undian) throw new UndianError('NOT_FOUND', `undian ${undianId} not found`)
 
-  const collected: CollectedPeserta[] = []
-  // No ORDER BY on purpose: SQLite returns insertion (rowid) order, which the
-  // bracket-info output depends on.
-  const pesertaRows: PesertaUndian[] = database
-    .select()
-    .from(pesertaUndianTable)
-    .where(eq(pesertaUndianTable.undian_id, undian.id))
-    .all()
-
-  // Batched participant relations (was 4 statements per draw entry: pesilat +
-  // kelas + kontingen + a second kontingen lookup for the name).
-  if (undian.type === 'tanding') {
-    const { rows } = loadPesilatRelations(
-      pesertaRows.map((peserta) => peserta.pesilat_id).filter((id): id is number => id !== null),
-      database,
-    )
-    for (const peserta of pesertaRows) {
-      if (peserta.pesilat_id === null) continue
-      const pesilat = rows.get(peserta.pesilat_id)
-      if (!pesilat) continue
-      collected.push({
-        pesilat_id: pesilat.id,
-        nomor_undian: peserta.nomor_undian,
-        nama: pesilat.nama,
-        kontingen: pesilat.kontingen?.nama ?? null,
-      })
-    }
-    return collected
-  }
-
-  const seniRows = loadPesilatSeniRelations(
-    pesertaRows.map((peserta) => peserta.pesilat_seni_id).filter((id): id is number => id !== null),
-    database,
-  )
-  for (const peserta of pesertaRows) {
-    if (peserta.pesilat_seni_id === null) continue
-    const pesilat = seniRows.get(peserta.pesilat_seni_id)
-    if (!pesilat) continue
-    collected.push({
-      pesilat_id: pesilat.pesilat.id,
-      nomor_undian: peserta.nomor_undian,
-      nama: pesilat.pesilat.nama ?? '',
-      kontingen: pesilat.kontingen?.nama ?? null,
+  const withKontingen = { with: { kontingen: true } } as const
+  // Insertion order: the draw's own order.
+  const rows = database.query.pesertaUndian
+    .findMany({
+      where: eq(pesertaUndianTable.undian_id, undian.id),
+      orderBy: asc(pesertaUndianTable.id),
+      with: { pesilat: withKontingen, pesilat_seni: withKontingen },
     })
-  }
-  return collected
+    .sync()
+  return rows.flatMap((peserta) => {
+    const pesilat = undian.type === 'tanding' ? peserta.pesilat : peserta.pesilat_seni
+    if (!pesilat) return []
+    return [{ pesilat_id: pesilat.id, nomor_undian: peserta.nomor_undian, nama: pesilat.nama ?? '', kontingen: pesilat.kontingen?.nama ?? null }]
+  })
 }
 
 /* ------------------------------------------------------------------------- */

@@ -26,9 +26,15 @@ export function addTandingBracket(sql: TempImport['handle']['client']) {
       (16,5,5,1,'KUALIFIKASI',NULL,1),(17,5,5,1,'KUALIFIKASI',NULL,1),
       (18,5,5,1,'KUALIFIKASI',NULL,1),(19,5,5,2,'ELIMINASI',NULL,1),
       (20,5,5,2,'ELIMINASI','BIRU',1),(21,5,5,3,'ELIMINASI',NULL,1);
-    INSERT INTO kualifikasi(pertandingan_id,merah_id,biru_id) VALUES
-      (12,5,4),(13,6,7),(15,11,NULL),(16,8,9),(17,NULL,NULL),(18,10,NULL);
-    INSERT INTO eliminasi(pertandingan_id,pemenang_a_id,pemenang_b_id) VALUES (14,12,13),(19,15,16),(20,17,18),(21,19,20);
+    UPDATE pertandingan SET peserta_merah_id=5, peserta_biru_id=4 WHERE id=12;
+    UPDATE pertandingan SET peserta_merah_id=6, peserta_biru_id=7 WHERE id=13;
+    UPDATE pertandingan SET peserta_merah_id=11 WHERE id=15;
+    UPDATE pertandingan SET peserta_merah_id=8, peserta_biru_id=9 WHERE id=16;
+    UPDATE pertandingan SET peserta_merah_id=10 WHERE id=18;
+    UPDATE pertandingan SET feeder_a_id=12, feeder_b_id=13 WHERE id=14;
+    UPDATE pertandingan SET feeder_a_id=15, feeder_b_id=16 WHERE id=19;
+    UPDATE pertandingan SET feeder_a_id=17, feeder_b_id=18 WHERE id=20;
+    UPDATE pertandingan SET feeder_a_id=19, feeder_b_id=20 WHERE id=21;
     UPDATE pertandingan SET data_pertandingan='{"id":14}' WHERE id=14;
     UPDATE pertandingan SET status='BERJALAN' WHERE id=18;
     UPDATE pertandingan SET pemenang='MERAH' WHERE id=18;

@@ -9,7 +9,7 @@ import {
   setScoringRound,
   updatePertandingan,
 } from '../db/repos'
-import { eliminasi, pertandingan as pertandinganTable, type Pertandingan, type Tournament } from '../db/schema'
+import { pertandingan as pertandinganTable, type Pertandingan, type Tournament } from '../db/schema'
 import { nowStamp } from '../db/time'
 import {
   tandingGelanggangScreenSchema,
@@ -474,10 +474,13 @@ export function pengumumanPemenangBaru(
   // Later matches reference this match by id. Updating its winner changes
   // exactly one feeder without inserting another match or copying results.
   if (current.pemenang) {
-    const next = database.select({ status: pertandinganTable.status, data: pertandinganTable.data_pertandingan }).from(eliminasi)
-      .innerJoin(pertandinganTable, eq(pertandinganTable.id, eliminasi.pertandingan_id))
-      .where(or(eq(eliminasi.pemenang_a_id, id), eq(eliminasi.pemenang_b_id, id))).get()
-    if (next && (next.status !== 'BELUM_DIMULAI' || !isBlankPertandinganData(next.data))) {
+    const next = database.query.pertandingan
+      .findFirst({
+        columns: { status: true, data_pertandingan: true },
+        where: or(eq(pertandinganTable.feeder_a_id, id), eq(pertandinganTable.feeder_b_id, id)),
+      })
+      .sync()
+    if (next && (next.status !== 'BELUM_DIMULAI' || !isBlankPertandinganData(next.data_pertandingan))) {
       return { ok: false, status: 400, error: 'Pemenang tidak dapat diubah karena pertandingan berikutnya sudah dimulai.' }
     }
   }

@@ -3,19 +3,16 @@ import { db as appDb, type Db } from '../db/client'
 import {
   findKontingen,
   findTournament,
-  getRekapJuaraBatch as repoGetRekapJuaraBatch,
   listKontingen,
   listPertandingan,
   listPertandinganSeni,
   listPesilatSeni,
   listKategoriSeni,
   listSeniPenilaian,
-  type JuaraEntry,
-  type RekapJuara,
-  type RekapJuaraResult,
 } from '../db/repos'
+import { bracketResolver, loadMatches, type MatchRow, type PesertaRoot } from './bracket'
 import type { Kelas, Tournament } from '../db/schema'
-import type { PesilatSnapshot } from '../db/snapshots'
+import { pesilatSnapshot, type PesilatSnapshot } from '../db/snapshots'
 import {
   rekapJuaraScreenSchema,
   rekapMedaliScreenSchema,
@@ -31,8 +28,12 @@ import {
 /** `RekapService.getKelasList` — distinct kelas ids that own at least one match. */
 export type KelasIdList = number[]
 
-/** The `rekap-juara` view's `rekapJuara` object (legacy shape, never `{}`). */
-export interface RekapJuaraView extends Partial<RekapJuara> {
+export interface JuaraEntry {
+  nomorJuara: 1 | 2 | 3
+  pesilat: PesilatSnapshot | { isBye: true }
+}
+
+export interface RekapJuaraView {
   kelas: Kelas
   tournament: Tournament
   juaraList: JuaraEntry[]
@@ -116,48 +117,54 @@ export function getKelasList(tournamentId: number, database: Db = appDb()): Kela
 }
 
 /**
- * `RekapService.getRekapJuara` with the view-safe defaults (plan §8.4.3):
- * fill the legacy "empty object" failure modes with the arrays the view indexes,
- * instead of the `{}` the old view crashed on.
+ * Placements of one class: the final's winner and loser take 1 and 2, each
+ * semifinal loser takes 3. Empty until both finalists are real athletes.
  */
-function normaliseRekapJuara(
-  rekap: RekapJuaraResult | undefined,
-  kelas: Kelas,
-  tournament: Tournament,
-): RekapJuaraView {
-  if (rekap && 'juaraList' in rekap && Array.isArray(rekap.juaraList)) {
-    return {
-      ...rekap,
-      kelas,
-      tournament,
-      juaraList: rekap.juaraList,
-      juara3: rekap.juara3 ?? [],
-    }
+function juaraOf(matches: readonly MatchRow[], sides: (match: MatchRow) => [PesertaRoot, PesertaRoot]): JuaraEntry[] {
+  if (matches.length === 0) return []
+  const finalRound = Math.max(...matches.map((match) => match.ronde))
+  const finalMatch = matches.find((match) => match.ronde === finalRound)!
+  const [merah, biru] = sides(finalMatch)
+  if (!merah || !biru || 'isBye' in merah || 'isBye' in biru) return []
+
+  const list: JuaraEntry[] = []
+  if (finalMatch.pemenang === 'MERAH' || finalMatch.pemenang === 'BIRU') {
+    const [first, second] = finalMatch.pemenang === 'MERAH' ? [merah, biru] : [biru, merah]
+    list.push({ nomorJuara: 1, pesilat: pesilatSnapshot(first) }, { nomorJuara: 2, pesilat: pesilatSnapshot(second) })
   }
-  return { kelas, tournament, juaraList: [], juara3: [] }
+  for (const semi of matches.filter((match) => match.ronde === finalRound - 1)) {
+    const [red, blue] = sides(semi)
+    const loser = semi.pemenang === 'MERAH' ? blue : semi.pemenang === 'BIRU' ? red : null
+    if (loser && !('isBye' in loser)) list.push({ nomorJuara: 3, pesilat: pesilatSnapshot(loser) })
+  }
+  return list
 }
 
-/**
- * `getRekapJuara` for one class.
- *
- * Uses the batched loader (`src/db/repos.ts` `getRekapJuaraBatch`) so the
- * kelas/tournament rows come from the same query batch instead of two extra
- * per-class lookups. The `rekap-juara` page iterates every class, which is why
- * the legacy per-class bracket walk was the hottest N+1 (audit 03 §11).
- */
-export function getRekapJuara(
-  kelasId: number,
-  tournamentId: number,
-  database: Db = appDb(),
-): RekapJuaraView {
-  const batch = repoGetRekapJuaraBatch([kelasId], tournamentId, database)
-  const kelas = batch.kelases.get(kelasId)
-  const tournament = batch.tournament
-  if (!kelas || !tournament) {
-    // Legacy findOrFail threw; the controller iteration only reaches real ids.
-    throw new RekapMedaliError('TOURNAMENT_NOT_FOUND', `kelas ${kelasId}/tournament ${tournamentId} not found`)
+/** Placements for every class of the tournament that has matches, from one query. */
+function rekapJuaraByKelas(tournament: Tournament, database: Db): Map<number, RekapJuaraView> {
+  const matches = loadMatches(database, tournament.id)
+  const { sides } = bracketResolver(matches)
+  const byKelas = Map.groupBy(matches, (match) => match.kelas_id)
+  const result = new Map<number, RekapJuaraView>()
+  for (const [kelasId, kelasMatches] of byKelas) {
+    const juaraList = juaraOf(kelasMatches, sides)
+    result.set(kelasId, {
+      kelas: kelasMatches[0]!.kelas,
+      tournament,
+      juaraList,
+      juara1: juaraList.find((entry) => entry.nomorJuara === 1),
+      juara2: juaraList.find((entry) => entry.nomorJuara === 2),
+      juara3: juaraList.filter((entry) => entry.nomorJuara === 3),
+    })
   }
-  return normaliseRekapJuara(batch.results.get(kelasId), kelas, tournament)
+  return result
+}
+
+export function getRekapJuara(kelasId: number, tournamentId: number, database: Db = appDb()): RekapJuaraView {
+  const tournament = findTournament(tournamentId, database)
+  const rekap = tournament && rekapJuaraByKelas(tournament, database).get(kelasId)
+  if (!rekap) throw new RekapMedaliError('TOURNAMENT_NOT_FOUND', `kelas ${kelasId}/tournament ${tournamentId} not found`)
+  return rekap
 }
 
 /* ------------------------------------------------------------------------- */
@@ -265,12 +272,11 @@ export function getRekapMedali(tournamentId: number, database: Db = appDb(), sen
   }
 
   const kelasIds = seniOnly ? [] : getKelasList(tournamentId, database)
-  // One bracket graph for every class (was: a full per-class bracket walk).
-  const batch = repoGetRekapJuaraBatch(kelasIds, tournamentId, database)
-  const kelasList: RekapMedaliKelasRow[] = kelasIds.map((kelasId) => {
-    const kelas = batch.kelases.get(kelasId)
-    return { kelas_id: kelasId, nama: kelas?.nama ?? String(kelasId) }
-  })
+  const juaraByKelas = rekapJuaraByKelas(tournament, database)
+  const kelasList: RekapMedaliKelasRow[] = kelasIds.map((kelasId) => ({
+    kelas_id: kelasId,
+    nama: juaraByKelas.get(kelasId)!.kelas.nama,
+  }))
   const kontingenList = listKontingenForTournament(tournament.id, database)
 
   const rekapList: Record<string, RekapMedaliEntry> = {}
@@ -284,14 +290,7 @@ export function getRekapMedali(tournamentId: number, database: Db = appDb(), sen
   }
 
   for (const kelas of kelasList) {
-    const kelasRow = batch.kelases.get(kelas.kelas_id)
-    if (!kelasRow) {
-      throw new RekapMedaliError(
-        'TOURNAMENT_NOT_FOUND',
-        `kelas ${kelas.kelas_id}/tournament ${tournamentId} not found`,
-      )
-    }
-    const rekapJuara = normaliseRekapJuara(batch.results.get(kelas.kelas_id), kelasRow, tournament)
+    const rekapJuara = juaraByKelas.get(kelas.kelas_id)!
     const gold = rekapJuara.juara1 ? medalistOf(rekapJuara.juara1) : null
     if (gold) {
       pushMedal(
@@ -393,9 +392,10 @@ function projectJuara(entry: JuaraEntry | undefined): JuaraAthlete | null {
 /** Juara screen: one block per class owning a match, in `getKelasList` (first-match) order. */
 export function rekapJuaraScreen(database: Db, tournament: Tournament): RekapJuaraScreen {
   const kelasList = getKelasList(tournament.id, database)
+  const juaraByKelas = rekapJuaraByKelas(tournament, database)
 
   const juaraList = kelasList.map((kelasId) => {
-    const rekap = getRekapJuara(kelasId, tournament.id, database)
+    const rekap = juaraByKelas.get(kelasId)!
     return {
       kelas: { id: rekap.kelas.id, nama: rekap.kelas.nama },
       juara1: projectJuara(rekap.juara1),

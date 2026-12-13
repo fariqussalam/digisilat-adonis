@@ -376,7 +376,7 @@ describe('pengumumanPemenangBaru — live announcement + winner propagation', ()
     expect(after.biru && !('isBye' in after.biru) ? after.biru.id : null).toBe(7)
 
     // The schedule list (what /pertandingan/jadwal/tanding renders) sees it too.
-    const final = getPertandinganList({ kelas: 3 }, 5, true, db()).find((match) => match.id === 14)!
+    const final = getPertandinganList({ kelas: 3 }, 5, db()).find((match) => match.id === 14)!
     expect(final.biru && !('isBye' in final.biru) ? final.biru.id : null).toBe(7)
   })
 

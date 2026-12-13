@@ -39,7 +39,6 @@ export function seedExample(sql: Database): void {
   for (const id of [1,2,3,4,13]) {
     const red = id===13?10:id*2
     sql.run("INSERT INTO pertandingan(id,tournament_id,kelas_id,ronde,jenis,nomor_gelanggang,nomor_partai,peserta_merah_id,peserta_biru_id) VALUES(?,5,?,1,'KUALIFIKASI',1,?,?,?)",[id,red>=8?5:3,String(id),red,red+1])
-    sql.run('INSERT INTO kualifikasi(pertandingan_id,merah_id,biru_id) VALUES(?,?,?)',[id,red,red+1])
   }
 }
 

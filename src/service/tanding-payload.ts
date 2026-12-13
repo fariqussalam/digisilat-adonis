@@ -26,7 +26,8 @@
  */
 import type { Db } from '../db/client'
 import { db as appDb } from '../db/client'
-import { findKelas, findPertandingan, listTandingPenilaian, pesertaPertandingan } from '../db/repos'
+import { findKelas, findPertandingan, listTandingPenilaian } from '../db/repos'
+import { bracketResolver, loadMatches } from './bracket'
 import type { Pertandingan, TandingPenilaian } from '../db/schema'
 import { kelasSnapshot, pesilatSnapshot } from '../db/snapshots'
 import type { KelasSnapshot, KontingenSnapshot, PesilatSnapshot } from '../db/snapshots'
@@ -133,7 +134,9 @@ export function tandingPayload(pertandinganId: number, database: Db = appDb()): 
 
 /** Compose from an already-loaded match row (avoids a repeat SELECT). */
 export function tandingPayloadForMatch(match: Pertandingan, database: Db = appDb()): TandingPayload {
-  const participants = pesertaPertandingan(match, database)
+  const matches = loadMatches(database, match.tournament_id, match.kelas_id)
+  const [merah, biru] = bracketResolver(matches).sides(matches.find((row) => row.id === match.id)!)
+  const participants = { merah, biru }
   const kelasRow = findKelas(match.kelas_id, database)
   const rows = listTandingPenilaian(match.id, undefined, database)
 

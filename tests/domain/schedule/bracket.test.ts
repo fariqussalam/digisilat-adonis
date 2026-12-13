@@ -17,8 +17,6 @@ import {
 import {
   findOrCreateUndianTanding,
   findTournament,
-  listEliminasi,
-  listKualifikasi,
   listPertandingan,
 } from '../../../src/db/repos'
 
@@ -137,8 +135,6 @@ describe('generation matrix n = 2..20 (deterministic draws)', () => {
       round1.forEach((row, index) => {
         expect(row.jenis).toBe('KUALIFIKASI')
         expect(row.undian_id).toBe(testCase.undianId)
-        const kualifikasi = listKualifikasi(row.id, db.handle.db)!
-        expect(kualifikasi).toBeDefined()
         const matchup = expected[index]!
         const resolve = (team: MatchupTeam): number | null => {
           if (team === null) return null
@@ -148,8 +144,8 @@ describe('generation matrix n = 2..20 (deterministic draws)', () => {
         }
         const expectedRed = resolve(matchup[0]!)
         const expectedBlue = resolve(matchup[1]!)
-        expect(kualifikasi.merah_id).toBe(expectedRed)
-        expect(kualifikasi.biru_id).toBe(expectedBlue)
+        expect(row.peserta_merah_id).toBe(expectedRed)
+        expect(row.peserta_biru_id).toBe(expectedBlue)
 
         if (expectedRed === null && expectedBlue === null) {
           phantoms++
@@ -184,9 +180,6 @@ describe('generation matrix n = 2..20 (deterministic draws)', () => {
         expect(current.length).toBe(previous.length / 2)
         current.forEach((row, index) => {
           expect(row.jenis).toBe('ELIMINASI')
-          const eliminasi = listEliminasi(row.id, db.handle.db)!
-          expect(eliminasi.pemenang_a_id).toBe(previous[index * 2]!.id)
-          expect(eliminasi.pemenang_b_id).toBe(previous[index * 2 + 1]!.id)
           expect(row.feeder_a_id).toBe(previous[index * 2]!.id)
           expect(row.feeder_b_id).toBe(previous[index * 2 + 1]!.id)
         })

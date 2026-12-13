@@ -21,12 +21,10 @@ import { and, asc, desc, eq } from 'drizzle-orm'
 import { config } from '../config'
 import { db as appDb, type Db } from './client'
 import {
-  eliminasi,
   jabatan,
   kategoriSeni,
   kelas,
   kontingen,
-  kualifikasi,
   officials,
   pertandingan,
   pertandinganSeni,
@@ -34,15 +32,12 @@ import {
   pesilat,
   pesilatSeni,
   seniPenilaian,
-  settings,
   tandingPenilaian,
   tournament,
   undian,
-  type Eliminasi,
   type Jabatan,
   type KategoriSeni,
   type Kelas,
-  type Kualifikasi,
   type Kontingen,
   type Official,
   type Pertandingan,
@@ -51,20 +46,10 @@ import {
   type Pesilat,
   type PesilatSeni,
   type SeniPenilaian,
-  type Setting,
   type TandingPenilaian,
   type Tournament,
   type Undian,
 } from './schema'
-import {
-  TandingGraph,
-  loadJabatanMap,
-  loadKelasMap,
-  loadKontingenMap,
-  loadPesilatRelations,
-  type PesertaRoot,
-} from './batch'
-import { type PesilatSnapshot } from './snapshots'
 import { nowStamp } from './time'
 
 export { nowStamp }
@@ -72,24 +57,6 @@ export { nowStamp }
 /* ------------------------------------------------------------------------- */
 /* Composite row types (legacy `getPesilatTanding` / `getPesilatSeni` shapes) */
 /* ------------------------------------------------------------------------- */
-
-/** `PesilatService.getPesilatTanding`: row + full `kelas` + `kontingen` rows. */
-export interface PesilatWithRelations extends Pesilat {
-  kelas: Kelas | null
-  kontingen: Kontingen | null
-}
-
-/** `PesilatService.getPesilatSeni`: row + `kategori_seni` + `kontingen`. */
-export interface PesilatSeniWithRelations extends PesilatSeni {
-  kategori_seni: KategoriSeni | null
-  kontingen: Kontingen | null
-}
-
-/** `Official` + jabatan + kontingen (`PesilatService.getOfficialList`). */
-export interface OfficialWithRelations extends Official {
-  jabatan: Jabatan | null
-  kontingen: Kontingen | null
-}
 
 /* ------------------------------------------------------------------------- */
 /* Tournaments                                                                */
@@ -318,34 +285,16 @@ export function findPesilat(id: number, database: Db = appDb()): Pesilat | undef
   return database.select().from(pesilat).where(eq(pesilat.id, id)).get()
 }
 
-/** `PesilatService.getPesilatTanding` — the payload snapshot builder. */
-export function findPesilatWithRelations(id: number, database: Db = appDb()): PesilatWithRelations | null {
-  const row = findPesilat(id, database)
-  if (!row) return null
-  const kelasRow = findKelas(row.kelas_id, database) ?? null
-  const kontingenRow = row.kontingen_id === null ? null : findKontingen(row.kontingen_id, database) ?? null
-  return { ...row, kelas: kelasRow, kontingen: kontingenRow }
-}
-
 /**
  * `PesilatService.getPesilatTandingList` (ungrouped rows + relations).
  *
  * Batched: the legacy list issued one kelas + one kontingen query per athlete
  * (the `/peserta/tanding` N+1), now one `IN (...)` per relation for the page.
  */
-export function listPesilatWithRelations(tournamentId: number, database: Db = appDb()): PesilatWithRelations[] {
-  const rows = listPesilat({ tournamentId }, database)
-  const relations = loadPesilatRelations(
-    rows.map((row) => row.id),
-    database,
-  ).rows
-  const result: PesilatWithRelations[] = []
-  for (const row of rows) {
-    const relation = relations.get(row.id)
-    if (!relation) continue
-    result.push(relation as PesilatWithRelations)
-  }
-  return result
+export function listPesilatWithRelations(tournamentId: number, database: Db = appDb()) {
+  return database.query.pesilat
+    .findMany({ where: eq(pesilat.tournament_id, tournamentId), orderBy: asc(pesilat.id), with: { kelas: true, kontingen: true } })
+    .sync()
 }
 
 export function createPesilat(
@@ -397,14 +346,8 @@ export function findPesilatSeni(id: number, database: Db = appDb()): PesilatSeni
 }
 
 /** `PesilatService.getPesilatSeni` — the seni payload `pesilat` object. */
-export function findPesilatSeniWithRelations(id: number, database: Db = appDb()): PesilatSeniWithRelations | null {
-  const row = findPesilatSeni(id, database)
-  if (!row) return null
-  return {
-    ...row,
-    kategori_seni: findKategoriSeni(row.kategori_seni_id, database) ?? null,
-    kontingen: row.kontingen_id === null ? null : findKontingen(row.kontingen_id, database) ?? null,
-  }
+export function findPesilatSeniWithRelations(id: number, database: Db = appDb()) {
+  return database.query.pesilatSeni.findFirst({ where: eq(pesilatSeni.id, id), with: { kategori_seni: true, kontingen: true } }).sync() ?? null
 }
 
 export function createPesilatSeni(
@@ -436,15 +379,6 @@ export function deletePesilatSeni(id: number, database: Db = appDb()): boolean {
 /* Officials                                                                  */
 /* ------------------------------------------------------------------------- */
 
-export function listOfficials(tournamentId: number, database: Db = appDb()): Official[] {
-  return database
-    .select()
-    .from(officials)
-    .where(eq(officials.tournament_id, tournamentId))
-    .orderBy(asc(officials.id))
-    .all()
-}
-
 export function findOfficial(id: number, database: Db = appDb()): Official | undefined {
   return database.select().from(officials).where(eq(officials.id, id)).get()
 }
@@ -453,21 +387,10 @@ export function findOfficial(id: number, database: Db = appDb()): Official | und
  * `PesilatService.getOfficialList` — row + `jabatan` + `kontingen`, batched
  * (the legacy list issued two lookups per official).
  */
-export function listOfficialsWithRelations(tournamentId: number, database: Db = appDb()): OfficialWithRelations[] {
-  const rows = listOfficials(tournamentId, database)
-  const jabatanMap = loadJabatanMap(
-    rows.map((row) => row.jabatan_id).filter((id): id is number => id !== null),
-    database,
-  )
-  const kontingenMap = loadKontingenMap(
-    rows.map((row) => row.kontingen_id).filter((id): id is number => id !== null),
-    database,
-  )
-  return rows.map((row) => ({
-    ...row,
-    jabatan: row.jabatan_id === null ? null : jabatanMap.get(row.jabatan_id) ?? null,
-    kontingen: row.kontingen_id === null ? null : kontingenMap.get(row.kontingen_id) ?? null,
-  }))
+export function listOfficialsWithRelations(tournamentId: number, database: Db = appDb()) {
+  return database.query.officials
+    .findMany({ where: eq(officials.tournament_id, tournamentId), orderBy: asc(officials.id), with: { jabatan: true, kontingen: true } })
+    .sync()
 }
 
 export function createOfficial(
@@ -673,46 +596,6 @@ export function findPertandingan(id: number, database: Db = appDb()): Pertanding
   return database.select().from(pertandingan).where(eq(pertandingan.id, id)).get()
 }
 
-export function listKualifikasi(pertandinganId: number, database: Db = appDb()): Kualifikasi | undefined {
-  return database.select().from(kualifikasi).where(eq(kualifikasi.pertandingan_id, pertandinganId)).get()
-}
-
-export function listEliminasi(pertandinganId: number, database: Db = appDb()): Eliminasi | undefined {
-  return database.select().from(eliminasi).where(eq(eliminasi.pertandingan_id, pertandinganId)).get()
-}
-
-export function createPertandingan(
-  input: {
-    tournament_id: number
-    kelas_id: number
-    jenis: 'KUALIFIKASI' | 'ELIMINASI'
-    ronde: number
-    nomor_partai?: string | null
-    nomor_gelanggang?: number | null
-    skor_ronde?: number
-    slot?: number | null
-    undian_id?: number | null
-  },
-  database: Db = appDb(),
-): Pertandingan {
-  const stamp = nowStamp()
-  return database
-    .insert(pertandingan)
-    .values({
-      created_at: stamp,
-      updated_at: stamp,
-      status: 'BELUM_DIMULAI',
-      skor_ronde: 1,
-      ...input,
-      nomor_partai: input.nomor_partai ?? null,
-      nomor_gelanggang: input.nomor_gelanggang ?? null,
-      slot: input.slot ?? null,
-      undian_id: input.undian_id ?? null,
-    })
-    .returning()
-    .get()
-}
-
 export function updatePertandingan(
   id: number,
   patch: Partial<typeof pertandingan.$inferInsert>,
@@ -735,73 +618,10 @@ export function setPertandinganStatus(
   return updatePertandingan(id, { status }, database)
 }
 
-/**
- * `pengumumanPemenang`: canonical reason + the raw label legacy stored/printed.
- * `skor_merah`/`skor_biru` stay separate from the winner (audit 03 §8.3.6).
- */
-export function setPertandinganWinner(
-  id: number,
-  result: {
-    pemenang: 'MERAH' | 'BIRU' | '-' | null
-    alasan_kemenangan?: string | null
-    alasan_kemenangan_label?: string | null
-    skor_merah?: number | null
-    skor_biru?: number | null
-    tanggal_pertandingan?: string | null
-  },
-  database: Db = appDb(),
-): Pertandingan | undefined {
-  return updatePertandingan(
-    id,
-    {
-      pemenang: result.pemenang,
-      alasan_kemenangan: (result.alasan_kemenangan ?? null) as Pertandingan['alasan_kemenangan'],
-      alasan_kemenangan_label: result.alasan_kemenangan_label ?? null,
-      skor_merah: result.skor_merah ?? null,
-      skor_biru: result.skor_biru ?? null,
-      tanggal_pertandingan: result.tanggal_pertandingan ?? null,
-      status: 'SELESAI',
-    },
-    database,
-  )
-}
-
 /** `kontrol-ronde`: clamp to 1..3 like `TandingService.kontrolRonde`. */
 export function setScoringRound(id: number, ronde: number, database: Db = appDb()): Pertandingan | undefined {
   const clamped = Math.min(3, Math.max(1, Math.trunc(ronde)))
   return updatePertandingan(id, { skor_ronde: clamped }, database)
-}
-
-/** Round-1 child row (`KUALIFIKASI`): red/blue are **pesilat** ids, NULL = BYE. */
-export function createKualifikasi(
-  input: { pertandingan_id: number; merah_id?: number | null; biru_id?: number | null },
-  database: Db = appDb(),
-): Kualifikasi {
-  const stamp = nowStamp()
-  return database
-    .insert(kualifikasi)
-    .values({
-      pertandingan_id: input.pertandingan_id,
-      merah_id: input.merah_id ?? null,
-      biru_id: input.biru_id ?? null,
-      created_at: stamp,
-      updated_at: stamp,
-    })
-    .returning()
-    .get()
-}
-
-/** Round >=2 child row (`ELIMINASI`): the two feeder **pertandingan** ids. */
-export function createEliminasi(
-  input: { pertandingan_id: number; pemenang_a_id: number; pemenang_b_id: number },
-  database: Db = appDb(),
-): Eliminasi {
-  const stamp = nowStamp()
-  return database
-    .insert(eliminasi)
-    .values({ ...input, created_at: stamp, updated_at: stamp })
-    .returning()
-    .get()
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1000,10 +820,6 @@ export function publishSeniScore(
   )
 }
 
-export function deletePertandinganSeni(id: number, database: Db = appDb()): boolean {
-  return database.delete(pertandinganSeni).where(eq(pertandinganSeni.id, id)).returning({ id: pertandinganSeni.id }).get() !== undefined
-}
-
 export function listSeniPenilaian(
   pertandinganSeniId: number,
   juriNo?: number,
@@ -1017,34 +833,6 @@ export function listSeniPenilaian(
     .where(and(...conditions))
     .orderBy(asc(seniPenilaian.juri_no), asc(seniPenilaian.kind), asc(seniPenilaian.posisi))
     .all()
-}
-
-export function addSeniPenilaian(
-  input: {
-    pertandingan_seni_id: number
-    juri_no: number
-    kind: SeniPenilaian['kind']
-    component?: string | null
-    value: number
-    posisi?: number
-  },
-  database: Db = appDb(),
-): SeniPenilaian {
-  if (input.juri_no < 1 || input.juri_no > config.scoring.seniJurors) {
-    throw new Error(`nomorJuri out of range (1..${config.scoring.seniJurors}): ${input.juri_no}`)
-  }
-  return database
-    .insert(seniPenilaian)
-    .values({
-      pertandingan_seni_id: input.pertandingan_seni_id,
-      juri_no: input.juri_no,
-      kind: input.kind,
-      component: input.component ?? null,
-      value: input.value,
-      posisi: input.posisi ?? 0,
-    })
-    .returning()
-    .get()
 }
 
 /** Replace one judge's whole score tree (initialisation / reset / bulk edit). */
@@ -1315,202 +1103,9 @@ export function setSeniJuriDiskualifikasi(
 /* Recap: juara per kelas (`RekapService.getRekapJuara`)                      */
 /* ------------------------------------------------------------------------- */
 
-export interface JuaraEntry {
-  nomorJuara: 1 | 2 | 3
-  pesilat: PesilatSnapshot | { isBye: true }
-}
-
-export interface RekapJuara {
-  kelas: Kelas
-  tournament: Tournament
-  juaraList: JuaraEntry[]
-  juara1?: JuaraEntry
-  juara2?: JuaraEntry
-  juara3: JuaraEntry[]
-}
-
-/** Result of a recap lookup: the legacy object, or the legacy `{}` failure. */
-export type RekapJuaraResult = RekapJuara | Record<string, never>
-
-/** Batched recap context for a whole tournament (one graph for every class). */
-export interface RekapJuaraBatch {
-  /** Kelas rows keyed by id (missing id = the class was deleted). */
-  kelases: Map<number, Kelas>
-  tournament: Tournament | undefined
-  /** One legacy result per requested kelas id (`{}` = legacy failure mode). */
-  results: Map<number, RekapJuaraResult>
-}
-
-/**
- * `RekapService.getRekapJuara(kelas_id, tournament_id)` for many classes at
- * once.
- *
- * The legacy implementation re-read the whole bracket for **every** class
- * (audit 03 §11: per-match kelas/child/feeder/pesilat/kontingen walk), so
- * `rekap-medali` over N classes issued thousands of statements. This loads the
- * tournament's matches + child rows + participant relations once
- * (`TandingGraph`, ~9 statements) and then reproduces the legacy algorithm
- * purely in memory. The per-class result is byte-identical — verified by
- * `tests/domain/schedule/rekap.test.ts` against
- * `legacy/fixtures/services/rekap-juara-kelas-3.json` and the HTML gate.
- */
-export function getRekapJuaraBatch(
-  kelasIds: readonly number[],
-  tournamentId: number,
-  database: Db = appDb(),
-): RekapJuaraBatch {
-  const unique = [...new Set(kelasIds)]
-  const kelases = new Map<number, Kelas>()
-  const results = new Map<number, RekapJuaraResult>()
-  const tournamentRow = findTournament(tournamentId, database)
-
-  if (unique.length === 0) return { kelases, tournament: tournamentRow, results }
-
-  type KelasMap = ReturnType<typeof loadKelasMap>
-  const kelasMap: KelasMap = loadKelasMap(unique, database)
-  for (const kelasId of unique) {
-    const row = kelasMap.get(kelasId) ?? null
-    if (row) kelases.set(kelasId, row)
-  }
-  if (!tournamentRow) {
-    for (const kelasId of unique) results.set(kelasId, {})
-    return { kelases, tournament: tournamentRow, results }
-  }
-
-  // One scan of the tournament bracket; per-class grouping happens in memory so
-  // the per-(kelas,ronde) row order is still ascending id (the order the legacy
-  // indexed query returned).
-  const matchRows = database
-    .select()
-    .from(pertandingan)
-    .where(eq(pertandingan.tournament_id, tournamentId))
-    .orderBy(asc(pertandingan.id))
-    .all()
-  const matchesByKelas = new Map<number, Pertandingan[]>()
-  for (const row of matchRows) {
-    const list = matchesByKelas.get(row.kelas_id)
-    if (list) list.push(row)
-    else matchesByKelas.set(row.kelas_id, [row])
-  }
-
-  const graph = new TandingGraph(database)
-  graph.addMatches(matchRows)
-  graph.ensureClosure(matchRows.map((row) => row.id))
-  graph.preloadParticipants()
-
-  for (const kelasId of unique) {
-    const kelasRow = kelases.get(kelasId)
-    if (!kelasRow) {
-      results.set(kelasId, {})
-      continue
-    }
-    results.set(
-      kelasId,
-      buildRekapJuara(kelasRow, tournamentRow, matchesByKelas.get(kelasId) ?? [], graph),
-    )
-  }
-  return { kelases, tournament: tournamentRow, results }
-}
-
-function buildRekapJuara(
-  kelasRow: Kelas,
-  tournamentRow: Tournament,
-  matches: readonly Pertandingan[],
-  graph: TandingGraph,
-): RekapJuaraResult {
-  // For two entrants the final itself is a qualification row. For three
-  // or four the semifinals are qualification rows. Resolve either shape.
-  function sides(match: Pertandingan): [PesertaRoot, PesertaRoot] {
-    const feeder = graph.eliminasiFor(match.id)
-    if (feeder) return [graph.resolveRoot(feeder.pemenang_a_id), graph.resolveRoot(feeder.pemenang_b_id)]
-    const first = graph.kualifikasiFor(match.id)
-    return [
-      first?.merah_id ? graph.pesertaFor(first.merah_id) : null,
-      first?.biru_id ? graph.pesertaFor(first.biru_id) : null,
-    ]
-  }
-  const finalRound = Math.max(...matches.map(match => match.ronde))
-  const finalMatch = matches.find(match => match.ronde === finalRound)
-  if (!finalMatch) return {}
-  const [merahFinal, biruFinal] = sides(finalMatch)
-  if (!merahFinal || !biruFinal || 'isBye' in merahFinal || 'isBye' in biruFinal) return {}
-
-  const toEntry = (root: PesertaRoot): JuaraEntry['pesilat'] =>
-    root && 'isBye' in root ? { isBye: true } : graph.snapshot(root!)
-
-  const juaraList: JuaraEntry[] = []
-  if (finalMatch.pemenang === 'MERAH') {
-    juaraList.push({ nomorJuara: 1, pesilat: toEntry(merahFinal) })
-    juaraList.push({ nomorJuara: 2, pesilat: toEntry(biruFinal) })
-  } else if (finalMatch.pemenang === 'BIRU') {
-    juaraList.push({ nomorJuara: 1, pesilat: toEntry(biruFinal) })
-    juaraList.push({ nomorJuara: 2, pesilat: toEntry(merahFinal) })
-  }
-
-  for (const semi of matches.filter(match => match.ronde === finalRound - 1)) {
-    const [red, blue] = sides(semi)
-    const loser = semi.pemenang === 'MERAH' ? blue : semi.pemenang === 'BIRU' ? red : null
-    if (loser && !('isBye' in loser)) juaraList.push({ nomorJuara: 3, pesilat: graph.snapshot(loser) })
-  }
-
-  return {
-    kelas: kelasRow,
-    tournament: tournamentRow,
-    juaraList,
-    juara1: juaraList.find((entry) => entry.nomorJuara === 1),
-    juara2: juaraList.find((entry) => entry.nomorJuara === 2),
-    juara3: juaraList.filter((entry) => entry.nomorJuara === 3),
-  }
-}
-
-/**
- * `RekapService.getRekapJuara(kelas_id, tournament_id)` for one class — the
- * legacy entry point, backed by the batched loader.
- */
-export function getRekapJuara(
-  kelasId: number,
-  tournamentId: number,
-  database: Db = appDb(),
-): RekapJuaraResult {
-  return getRekapJuaraBatch([kelasId], tournamentId, database).results.get(kelasId) ?? {}
-}
-
 /* ------------------------------------------------------------------------- */
 /* Settings (global key/value; TEMPLATE_BAGAN / TEMPLATE_TANDING)             */
 /* ------------------------------------------------------------------------- */
-
-export function getSetting(settingType: string, database: Db = appDb()): string | null {
-  return database.select().from(settings).where(eq(settings.setting_type, settingType)).get()?.setting_value ?? null
-}
-
-/** `Setting.findBy('setting_type', …)` returned the first duplicate; unique now. */
-export function getSettingJson<T = unknown>(settingType: string, database: Db = appDb()): T | null {
-  const value = getSetting(settingType, database)
-  if (value === null) return null
-  try {
-    return JSON.parse(value) as T
-  } catch {
-    return null
-  }
-}
-
-export function setSetting(settingType: string, value: string, database: Db = appDb()): Setting {
-  const stamp = nowStamp()
-  const existing = database.select().from(settings).where(eq(settings.setting_type, settingType)).get()
-  if (existing) {
-    return database
-      .update(settings)
-      .set({ setting_value: value, updated_at: stamp })
-      .where(eq(settings.id, existing.id))
-      .returning()
-      .get()
-  }
-  return database
-    .insert(settings)
-    .values({ setting_type: settingType, setting_value: value, created_at: stamp, updated_at: stamp })
-    .returning()
-    .get()
-}
 
 /* ------------------------------------------------------------------------- */
 /* Legacy reference salvage                                                   */
@@ -1520,60 +1115,6 @@ export function setSetting(settingType: string, value: string, database: Db = ap
 /* ------------------------------------------------------------------------- */
 /* Misc helpers used by services                                              */
 /* ------------------------------------------------------------------------- */
-
-/**
- * `PertandinganService.findRootPertandingan`: resolve a feeder match down to the
- * actual red/blue participant snapshot, including the legacy `{isBye:true}`
- * sentinel for a double-null KUALIFIKASI row.
- */
-export function findRootPertandingan(
-  pertandinganId: number,
-  database: Db = appDb(),
-): PesilatWithRelations | { isBye: true } | null {
-  const match = findPertandingan(pertandinganId, database)
-  if (!match) return null
-  if (match.jenis === 'ELIMINASI') {
-    const child = listEliminasi(match.id, database)
-    if (!child) return null
-    if (match.pemenang === 'MERAH') return findRootPertandingan(child.pemenang_a_id, database)
-    if (match.pemenang === 'BIRU') return findRootPertandingan(child.pemenang_b_id, database)
-    return null
-  }
-  const child = listKualifikasi(match.id, database)
-  if (!child) return null
-  if (child.merah_id === null && child.biru_id === null) return { isBye: true }
-  if (match.pemenang === 'MERAH') return child.merah_id === null ? null : findPesilatWithRelations(child.merah_id, database)
-  if (match.pemenang === 'BIRU') return child.biru_id === null ? null : findPesilatWithRelations(child.biru_id, database)
-  return null
-}
-
-/**
- * `TandingService.getPesertaPertandingan`.
- *
- * KUALIFIKASI: two pesilat ids (NULL = BYE, both NULL = phantom match → both
- * null). ELIMINASI: recursively resolved feeder winners; a double-null KUALIFIKASI
- * feeder yields the legacy `{isBye:true}` sentinel, which the frozen payload
- * carries verbatim (audit 02 §6.5 / audit 03 §7).
- */
-export type PesertaPertandingan = PesilatWithRelations | { isBye: true } | null
-
-export function pesertaPertandingan(
-  pertandingan: Pertandingan,
-  database: Db = appDb(),
-): { merah: PesertaPertandingan; biru: PesertaPertandingan } {
-  if (pertandingan.jenis === 'KUALIFIKASI') {
-    const child = listKualifikasi(pertandingan.id, database)
-    return {
-      merah: child?.merah_id == null ? null : findPesilatWithRelations(child.merah_id, database),
-      biru: child?.biru_id == null ? null : findPesilatWithRelations(child.biru_id, database),
-    }
-  }
-  const child = listEliminasi(pertandingan.id, database)
-  return {
-    merah: child ? findRootPertandingan(child.pemenang_a_id, database) : null,
-    biru: child ? findRootPertandingan(child.pemenang_b_id, database) : null,
-  }
-}
 
 /**
  * `PertandinganService.getPertandinganStatus`: legacy `{name,value}` dictionary,
@@ -1588,25 +1129,4 @@ const PERTANDINGAN_STATUS_LABELS = {
 export function pertandinganStatus(status: string): { name: string; value: string } {
   const name = status in PERTANDINGAN_STATUS_LABELS ? (status as keyof typeof PERTANDINGAN_STATUS_LABELS) : 'BELUM_DIMULAI'
   return { name, value: PERTANDINGAN_STATUS_LABELS[name] }
-}
-
-/** Re-exported schema tables for callers that need ad-hoc Drizzle queries. */
-export {
-  eliminasi,
-  jabatan,
-  kategoriSeni,
-  kelas,
-  kontingen,
-  kualifikasi,
-  officials,
-  pertandingan,
-  pertandinganSeni,
-  pesertaUndian,
-  pesilat,
-  pesilatSeni,
-  seniPenilaian,
-  settings,
-  tandingPenilaian,
-  tournament,
-  undian,
 }

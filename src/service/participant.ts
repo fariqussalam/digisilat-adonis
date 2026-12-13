@@ -9,8 +9,7 @@
  * Unchanged rules: an empty select stores NULL, never 0 or ''; a missing row is
  * a 404; deleting a row that is still referenced is a 409 (`PesertaInUseError`).
  */
-import { loadKategoriSeniMap, loadKontingenMap } from '../db/batch'
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import {
   pesertaFormSchema,
   pesertaGroupFormSchema,
@@ -54,12 +53,11 @@ import {
   updateOfficial,
   updatePesilat,
   updatePesilatSeni,
-  type OfficialWithRelations,
-  type PesilatWithRelations,
 } from '../db/repos'
 import {
   anggotaSeni,
   pesertaUndian,
+  pesilatSeni,
   type Tournament,
   type Jabatan,
   type KategoriSeni,
@@ -97,7 +95,7 @@ export function isPesertaFormType(value: unknown): value is PesertaFormType {
 /* ------------------------------------------------------------------------- */
 
 /** `PesilatService.getPesilatTandingList`. */
-export function getPesilatTandingList(tournamentId: number, database: Db = appDb()): PesilatWithRelations[] {
+export function getPesilatTandingList(tournamentId: number, database: Db = appDb()): ReturnType<typeof listPesilatWithRelations> {
   return listPesilatWithRelations(tournamentId, database)
 }
 
@@ -106,24 +104,14 @@ export function getPesilatTandingList(tournamentId: number, database: Db = appDb
  * Batched (was one kategori + one kontingen query per athlete).
  */
 export function getPesilatSeniList(tournamentId: number, database: Db = appDb()): PesilatSeniListRow[] {
-  const rows = listPesilatSeni({ tournamentId }, database)
-  const kategoriMap = loadKategoriSeniMap(
-    rows.map((row) => row.kategori_seni_id),
-    database,
-  )
-  const kontingenMap = loadKontingenMap(
-    rows.map((row) => row.kontingen_id),
-    database,
-  )
-  return rows.map((row) => ({
-    ...row,
-    kategoriSeni: kategoriMap.get(row.kategori_seni_id) ?? null,
-    kontingen: row.kontingen_id === null ? null : kontingenMap.get(row.kontingen_id) ?? null,
-  }))
+  return database.query.pesilatSeni
+    .findMany({ where: eq(pesilatSeni.tournament_id, tournamentId), orderBy: asc(pesilatSeni.id), with: { kategori_seni: true, kontingen: true } })
+    .sync()
+    .map(({ kategori_seni, ...row }) => ({ ...row, kategoriSeni: kategori_seni }))
 }
 
 /** `PesilatService.getOfficialList`. */
-export function getOfficialList(tournamentId: number, database: Db = appDb()): OfficialWithRelations[] {
+export function getOfficialList(tournamentId: number, database: Db = appDb()): ReturnType<typeof listOfficialsWithRelations> {
   return listOfficialsWithRelations(tournamentId, database)
 }
 

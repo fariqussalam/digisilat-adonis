@@ -1,17 +1,15 @@
 import { drawStage } from '../../shared/bracket'
+import { and, asc, eq } from 'drizzle-orm'
 import {
-  createEliminasi,
-  createKualifikasi,
-  createPertandingan,
   findKelas,
   findUndianTanding,
   listKelas,
   listPesertaUndian,
-  updatePertandingan,
   updateTournament,
 } from '../db/repos'
 import { db as appDb, transaction as appTransaction, type Db } from '../db/client'
-import type { Eliminasi, Kualifikasi, Pertandingan, Tournament } from '../db/schema'
+import { nowStamp } from '../db/time'
+import { pertandingan as pertandinganTable, type Pertandingan, type Tournament } from '../db/schema'
 /** Template team cell: `"Undian:<n>"` or an empty slot (`null`). */
 export type MatchupTeam = string | null
 
@@ -55,8 +53,6 @@ export interface BracketUndian {
 
 export interface CreatedMatch {
   pertandingan: Pertandingan
-  kualifikasi?: Kualifikasi
-  eliminasi?: Eliminasi
 }
 
 export function getTemplateBagan(jumlahPeserta: number): TemplateBagan {
@@ -94,6 +90,11 @@ export function mapMatchups(undian: BracketUndian, bagan: TemplateBagan): Mapped
     mapped.push(pair)
   }
   return mapped
+}
+
+function insertMatch(values: Omit<typeof pertandinganTable.$inferInsert, 'created_at' | 'updated_at'>, tx: Db): Pertandingan {
+  const stamp = nowStamp()
+  return tx.insert(pertandinganTable).values({ created_at: stamp, updated_at: stamp, ...values }).returning().get()
 }
 
 function parseIntOrNull(value: MappedTeam): number | null {
@@ -138,7 +139,9 @@ export function createMatchups(
     if (ronde === 1) {
       const merahId = parseIntOrNull(matchup[0])
       const biruId = parseIntOrNull(matchup[1])
-      let pertandingan = createPertandingan(
+      // An empty side is a bye: the other athlete wins without a match.
+      const bye = merahId === null || biruId === null
+      const pertandingan = insertMatch(
         {
           tournament_id: tournament.id,
           kelas_id: kelasId,
@@ -146,40 +149,19 @@ export function createMatchups(
           ronde,
           slot: index + 1,
           undian_id: undianId,
+          peserta_merah_id: merahId,
+          peserta_biru_id: biruId,
+          ...(bye ? {
+            pemenang: merahId === null ? 'BIRU' : 'MERAH',
+            status: 'SELESAI',
+            alasan_kemenangan: 'MENANG_BYE',
+            alasan_kemenangan_label: 'Menang BYE',
+          } as const : {}),
         },
         tx,
       )
-      const kualifikasi = createKualifikasi(
-        { pertandingan_id: pertandingan.id, merah_id: merahId, biru_id: biruId },
-        tx,
-      )
 
-      // A missing team name parses to NaN, which is stored as NULL.
-      if (merahId === null) {
-        pertandingan = updatePertandingan(
-          pertandingan.id,
-          {
-            pemenang: 'BIRU',
-            status: 'SELESAI',
-            alasan_kemenangan: 'MENANG_BYE',
-            alasan_kemenangan_label: 'Menang BYE',
-          },
-          tx,
-        )!
-      } else if (biruId === null) {
-        pertandingan = updatePertandingan(
-          pertandingan.id,
-          {
-            pemenang: 'MERAH',
-            status: 'SELESAI',
-            alasan_kemenangan: 'MENANG_BYE',
-            alasan_kemenangan_label: 'Menang BYE',
-          },
-          tx,
-        )!
-      }
-
-      created.push({ pertandingan, kualifikasi })
+      created.push({ pertandingan })
       continue
     }
 
@@ -193,7 +175,7 @@ export function createMatchups(
       )
     }
 
-    let pertandingan = createPertandingan(
+    const pertandingan = insertMatch(
       {
         tournament_id: tournament.id,
         kelas_id: kelasId,
@@ -201,23 +183,12 @@ export function createMatchups(
         ronde,
         slot: index + 1,
         undian_id: undianId,
+        feeder_a_id: feederA.pertandingan.id,
+        feeder_b_id: feederB.pertandingan.id,
       },
       tx,
     )
-    const eliminasi = createEliminasi(
-      {
-        pertandingan_id: pertandingan.id,
-        pemenang_a_id: feederA.pertandingan.id,
-        pemenang_b_id: feederB.pertandingan.id,
-      },
-      tx,
-    )
-    pertandingan = updatePertandingan(
-      pertandingan.id,
-      { feeder_a_id: feederA.pertandingan.id, feeder_b_id: feederB.pertandingan.id },
-      tx,
-    )!
-    created.push({ pertandingan, eliminasi })
+    created.push({ pertandingan })
   }
 
   return created
@@ -319,4 +290,51 @@ export function collectBracketUndians(
     })
   }
   return undians
+}
+
+const withPeserta = { with: { kelas: true, kontingen: true } } as const
+
+/** Matches of a tournament (optionally one kelas) with their kelas and round-1 participants, in id order. */
+export function loadMatches(database: Db, tournamentId: number, kelasId?: number) {
+  return database.query.pertandingan
+    .findMany({
+      where: kelasId === undefined
+        ? eq(pertandinganTable.tournament_id, tournamentId)
+        : and(eq(pertandinganTable.tournament_id, tournamentId), eq(pertandinganTable.kelas_id, kelasId)),
+      orderBy: asc(pertandinganTable.id),
+      with: { kelas: true, merah: withPeserta, biru: withPeserta },
+    })
+    .sync()
+}
+
+export type MatchRow = ReturnType<typeof loadMatches>[number]
+export type Peserta = NonNullable<MatchRow['merah']>
+/** A resolved bracket side: the athlete, a bye (empty round-1 match), or not known yet. */
+export type PesertaRoot = Peserta | { isBye: true } | null
+
+/** Resolve who stands on each side of a match by following feeder winners through the bracket. */
+export function bracketResolver(matches: readonly MatchRow[]) {
+  const byId = new Map(matches.map((match) => [match.id, match]))
+
+  function winner(id: number | null, seen = new Set<number>()): PesertaRoot {
+    const match = id === null ? undefined : byId.get(id)
+    if (!match || seen.has(match.id)) return null
+    seen.add(match.id)
+    if (match.jenis === 'KUALIFIKASI') {
+      if (match.peserta_merah_id === null && match.peserta_biru_id === null) return { isBye: true }
+      if (match.pemenang === 'MERAH') return match.merah ?? null
+      if (match.pemenang === 'BIRU') return match.biru ?? null
+      return null
+    }
+    if (match.pemenang === 'MERAH') return winner(match.feeder_a_id, seen)
+    if (match.pemenang === 'BIRU') return winner(match.feeder_b_id, seen)
+    return null
+  }
+
+  function sides(match: MatchRow): [PesertaRoot, PesertaRoot] {
+    if (match.jenis === 'KUALIFIKASI') return [match.merah ?? null, match.biru ?? null]
+    return [winner(match.feeder_a_id), winner(match.feeder_b_id)]
+  }
+
+  return { byId, sides }
 }

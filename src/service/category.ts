@@ -31,7 +31,6 @@ import {
   findKategoriSeni,
   findKelas,
   findKontingen,
-  kategoriSeni,
   listJabatan,
   listKategori,
   listKategoriSeni,
@@ -43,6 +42,7 @@ import {
 } from '../db/repos'
 import {
   jabatan,
+  kategoriSeni,
   kelas,
   kontingen,
   officials,

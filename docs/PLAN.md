@@ -49,7 +49,7 @@ Branch `rewrite/native-bun`. Bun + Elysia + SQLite (Drizzle) + Socket.IO + React
 
 Admin uses Bootstrap 5 and React Bootstrap. Arena screens still use Bootstrap 3 panels and glyphs, so Bun bundles the official 3.4.1 CSS separately. Only the styles are used. Drop the bootstrap-arena alias once the arena markup moves to Bootstrap 5.
 
-The schedule, Excel file and React bracket use the same single-elimination generator. Draw numbers set the seeds. For five entrants, seeds 1, 2 and 3 receive byes and 4 plays 5. Existing match records are left untouched. The old templates are in Git if historical pairings need inspection.
+The bracket lives on `pertandingan` itself: round 1 stores `peserta_merah_id`/`peserta_biru_id`, later rounds store `feeder_a_id`/`feeder_b_id`. Reads load a tournament's matches with one Drizzle relational query and follow feeders in memory (`service/bracket.ts`). The legacy `kualifikasi`/`eliminasi`/`settings` tables are gone. The schedule, Excel file and React bracket use the same single-elimination generator. Draw numbers set the seeds. For five entrants, seeds 1, 2 and 3 receive byes and 4 plays 5. Existing match records are left untouched. The old templates are in Git if historical pairings need inspection.
 
 ## Steps
 

@@ -26,7 +26,7 @@
  *    the FK graph valid while the payload composer can reproduce the legacy
  *    value verbatim.
  */
-import { sql } from 'drizzle-orm'
+import { relations, sql } from 'drizzle-orm'
 import {
   check,
   index,
@@ -268,26 +268,6 @@ export const officials = sqliteTable(
 )
 
 /* ------------------------------------------------------------------------- */
-/* Global key/value settings (TEMPLATE_BAGAN, TEMPLATE_TANDING)               */
-/* ------------------------------------------------------------------------- */
-
-export const settings = sqliteTable(
-  'settings',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    created_at: text('created_at'),
-    updated_at: text('updated_at'),
-    setting_type: text('setting_type').notNull(),
-    setting_value: text('setting_value'),
-  },
-  (t) => [
-    uniqueIndex('ux_settings_setting_type').on(t.setting_type),
-    tsCheck('ck_settings_created_at', t.created_at),
-    tsCheck('ck_settings_updated_at', t.updated_at),
-  ],
-)
-
-/* ------------------------------------------------------------------------- */
 /* Draws                                                                      */
 /* ------------------------------------------------------------------------- */
 
@@ -483,58 +463,6 @@ export const pertandingan = sqliteTable(
     tsCheck('ck_pertandingan_tanggal', t.tanggal_pertandingan),
     tsCheck('ck_pertandingan_created_at', t.created_at),
     tsCheck('ck_pertandingan_updated_at', t.updated_at),
-  ],
-)
-
-export const kualifikasi = sqliteTable(
-  'kualifikasi',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    created_at: text('created_at'),
-    updated_at: text('updated_at'),
-    merah_id: integer('merah_id').references(() => pesilat.id, {
-      onDelete: 'cascade',
-      onUpdate: 'cascade',
-    }),
-    biru_id: integer('biru_id').references(() => pesilat.id, {
-      onDelete: 'cascade',
-      onUpdate: 'cascade',
-    }),
-    pertandingan_id: integer('pertandingan_id')
-      .notNull()
-      .references(() => pertandingan.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-  },
-  (t) => [
-    uniqueIndex('ux_kualifikasi_pertandingan').on(t.pertandingan_id),
-    tsCheck('ck_kualifikasi_created_at', t.created_at),
-    tsCheck('ck_kualifikasi_updated_at', t.updated_at),
-  ],
-)
-
-export const eliminasi = sqliteTable(
-  'eliminasi',
-  {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    created_at: text('created_at'),
-    updated_at: text('updated_at'),
-    pertandingan_id: integer('pertandingan_id')
-      .notNull()
-      .references(() => pertandingan.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    /**
-     * Child **pertandingan** ids (legacy naming trap: not pesilat ids).
-     * `pemenang_a_id` is the red feeder, `pemenang_b_id` the blue feeder.
-     */
-    pemenang_a_id: integer('pemenang_a_id')
-      .notNull()
-      .references(() => pertandingan.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-    pemenang_b_id: integer('pemenang_b_id')
-      .notNull()
-      .references(() => pertandingan.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-  },
-  (t) => [
-    uniqueIndex('ux_eliminasi_pertandingan').on(t.pertandingan_id),
-    tsCheck('ck_eliminasi_created_at', t.created_at),
-    tsCheck('ck_eliminasi_updated_at', t.updated_at),
   ],
 )
 
@@ -759,16 +687,44 @@ export type Pesilat = typeof pesilat.$inferSelect
 export type PesilatSeni = typeof pesilatSeni.$inferSelect
 export type AnggotaSeni = typeof anggotaSeni.$inferSelect
 export type Official = typeof officials.$inferSelect
-export type Setting = typeof settings.$inferSelect
 export type Undian = typeof undian.$inferSelect
 export type PesertaUndian = typeof pesertaUndian.$inferSelect
 export type Pertandingan = typeof pertandingan.$inferSelect
-export type Kualifikasi = typeof kualifikasi.$inferSelect
-export type Eliminasi = typeof eliminasi.$inferSelect
 export type PertandinganSeni = typeof pertandinganSeni.$inferSelect
 export type TandingPenilaian = typeof tandingPenilaian.$inferSelect
 export type SeniPenilaian = typeof seniPenilaian.$inferSelect
 export type MatchTimerRow = typeof matchTimer.$inferSelect
+
+export const pesilatRelations = relations(pesilat, ({ one }) => ({
+  kelas: one(kelas, { fields: [pesilat.kelas_id], references: [kelas.id] }),
+  kontingen: one(kontingen, { fields: [pesilat.kontingen_id], references: [kontingen.id] }),
+}))
+
+export const pesilatSeniRelations = relations(pesilatSeni, ({ one }) => ({
+  kategori_seni: one(kategoriSeni, { fields: [pesilatSeni.kategori_seni_id], references: [kategoriSeni.id] }),
+  kontingen: one(kontingen, { fields: [pesilatSeni.kontingen_id], references: [kontingen.id] }),
+}))
+
+export const officialsRelations = relations(officials, ({ one }) => ({
+  jabatan: one(jabatan, { fields: [officials.jabatan_id], references: [jabatan.id] }),
+  kontingen: one(kontingen, { fields: [officials.kontingen_id], references: [kontingen.id] }),
+}))
+
+export const pesertaUndianRelations = relations(pesertaUndian, ({ one }) => ({
+  pesilat: one(pesilat, { fields: [pesertaUndian.pesilat_id], references: [pesilat.id] }),
+  pesilat_seni: one(pesilatSeni, { fields: [pesertaUndian.pesilat_seni_id], references: [pesilatSeni.id] }),
+}))
+
+export const pertandinganSeniRelations = relations(pertandinganSeni, ({ one }) => ({
+  kategori: one(kategoriSeni, { fields: [pertandinganSeni.kategori_id], references: [kategoriSeni.id] }),
+  pesilat: one(pesilatSeni, { fields: [pertandinganSeni.pesilat_seni_id], references: [pesilatSeni.id] }),
+}))
+
+export const pertandinganRelations = relations(pertandingan, ({ one }) => ({
+  kelas: one(kelas, { fields: [pertandingan.kelas_id], references: [kelas.id] }),
+  merah: one(pesilat, { fields: [pertandingan.peserta_merah_id], references: [pesilat.id], relationName: 'merah' }),
+  biru: one(pesilat, { fields: [pertandingan.peserta_biru_id], references: [pesilat.id], relationName: 'biru' }),
+}))
 
 /** Full schema object for `drizzle(client, { schema })`. */
 export const schema = {
@@ -781,16 +737,19 @@ export const schema = {
   pesilatSeni,
   anggotaSeni,
   officials,
-  settings,
   undian,
   pesertaUndian,
   pertandingan,
-  kualifikasi,
-  eliminasi,
   pertandinganSeni,
   tandingPenilaian,
   seniPenilaian,
   matchTimer,
+  pesilatRelations,
+  pesilatSeniRelations,
+  officialsRelations,
+  pertandinganRelations,
+  pertandinganSeniRelations,
+  pesertaUndianRelations,
 }
 
 export type Schema = typeof schema

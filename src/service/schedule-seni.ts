@@ -35,11 +35,7 @@
  *   jadwal page prints them, so uniqueness would change observable UI (audit 04
  *   B33).
  */
-import {
-  loadKategoriSeniMap,
-  loadKontingenMap,
-  loadPesilatSeniMap,
-} from '../db/batch'
+import { and, asc, eq } from 'drizzle-orm'
 import { db as appDb, type Db } from '../db/client'
 import {
   createPertandinganSeni,
@@ -55,7 +51,7 @@ import {
   updatePertandinganSeni,
   updateTournament,
 } from '../db/repos'
-import type { KategoriSeni, Kontingen, PertandinganSeni, PesilatSeni, Tournament } from '../db/schema'
+import { pertandinganSeni, type KategoriSeni, type Kontingen, type PertandinganSeni, type PesilatSeni, type Tournament } from '../db/schema'
 import { getTipeSeni, initialiseSeniMatch, type TipeSeni } from './seni'
 import { ApiError } from '../http/errors'
 import {
@@ -144,45 +140,6 @@ function matchesPool(row: { nomor_pool: number | null }, filter: PoolFilter): bo
   return row.nomor_pool === filter.pool
 }
 
-/**
- * `PertandinganService.prosesPertandinganSeni`: attach
- * status/category/pesilat/kontingen.
- *
- * Batched (audit 03 §11 / audit 04): the legacy version issued 3 queries per
- * schedule row (`kategori_seni`, `pesilat_seni`, `kontingen`). The map loaders
- * below fetch each relation in one `IN (...)` query for the whole page; rows,
- * ordering and every attached value are identical.
- */
-function processRows(rows: readonly PertandinganSeni[], database: Db): SeniScheduleRow[] {
-  if (rows.length === 0) return []
-  const kategoriMap = loadKategoriSeniMap(
-    rows.map((row) => row.kategori_id),
-    database,
-  )
-  const pesilatMap = loadPesilatSeniMap(
-    rows.map((row) => row.pesilat_seni_id),
-    database,
-  )
-  const kontingenIds = [...pesilatMap.values()]
-    .map((row) => row?.kontingen_id)
-    .filter((id): id is number => id !== undefined && id !== null)
-  const kontingenMap = loadKontingenMap(kontingenIds, database)
-
-  return rows.map((row) => {
-    const kategori = kategoriMap.get(row.kategori_id) ?? null
-    const pesilat = pesilatMap.get(row.pesilat_seni_id) ?? null
-    const kontingen =
-      pesilat !== null && pesilat.kontingen_id !== null
-        ? (kontingenMap.get(pesilat.kontingen_id) ?? null)
-        : null
-    return { ...row, status: pertandinganStatus(row.status), kategori, pesilat, kontingen }
-  })
-}
-
-/**
- * The legacy `getPertandinganSeniList` result: processed match rows in SQLite
- * rowid order (no ORDER BY in legacy), optionally filtered by category / pool.
- */
 export function getSeniScheduleRows(
   tournamentId: number,
   filter: SeniScheduleFilter = {},
@@ -198,20 +155,21 @@ export function getSeniScheduleRows(
   // less work. Non-integer pools and the `not_null` sentinel stay in JS to keep
   // the legacy comparison semantics exactly.
   const pushDownPool = pool.mode === 'eq' && Number.isInteger(pool.pool)
-  const rows = processRows(
-    listPertandinganSeni(
-      {
-        tournamentId,
-        ...(kategori === null ? {} : { kategoriId: kategori }),
-        ...(pushDownPool ? { nomorPool: pool.pool } : {}),
-      },
-      database,
-    ),
-    database,
-  )
-    // Legacy `fetch()` returned rowid order; the repo intentionally orders by
-    // pool/performer for other callers, so restore the legacy order here.
-    .sort((a, b) => a.id - b.id)
+  const rows = database.query.pertandinganSeni
+    .findMany({
+      where: and(
+        eq(pertandinganSeni.tournament_id, tournamentId),
+        kategori === null ? undefined : eq(pertandinganSeni.kategori_id, kategori),
+        pushDownPool ? eq(pertandinganSeni.nomor_pool, pool.pool) : undefined,
+      ),
+      orderBy: asc(pertandinganSeni.id),
+      with: { kategori: true, pesilat: { with: { kontingen: true } } },
+    })
+    .sync()
+    .map(({ pesilat: withKontingen, ...row }) => {
+      const { kontingen = null, ...pesilat } = withKontingen ?? {}
+      return { ...row, status: pertandinganStatus(row.status), pesilat: withKontingen ? (pesilat as PesilatSeni) : null, kontingen }
+    })
 
   return pool.mode === 'all' ? rows : rows.filter((row) => matchesPool(row, pool))
 }
